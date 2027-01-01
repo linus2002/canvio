@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/brand/favicon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <meta name="theme-color" content="#7100D6" />
+    <meta name="description" content="CANVIO is a visual design workspace in your browser: graphics, presentations, documents, photos and video." />
+    <title>CANVIO</title>
+    <link rel="preload" as="image" href="/brand/mark.webp" />
+    <link rel="preload" as="image" href="/brand/word.webp" />
+    <!-- Here rather than in the stylesheet, so the logo moves before any code has loaded. LogoLoader uses the same classes. -->
+    <style>
+      #splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #fff; pointer-events: none; transition: opacity 280ms ease; }
+      #splash.done { opacity: 0; }
+      .logo-loader { display: flex; align-items: center; gap: 20px; width: min(316px, 72vw); }
+      .logo-loader .mark { position: relative; flex: 0 0 26.5%; aspect-ratio: 230 / 250; }
+      .logo-loader .mark i { position: absolute; inset: 0; background: url(/brand/mark.webp) center / 100% 100% no-repeat; animation: petal-in 460ms cubic-bezier(0.2, 1.3, 0.4, 1) both, petal-beat 1500ms ease-in-out infinite; }
+      .logo-loader .mark i:nth-child(1) { clip-path: polygon(52.6% 0, 100% 0, 100% 46%, 52.6% 46%); transform-origin: 54% 42%; animation-delay: 0ms, 900ms; }
+      .logo-loader .mark i:nth-child(2) { clip-path: polygon(52.8% 54%, 100% 54%, 100% 100%, 52.8% 100%); transform-origin: 54% 58%; animation-delay: 90ms, 1020ms; }
+      .logo-loader .mark i:nth-child(3) { clip-path: polygon(52.8% 54%, 52.8% 100%, 5% 100%, 5% 76%, 43% 54%); transform-origin: 48% 58%; animation-delay: 180ms, 1140ms; }
+      .logo-loader .mark i:nth-child(4) { clip-path: polygon(0 24%, 12% 24%, 49% 45%, 49% 53%, 9% 74%, 0 74%); transform-origin: 44% 50%; animation-delay: 270ms, 1260ms; }
+      .logo-loader .mark i:nth-child(5) { clip-path: polygon(52.6% 0, 52.6% 45%, 45% 45%, 9% 24%, 9% 0); transform-origin: 48% 42%; animation-delay: 360ms, 1380ms; }
+      .logo-loader .word { flex: 1; min-width: 0; margin-top: 8%; aspect-ratio: 560 / 130; background: url(/brand/word.webp) center / contain no-repeat; animation: word-in 620ms cubic-bezier(0.3, 0.7, 0.2, 1) 380ms both; }
+      @keyframes petal-in { from { opacity: 0; transform: scale(0.2) rotate(-50deg); } }
+      @keyframes petal-beat { 0%, 45%, 100% { scale: 1; opacity: 1; } 20% { scale: 0.84; opacity: 0.55; } }
+      @keyframes word-in { from { opacity: 0; clip-path: inset(0 100% 0 0); transform: translateX(-10px); } to { opacity: 1; clip-path: inset(0); transform: none; } }
+      #splash:not(.go) .logo-loader * { animation-play-state: paused; }
+      @media (prefers-reduced-motion: reduce) { .logo-loader * { animation: none !important; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="splash" role="status" aria-label="Opening CANVIO"><div class="logo-loader"><div class="mark"><i></i><i></i><i></i><i></i><i></i></div><div class="word"></div></div></div>
+    <script>
+      // The logo starts to move once its pictures are here, so no part of the animation is missed.
+      Promise.all(['mark', 'word'].map(function (n) { var i = new Image(); i.src = '/brand/' + n + '.webp'; return i.decode().catch(function () {}) })).then(function () {
+        var s = document.getElementById('splash')
+        if (s) { s.dataset.at = performance.now(); s.classList.add('go') }
+      })
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

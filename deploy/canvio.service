@@ -1,0 +1,34 @@
+# systemd service for CANVIO. Written for this release, not yet tried on a real server.
+# Copy to /etc/systemd/system/canvio.service, then: systemctl enable --now canvio
+[Unit]
+Description=CANVIO
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=canvio
+Group=canvio
+WorkingDirectory=/opt/canvio/current
+Environment=CANVIO_ENV=production
+# Holds the settings and secrets. Only root needs to read it.
+EnvironmentFile=/etc/canvio.env
+ExecStart=/usr/bin/node server/index.mjs
+Restart=always
+RestartSec=2
+TimeoutStopSec=10
+
+# The program may write to its data folder and nowhere else.
+StateDirectory=canvio
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

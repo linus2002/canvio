@@ -1,0 +1,188 @@
+import { ChevronLeft, ChevronRight, Maximize, Pause, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { create } from 'zustand'
+import { IconButton } from '@/components/ui'
+import type { VideoClip, VideoDoc, VideoOverlay } from '@/types'
+import { clamp, cx, formatTime } from '@/utils'
+import { overlayBox, type Box } from './compositor'
+import { Player, usePlayback } from './player'
+import { isLocked, stack } from './rows'
+import { commit, preview, setPlayer, useVideo } from './store'
+import { clipsAt, duration, placeClips } from './timeline'
+
+export function MuteButton({ player }: { player: Player | null }) {
+  const muted = usePlayback((s) => s.muted)
+  return <IconButton icon={muted ? VolumeX : Volume2} label={muted ? 'Unmute preview' : 'Mute preview'} tip="top" onClick={() => player?.mute(!muted)} />
+}
+
+export function Transport({ player, length, full }: { player: Player | null; length: number; full?: boolean }) {
+  const { time, playing } = usePlayback()
+  const extra = 'hidden lg:inline-flex'
+  return (
+    <div className="flex items-center gap-1">
+      <IconButton icon={SkipBack} label="Back to start" tip="top" onClick={() => player?.seek(0)} />
+      {full && <IconButton icon={ChevronLeft} label="Previous frame" tip="top" className={extra} onClick={() => player?.seek(time - 1 / 30)} />}
+      <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause' : 'Play'} tip="top" className="bg-brand !text-white hover:!bg-brand-deep" disabled={!length} onClick={() => player?.toggle()} />
+      {full && <><IconButton icon={ChevronRight} label="Next frame" tip="top" className={extra} onClick={() => player?.seek(time + 1 / 30)} /><IconButton icon={SkipForward} label="Go to end" tip="top" className={extra} onClick={() => player?.seek(length)} /></>}
+      <span className="ml-1 whitespace-nowrap text-[13px] tabular-nums sm:ml-2" data-testid="time">{formatTime(time)} / {formatTime(length)}</span>
+      {full && <><span className="hidden md:contents"><MuteButton player={player} /></span><IconButton icon={Maximize} label="Full screen" tip="top" className={extra} onClick={() => void player?.canvas.closest('[data-stage]')?.requestFullscreen().catch(() => undefined)} /></>}
+    </div>
+  )
+}
+
+/** A canvas that plays a document, sized to whatever space it has. */
+export function VideoCanvas({ doc, width, height, onPlayer, children }: { doc: VideoDoc; width: number; height: number; onPlayer: (p: Player | null) => void; children?: (p: Player) => React.ReactNode }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const [player, set] = useState<Player | null>(null)
+  const first = useRef(doc)
+  first.current = doc
+  // The preview is drawn at screen quality; exports are drawn again at full size.
+  const k = Math.min(1, 1280 / Math.max(width, height))
+  const w = Math.round(width * k), h = Math.round(height * k)
+  useEffect(() => {
+    const p = new Player(ref.current!, first.current)
+    set(p)
+    onPlayer(p)
+    return () => { onPlayer(null); p.dispose() }
+  }, [onPlayer])
+  useEffect(() => { player?.setDoc(doc) }, [player, doc, w, h])
+  return (
+    <div data-stage className="grid size-full min-h-0 min-w-0 place-items-center [container-type:size] [&:fullscreen]:bg-black">
+      <div className="relative" style={{ aspectRatio: `${width}/${height}`, width: `min(100cqw, ${(100 * width) / height}cqh)` }}>
+        <canvas ref={ref} width={w} height={h} className="block size-full rounded-sm shadow-lift" aria-label="Video preview" role="img" />
+        {player && children?.(player)}
+      </div>
+    </div>
+  )
+}
+
+/** Lines shown while something is lined up with the middle of the frame. */
+const useGuides = create<{ x: boolean; y: boolean }>(() => ({ x: false, y: false }))
+
+interface Point { x: number; y: number }
+/** Follows the pointer from here until it is let go. Positions are in pixels of the frame. */
+function follow(e: React.PointerEvent, move: (at: Point, from: Point, frame: DOMRect) => void): void {
+  e.preventDefault()
+  e.stopPropagation()
+  const frame = (e.currentTarget as HTMLElement).closest('[data-frame]')!.getBoundingClientRect()
+  const at = (p: { clientX: number; clientY: number }) => ({ x: p.clientX - frame.left, y: p.clientY - frame.top })
+  const from = at(e)
+  const onMove = (m: PointerEvent) => move(at(m), from, frame)
+  const up = () => { removeEventListener('pointermove', onMove); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); useGuides.setState({ x: false, y: false }); commit() }
+  addEventListener('pointermove', onMove)
+  addEventListener('pointerup', up)
+  addEventListener('pointercancel', up)
+}
+
+const SNAP = 0.012
+type Grip = 'move' | 'corner' | 'w' | 'e' | 'n' | 's' | 'rotate'
+
+const showOverlay = (id: string, p: Partial<VideoOverlay>) => { const { doc } = useVideo.getState(); preview({ ...doc, overlays: doc.overlays.map((x) => (x.id === id ? { ...x, ...p } : x)) }) }
+
+function Handle({ o, box, w, h, selected, locked }: { o: VideoOverlay; box: Box; w: number; h: number; selected: boolean; locked: boolean }) {
+  const ratio = box.h / box.w
+  const drag = (grip: Grip) => (e: React.PointerEvent) => {
+    useVideo.setState({ selected: { type: 'overlay', id: o.id } })
+    if (locked) { e.stopPropagation(); return }
+    follow(e, (at, from, frame) => {
+      const mid = { x: o.x * frame.width, y: o.y * frame.height }
+      if (grip === 'move') {
+        let x = clamp(o.x + (at.x - from.x) / frame.width, -0.2, 1.2), y = clamp(o.y + (at.y - from.y) / frame.height, -0.2, 1.2)
+        const sx = Math.abs(x - 0.5) < SNAP, sy = Math.abs(y - 0.5) < SNAP
+        if (sx) x = 0.5
+        if (sy) y = 0.5
+        useGuides.setState({ x: sx, y: sy })
+        showOverlay(o.id, { x, y })
+      } else if (grip === 'rotate') {
+        const deg = (Math.atan2(at.y - mid.y, at.x - mid.x) * 180) / Math.PI + 90
+        const near = Math.round(deg / 45) * 45, angle = Math.abs(deg - near) < 4 ? near : Math.round(deg)
+        showOverlay(o.id, { angle: ((angle + 540) % 360) - 180 })
+      } else if (grip === 'corner') {
+        const k = clamp(Math.hypot(at.x - mid.x, at.y - mid.y) / Math.max(1, Math.hypot(from.x - mid.x, from.y - mid.y)), 0.03 / o.width, 3 / o.width)
+        showOverlay(o.id, { width: o.width * k, ...(o.kind === 'text' ? { fontSize: Math.max(8, (o.fontSize ?? 60) * k) } : {}) })
+      } else {
+        // Side grips work along the item's own axes, so they feel right when it is turned.
+        const a = ((o.angle ?? 0) * Math.PI) / 180, dx = at.x - from.x, dy = at.y - from.y
+        const out = { e: dx * Math.cos(a) + dy * Math.sin(a), w: -dx * Math.cos(a) - dy * Math.sin(a), s: dy * Math.cos(a) - dx * Math.sin(a), n: -dy * Math.cos(a) + dx * Math.sin(a) }[grip]
+        const wide = o.width * frame.width, tall = wide * ratio
+        if (grip === 'e' || grip === 'w') { const next = Math.max(8, wide + out * 2); showOverlay(o.id, { width: next / frame.width, ...(o.kind === 'shape' ? { ratio: tall / next } : {}) }) }
+        else showOverlay(o.id, { ratio: Math.max(4, tall + out * 2) / wide })
+      }
+    })
+  }
+  const dot = 'absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-brand bg-white touch-none'
+  const sides: Grip[] = o.kind === 'text' ? ['w', 'e'] : o.kind === 'shape' ? ['w', 'e', 'n', 's'] : []
+  const at: Record<string, string> = { w: 'left-0 top-1/2 cursor-ew-resize', e: 'left-full top-1/2 cursor-ew-resize', n: 'left-1/2 top-0 cursor-ns-resize', s: 'left-1/2 top-full cursor-ns-resize' }
+  return (
+    <div data-overlay={o.id} onPointerDown={drag('move')} onDoubleClick={() => document.getElementById('overlay-text')?.focus()}
+      className={cx('absolute touch-none', locked ? 'cursor-default' : 'cursor-move', selected ? 'outline-2 outline-brand' : 'hover:outline-1 hover:outline-brand')}
+      style={{ left: `${(box.x / w) * 100}%`, top: `${(box.y / h) * 100}%`, width: `${(box.w / w) * 100}%`, height: `${(box.h / h) * 100}%`, transform: o.angle ? `rotate(${o.angle}deg)` : undefined }}>
+      {selected && !locked && <>
+        {['left-0 top-0 cursor-nwse-resize', 'left-full top-0 cursor-nesw-resize', 'left-0 top-full cursor-nesw-resize', 'left-full top-full cursor-nwse-resize'].map((c, i) => <span key={c} data-grip={`corner-${i}`} onPointerDown={drag('corner')} className={cx(dot, c)} />)}
+        {sides.map((s) => <span key={s} data-grip={s} onPointerDown={drag(s)} className={cx(dot, 'size-3', at[s])} />)}
+        <span data-grip="rotate" title="Rotate" onPointerDown={drag('rotate')} className="absolute left-1/2 top-full mt-4 grid size-6 -translate-x-1/2 cursor-grab touch-none place-items-center rounded-full border border-line bg-white shadow-sm"><RotateCw size={12} /></span>
+      </>}
+    </div>
+  )
+}
+
+/** The selected main clip can be pulled around inside its frame, and scaled from a corner. */
+function ClipGrip({ clip }: { clip: VideoClip }) {
+  const show = (p: Partial<VideoClip>) => { const { doc } = useVideo.getState(); preview({ ...doc, clips: doc.clips.map((x) => (x.id === clip.id ? { ...x, ...p } : x)) }) }
+  const pan = (e: React.PointerEvent) => follow(e, (at, from, f) => {
+    let x = (clip.offsetX ?? 0) + (at.x - from.x) / f.width, y = (clip.offsetY ?? 0) + (at.y - from.y) / f.height
+    const sx = Math.abs(x) < SNAP, sy = Math.abs(y) < SNAP
+    if (sx) x = 0
+    if (sy) y = 0
+    useGuides.setState({ x: sx, y: sy })
+    show({ offsetX: clamp(x, -1, 1), offsetY: clamp(y, -1, 1) })
+  })
+  const zoom = (e: React.PointerEvent) => follow(e, (at, from, f) => {
+    const far = (p: Point) => Math.max(20, Math.hypot(p.x - f.width / 2, p.y - f.height / 2))
+    show({ zoom: clamp(((clip.zoom ?? 1) * far(at)) / far(from), 0.1, 5) })
+  })
+  return (
+    <div data-clip-grip onPointerDown={pan} className="absolute inset-0 cursor-move touch-none outline-2 -outline-offset-2 outline-brand">
+      <span data-grip="zoom" title="Drag to zoom" onPointerDown={zoom} className="absolute bottom-1.5 right-1.5 size-4 cursor-nwse-resize touch-none rounded-full border-2 border-brand bg-white" />
+    </div>
+  )
+}
+
+function Handles({ player }: { player: Player }) {
+  const { doc, selected } = useVideo()
+  const { time, playing } = usePlayback()
+  const guides = useGuides()
+  if (playing) return null
+  const { width: w, height: h } = player.canvas
+  const ctx = player.canvas.getContext('2d')!
+  const t = Math.min(time, Math.max(0, player.length - 0.001))
+  const clip = selected?.type === 'clip' ? clipsAt(placeClips(doc.clips), t).find((p) => p.clip.id === selected.id)?.clip : undefined
+  const items = stack(doc).filter((o) => t >= o.start && t < o.end)
+  return (
+    <div data-frame className="absolute inset-0">
+      {clip && clip.kind !== 'color' && <ClipGrip clip={clip} />}
+      {items.map((o) => <Handle key={o.id} o={o} w={w} h={h} box={overlayBox(ctx, o, w, h, player.picture(o))} selected={selected?.id === o.id} locked={isLocked(doc, o)} />)}
+      {guides.x && <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-danger" />}
+      {guides.y && <span className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-danger" />}
+    </div>
+  )
+}
+
+const keep = (p: Player | null) => setPlayer(p)
+export function EditorPreview() {
+  const { doc, width, height } = useVideo()
+  return <VideoCanvas doc={doc} width={width} height={height} onPlayer={keep}>{(p) => <Handles player={p} />}</VideoCanvas>
+}
+
+/** Plays a shared video without any editing. */
+export function VideoViewer({ doc, width, height }: { doc: VideoDoc; width: number; height: number }) {
+  const [player, setP] = useState<Player | null>(null)
+  const time = usePlayback((s) => s.time)
+  const length = duration(doc)
+  return (
+    <div className="flex w-full flex-col items-center gap-4">
+      <div className="grid h-[66dvh] w-full"><VideoCanvas doc={doc} width={width} height={height} onPlayer={setP} /></div>
+      <div className="flex w-full max-w-xl items-center gap-3 rounded-xl bg-white p-2 shadow-sm"><Transport player={player} length={length} /><input type="range" aria-label="Position" min={0} max={length} step={0.01} value={time} style={{ '--fill': `${length ? (time / length) * 100 : 0}%` } as React.CSSProperties} onChange={(e) => player?.seek(Number(e.target.value))} /><MuteButton player={player} /></div>
+    </div>
+  )
+}

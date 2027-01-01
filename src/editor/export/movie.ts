@@ -1,0 +1,99 @@
+import type { AudioBufferSource as EncodedAudio, AudioSampleSource } from 'mediabunny'
+
+/* Also used inside the video export worker, so nothing here may need the page. */
+
+export class ExportCancelled extends Error {
+  constructor() { super('Export cancelled') }
+}
+export interface Progress { (fraction: number, label: string): void }
+
+/** Encoders run off the main thread, but drawing does not, so give the page a chance to breathe. */
+export const breathe = (): Promise<void> => new Promise((r) => setTimeout(r))
+
+export type Container = 'mp4' | 'webm'
+export type Quality = 'small' | 'good' | 'best'
+
+/** Sound that is mixed as it is needed, so a long video never holds all of it in memory. */
+export interface SoundSource { rate: number; channels: number; read: (fromFrame: number, frames: number) => Promise<Float32Array<ArrayBuffer>[]> }
+
+export interface MovieOptions {
+  width: number
+  height: number
+  fps: number
+  duration: number
+  draw: (ctx: CanvasRenderingContext2D, t: number) => void | Promise<void>
+  audio?: AudioBuffer | null
+  sound?: SoundSource | null
+  container?: Container
+  quality?: Quality
+  onProgress: Progress
+  signal: AbortSignal
+}
+
+/** Encodes frame by frame, so the result does not depend on how fast this computer draws. */
+export async function encodeMp4(o: MovieOptions): Promise<Blob> {
+  const mb = await import('mediabunny')
+  const webm = o.container === 'webm'
+  const width = Math.max(2, Math.round(o.width / 2) * 2), height = Math.max(2, Math.round(o.height / 2) * 2)
+  if (typeof VideoEncoder === 'undefined') throw new Error('This browser cannot create video files. Try the latest Chrome, Edge or Safari.')
+  const bitrate = { small: mb.QUALITY_LOW, good: mb.QUALITY_HIGH, best: mb.QUALITY_VERY_HIGH }[o.quality ?? 'good']
+  const codec = await mb.getFirstEncodableVideoCodec(webm ? ['vp9', 'vp8', 'av1'] : ['avc', 'hevc', 'av1', 'vp9'], { width, height, bitrate })
+  if (!codec) throw new Error('This browser has no video encoder for this size. Try a smaller resolution, or export a GIF.')
+  const canvas = typeof document === 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height })
+  const ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D
+  const target = new mb.BufferTarget()
+  const output = new mb.Output({ format: webm ? new mb.WebMOutputFormat() : new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target })
+  const video = new mb.CanvasSource(canvas, { codec, bitrate, keyFrameInterval: 2 })
+  output.addVideoTrack(video, { frameRate: o.fps })
+
+  let whole: EncodedAudio | null = null, parts: AudioSampleSource | null = null
+  const shape = o.audio ? { numberOfChannels: o.audio.numberOfChannels, sampleRate: o.audio.sampleRate } : o.sound ? { numberOfChannels: o.sound.channels, sampleRate: o.sound.rate } : null
+  if (shape) {
+    const ac = await mb.getFirstEncodableAudioCodec(webm ? ['opus', 'vorbis'] : ['aac', 'opus'], shape)
+    if (!ac) throw new Error('This browser cannot encode sound. Mute the clips and export again.')
+    const config = { codec: ac, bitrate: o.quality === 'small' ? 96_000 : o.quality === 'best' ? 224_000 : 160_000 }
+    if (o.audio) output.addAudioTrack((whole = new mb.AudioBufferSource(config)))
+    else output.addAudioTrack((parts = new mb.AudioSampleSource(config)))
+  }
+  await output.start()
+  const began = performance.now()
+  try {
+    if (whole && o.audio) { await whole.add(o.audio); whole.close() }
+    const frames = Math.max(1, Math.round(o.duration * o.fps))
+    const total = o.sound ? Math.ceil(o.duration * o.sound.rate) : 0
+    let heard = 0
+    for (let i = 0; i < frames; i++) {
+      if (o.signal.aborted) throw new ExportCancelled()
+      const t = i / o.fps
+      // Sound goes in one second at a time, just ahead of the picture.
+      while (parts && o.sound && heard < total && heard <= t * o.sound.rate) {
+        const n = Math.min(o.sound.rate, total - heard), planes = await o.sound.read(heard, n)
+        const data = new Float32Array(n * planes.length)
+        planes.forEach((p, c) => data.set(p, c * n))
+        const sample = new mb.AudioSample({ data, format: 'f32-planar', numberOfChannels: planes.length, sampleRate: o.sound.rate, timestamp: heard / o.sound.rate })
+        await parts.add(sample)
+        sample.close()
+        heard += n
+        if (heard >= total) parts.close()
+      }
+      await o.draw(ctx, t)
+      await video.add(t, 1 / o.fps)
+      if (i % 4 === 0) { o.onProgress(i / frames, `Frame ${i + 1} of ${frames}${remaining(began, i / frames)}`); await breathe() }
+    }
+    video.close()
+    o.onProgress(0.99, 'Finishing the file')
+    await output.finalize()
+  } catch (e) {
+    await output.cancel().catch(() => undefined)
+    throw e
+  }
+  return new Blob([target.buffer!], { type: webm ? 'video/webm' : 'video/mp4' })
+}
+
+/** Only shown once there is enough to go on. */
+export function remaining(began: number, share: number): string {
+  const spent = (performance.now() - began) / 1000
+  if (spent < 3 || share < 0.03) return ''
+  const left = (spent / share) * (1 - share)
+  return left < 60 ? `, about ${Math.max(5, Math.ceil(left / 5) * 5)} seconds left` : `, about ${Math.ceil(left / 60)} min left`
+}

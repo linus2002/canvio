@@ -1,0 +1,60 @@
+# Testing
+
+```
+npm run typecheck
+npm run lint
+npm test                             # unit and server tests, no browser needed
+npm run test:e2e                     # drives the app in Chrome
+npm run test:e2e -- video            # only files whose name contains "video"
+npm run build
+npm run test:journey -- chrome       # one complete journey on the built app
+npm run test:journey -- edge exports # the same, plus every export format
+```
+
+`npm run test:e2e` starts its own development server and uses a data folder of its own. To use one that is already running, set `E2E_URL`. The tests need Chrome. If it is not in the usual place, set `CHROME_PATH`. On a computer with little memory, run a few files at a time. On a slow one, `E2E_PATIENCE=3` waits three times as long before a step fails.
+
+The journey runs in `chrome`, `edge`, `firefox` and `webkit`. The last two need a download first: `npx playwright-core install firefox webkit`.
+
+## What there is
+
+| Tests | Cover |
+| --- | --- |
+| `tests/unit` | Pages, history, templates, text, timeline, documents, media library, saving to the cloud, and error reports |
+| `workspace*.test.ts`, `shared.test.ts` | The server through its front door: accounts, roles, sharing, files, live editing, versions |
+| `unstable.test.ts` | Three people editing at once while their connections keep breaking. All must end with the same design, and so must the disk |
+| `production.test.ts` | Broken requests, uploads that stop and continue, AI failures, settings, logs, headers, clean-up, backups, and what the development server gives away |
+| `discover.test.ts` | Search ranking, suggestions, history, licences, credits, sounds, page layout, and the server's side of the library |
+| `collection.test.ts` | Reading phrases, filters per kind, long lists, other colours, saved things on two computers, rights and refusals in the shared collection, 5,000 elements, and data from before it |
+| `sheets*.test.ts` | The formula engine against answers from Microsoft Excel, editing, Excel and CSV files, templates, linked charts, and several people in one spreadsheet |
+| `social*.test.ts` | Logins, sending, refusals, lost answers, restarts, time zones, repeating, approval, numbers, reports |
+| `tests/e2e/specs` | 39 files that use the app like a person. They export real files and check what is in them |
+| `tests/e2e/journey.mjs` | The built app on the real server: register, create, edit, upload, refresh, reopen, export, team, invite, edit together, comment, AI, sign out |
+
+The Sanity, AI, sign-in, picture and social services are stand-ins that run on your computer. No test uses the internet.
+
+## Exports
+
+Checked by `exports`, `fidelity`, `animation`, `document`, `infographic`, `media`, `video` and `video-studio`, by opening the finished files:
+
+| Format | Checked | Known limits |
+| --- | --- | --- |
+| PNG, JPG | Size, resolution, colours, transparency (PNG), page choice | JPG has no transparency |
+| SVG | Text, pictures, fonts | |
+| PDF | Page count, size and order | Design pages are pictures, so text cannot be selected. Text in PDFs from Document Studio can |
+| PPTX | Text, shapes, positions, notes, order | Photos and effects become pictures. Fonts are not included |
+| DOCX | Styles, tables, lists, links, pictures | Word may break pages in other places |
+| XLSX | Values, formulas, formats, rules, charts and widths, by opening it again and, by hand, in Excel 16 | See [SHEETS.md](SHEETS.md#excel-files) |
+| CSV | Values, separators, special characters | Values only, one sheet |
+| GIF | Size, frames, movement | 256 colours, no sound |
+| MP4, WebM | Size, length, movement, sound at the right moment | Not in browsers without WebCodecs video. CANVIO says so |
+
+## Not covered
+
+- Safari on a real Mac or iPhone. `webkit` is the same engine, built for Windows by the Playwright project.
+- A Linux server, HTTPS, a proxy, and the files in `deploy/`
+- Many people at once. The largest live test has three.
+- Unsplash, Pexels, Pixabay and Openverse with real keys. The sources without a key were tried by hand, every topic of every category
+- Real social platforms. `tests/platforms.mjs` stands in for them, written from their documentation
+- Real services for AI, email, Google sign-in, Sanity and monitoring
+- Single React components on their own. They are tested through the app.
+- An outside security review

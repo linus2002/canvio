@@ -1,0 +1,178 @@
+import { ArrowLeft, ArrowRight, ArrowDownToLine, ArrowUpToLine, AlignCenter, AlignLeft, AlignRight, ChevronDown, FlipHorizontal2, FlipVertical2, Italic, RotateCw, Trash2 } from 'lucide-react'
+import { Button, IconButton, NumberField, Segmented, Slider, Toggle } from '@/components/ui'
+import { PaintButton } from '@/components/ui/ColorPicker'
+import { FontPicker } from '@/editor/text/FontPicker'
+import { EFFECTS, LOOPS } from '@/features/animation/engine'
+import { VIDEO_SIZES } from '@/features/templates/categories'
+import { fontInfo } from '@/services/fonts'
+import type { AnimationEffect, LoopEffect, TransitionKind, VideoAudio, VideoClip, VideoEffect, VideoFade, VideoLook, VideoOverlay } from '@/types'
+import { clamp, cx } from '@/utils'
+import { ENTRANCES, JOINS } from './presets'
+import { accepts, canBeClip, isLocked, trackOf, tracksOf } from './rows'
+import { liftClip, lowerOverlay, patchAudio, patchClip, patchOverlay, removeSelected, setRow, setSize, shiftClip, styleSubtitles, tweak, useVideo } from './store'
+import { MIN_LENGTH, SPEEDS, STILL_MAX, clipLength } from './timeline'
+
+const Row = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="flex items-center justify-between gap-4 text-[13px]">{label}{children}</div>
+const pct = (v: number) => `${Math.round(v * 100)}%`
+const secs = (v: number) => `${v.toFixed(1)} s`
+const deg = (v: number) => `${Math.round(v)}°`
+
+const Section = ({ title, open, children }: { title: string; open?: boolean; children: React.ReactNode }) => (
+  <details open={open} className="group border-t border-line pt-3"><summary className="flex cursor-pointer list-none items-center justify-between rounded text-[13px] font-medium">{title}<ChevronDown size={16} className="text-soft transition-transform group-open:rotate-180" /></summary><div className="space-y-4 pt-3">{children}</div></details>
+)
+const Choice = <T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) => (
+  <Row label={label}><select aria-label={label} className="field w-36" value={value} onChange={(e) => onChange(e.target.value as T)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Row>
+)
+
+function Fading({ f, length, onChange }: { f: VideoFade; length: number; onChange: (p: VideoFade) => void }) {
+  const max = Math.max(0.5, Math.min(5, Math.floor(length * 5) / 10))
+  return <><Slider label="Fade in" min={0} max={max} step={0.1} value={Math.min(max, f.fadeIn ?? 0)} format={secs} onChange={(v) => onChange({ fadeIn: v || undefined })} /><Slider label="Fade out" min={0} max={max} step={0.1} value={Math.min(max, f.fadeOut ?? 0)} format={secs} onChange={(v) => onChange({ fadeOut: v || undefined })} /></>
+}
+
+const SIDES = [['left', 'Crop left', 'right'], ['right', 'Crop right', 'left'], ['top', 'Crop top', 'bottom'], ['bottom', 'Crop bottom', 'top']] as const
+function Cropping({ crop, onChange }: { crop: VideoLook['crop']; onChange: (c: VideoLook['crop']) => void }) {
+  const now = { left: 0, top: 0, right: 0, bottom: 0, ...crop }
+  // At least a tenth of the picture always stays.
+  return <>{SIDES.map(([side, label, other]) => <Slider key={side} label={label} min={0} max={0.9} step={0.01} value={now[side]} format={pct} onChange={(v) => { const next = { ...now, [side]: Math.min(v, 0.9 - now[other]) }; onChange(Object.values(next).some(Boolean) ? next : undefined) }} />)}</>
+}
+
+const turn = (a: number) => ((a + 540) % 360) - 180
+function Turning({ look, onChange }: { look: { angle?: number; flipX?: boolean }; onChange: (p: { angle?: number; flipX?: boolean }) => void }) {
+  const a = look.angle ?? 0
+  return (
+    <>
+      <Slider label="Rotation" min={-180} max={180} value={a} format={deg} resetTo={0} onChange={(angle) => onChange({ angle })} />
+      <Row label="Turn and flip"><span className="flex gap-1">
+        <IconButton icon={RotateCw} label="Rotate 90°" onClick={() => onChange({ angle: turn(a + 90) })} />
+        {/* This icon set names them after the axis, not the direction. */}
+        <IconButton icon={FlipVertical2} label="Flip horizontally" onClick={() => onChange({ flipX: !look.flipX, angle: -a })} />
+        <IconButton icon={FlipHorizontal2} label="Flip vertically" onClick={() => onChange({ flipX: !look.flipX, angle: turn(180 - a) })} />
+      </span></Row>
+    </>
+  )
+}
+
+const Speed = ({ value, onChange }: { value: number; onChange: (v: number) => void }) => (
+  <Row label="Speed"><select aria-label="Speed" className="field w-28" value={value} onChange={(e) => onChange(Number(e.target.value))}>{SPEEDS.map((s) => <option key={s} value={s}>{s === 1 ? 'Normal' : `${s}×`}</option>)}</select></Row>
+)
+
+function ClipProps({ c, index }: { c: VideoClip; index: number }) {
+  const { doc } = useVideo()
+  const set = (p: Partial<VideoClip>) => patchClip(c.id, p)
+  const film = c.kind === 'video', min = MIN_LENGTH * (c.speed ?? 1)
+  return (
+    <>
+      <p className="truncate text-[13px] text-soft">{c.name}</p>
+      {film ? <div className="grid grid-cols-2 gap-2.5"><NumberField label="Starts at" suffix="s" value={c.in} min={0} max={c.out - min} onCommit={(v) => set({ in: v })} /><NumberField label="Ends at" suffix="s" value={c.out} min={c.in + min} max={c.sourceDuration} onCommit={(v) => set({ out: v })} /></div>
+        : <NumberField label="Time on screen" suffix="s" value={clipLength(c)} min={MIN_LENGTH} max={STILL_MAX} onCommit={(v) => set({ in: 0, out: v })} />}
+      {film && <>
+        <Speed value={c.speed ?? 1} onChange={(speed) => set({ speed })} />
+        <Slider label="Volume" min={0} max={1} step={0.01} value={c.volume} format={pct} onChange={(volume) => set({ volume })} />
+        <Toggle label="Mute" checked={!!c.muted} onChange={(muted) => set({ muted })} />
+      </>}
+      {c.kind === 'color' ? <Row label="Colour"><PaintButton solidOnly label="Card colour" value={{ type: 'color', color: c.color ?? '#000000' }} onChange={(p) => p?.type === 'color' && set({ color: p.color })} /></Row>
+        : <Row label="Fit"><Segmented label="Fit" value={c.fit} onChange={(fit) => set({ fit })} options={[{ value: 'cover', label: 'Fill' }, { value: 'contain', label: 'Whole' }]} /></Row>}
+      {index > 0 && <><Choice<TransitionKind> label="Transition in" value={c.transition.kind} options={JOINS} onChange={(kind) => set({ transition: { ...c.transition, kind } })} />
+        {c.transition.kind !== 'none' && <Slider label="Transition length" min={0.2} max={2} step={0.1} value={c.transition.duration} format={secs} onChange={(d) => set({ transition: { ...c.transition, duration: d } })} />}</>}
+      {c.kind !== 'color' && <>
+        <Section title="Size and position">
+          <Slider label="Zoom" min={0.1} max={4} step={0.01} value={c.zoom ?? 1} format={pct} resetTo={1} onChange={(zoom) => set({ zoom })} />
+          <Slider label="Move across" min={-1} max={1} step={0.01} value={c.offsetX ?? 0} format={pct} resetTo={0} onChange={(offsetX) => set({ offsetX })} />
+          <Slider label="Move down" min={-1} max={1} step={0.01} value={c.offsetY ?? 0} format={pct} resetTo={0} onChange={(offsetY) => set({ offsetY })} />
+          <Turning look={c} onChange={set} />
+        </Section>
+        <Section title="Crop"><Cropping crop={c.crop} onChange={(crop) => set({ crop })} /></Section>
+      </>}
+      <Section title="Fades"><Fading f={c} length={clipLength(c)} onChange={set} /></Section>
+      <div className="space-y-3 border-t border-line pt-3">
+        <Row label="Order"><span className="flex gap-1"><IconButton icon={ArrowLeft} label="Move earlier" disabled={index === 0} onClick={() => shiftClip(c.id, -1)} /><IconButton icon={ArrowRight} label="Move later" disabled={index === doc.clips.length - 1} onClick={() => shiftClip(c.id, 1)} /></span></Row>
+        <Button icon={ArrowUpToLine} className="w-full" onClick={() => liftClip(c.id)}>Move to a track on top</Button>
+      </div>
+    </>
+  )
+}
+
+function OnTrack({ x, set }: { x: VideoOverlay | VideoAudio; set: (track: string) => void }) {
+  const { doc } = useVideo()
+  const list = tracksOf(doc).filter((t) => accepts(t, x) && (!t.locked || t.id === x.track))
+  return list.length > 1 && <Choice label="Track" value={x.track ?? ''} options={list.map((t) => ({ value: t.id, label: t.name }))} onChange={set} />
+}
+
+function OverlayProps({ o }: { o: VideoOverlay }) {
+  const set = (p: Partial<VideoOverlay>) => patchOverlay(o.id, p)
+  const film = o.kind === 'video', picture = film || o.kind === 'image', weights = fontInfo(o.fontFamily ?? 'Poppins')
+  const faster = (speed: number) => set({ speed, end: o.start + ((o.end - o.start) * (o.speed ?? 1)) / speed })
+  const longest = film ? o.start + ((o.sourceDuration ?? Infinity) - (o.in ?? 0)) / (o.speed ?? 1) : Infinity
+  return (
+    <>
+      {o.kind === 'text' && <>
+        <label className="block text-[13px]">Text<textarea id="overlay-text" className="field mt-1.5 min-h-20 resize-y" value={o.text} onChange={(e) => set({ text: e.target.value })} /></label>
+        <Row label="Font"><FontPicker value={o.fontFamily ?? 'Poppins'} onChange={(fontFamily) => { const f = fontInfo(fontFamily); set({ fontFamily, fontWeight: f?.weights.at(-1) ?? 400, ...(f?.italic ? {} : { italic: undefined }) }) }} /></Row>
+        <Row label="Weight"><span className="flex items-center gap-1.5"><IconButton icon={Italic} label="Italic" active={!!o.italic} aria-pressed={!!o.italic} disabled={!weights?.italic} onClick={() => set({ italic: !o.italic })} /><select aria-label="Weight" className="field w-24" value={o.fontWeight} onChange={(e) => set({ fontWeight: Number(e.target.value) })}>{(weights?.weights ?? [400]).map((w) => <option key={w}>{w}</option>)}</select></span></Row>
+        <Slider label="Size" min={8} max={Math.max(320, Math.ceil(o.fontSize ?? 60))} value={o.fontSize ?? 60} format={(v) => String(Math.round(v))} onChange={(fontSize) => set({ fontSize })} />
+        <Row label="Alignment"><Segmented label="Alignment" value={o.align ?? 'center'} onChange={(align) => set({ align })} options={[{ value: 'left', label: 'Left', icon: AlignLeft }, { value: 'center', label: 'Centre', icon: AlignCenter }, { value: 'right', label: 'Right', icon: AlignRight }]} /></Row>
+        <Row label="Text colour"><PaintButton solidOnly label="Text colour" value={{ type: 'color', color: o.color ?? '#ffffff' }} onChange={(p) => p?.type === 'color' && set({ color: p.color })} /></Row>
+        <Row label="Background"><PaintButton solidOnly allowNone label="Text background" value={o.background ? { type: 'color', color: o.background } : null} onChange={(p) => set({ background: p?.type === 'color' ? p.color : undefined })} /></Row>
+        {o.role === 'subtitle' && <Button className="w-full" onClick={() => styleSubtitles(o)}>Use this look for all subtitles</Button>}
+      </>}
+      {(o.kind === 'shape' || o.art) && <Row label={o.art ? 'Main colour' : 'Colour'}><PaintButton solidOnly label="Colour" value={{ type: 'color', color: o.color ?? '#7100d6' }} onChange={(p) => p?.type === 'color' && set({ color: p.color })} /></Row>}
+      {film && <><Speed value={o.speed ?? 1} onChange={faster} /><Slider label="Volume" min={0} max={1} step={0.01} value={o.volume ?? 1} format={pct} onChange={(volume) => set({ volume })} /><Toggle label="Mute" checked={!!o.muted} onChange={(muted) => set({ muted })} /></>}
+      <div className="grid grid-cols-2 gap-2.5"><NumberField label="From" suffix="s" value={o.start} min={0} max={film ? undefined : o.end - MIN_LENGTH} onCommit={(start) => set(film ? { start, end: start + o.end - o.start } : { start })} /><NumberField label="Until" suffix="s" value={o.end} min={o.start + MIN_LENGTH} max={longest} onCommit={(end) => set({ end })} /></div>
+      <Choice<VideoEffect> label="Enters with" value={o.effect} options={o.kind === 'text' ? ENTRANCES : EFFECTS} onChange={(effect) => set({ effect })} />
+      <Choice<AnimationEffect> label="Leaves with" value={o.exit ?? 'none'} options={EFFECTS} onChange={(e) => set({ exit: e === 'none' ? undefined : e })} />
+      <Choice<LoopEffect | 'none'> label="Keeps moving" value={o.loop ?? 'none'} options={[{ value: 'none', label: 'No' }, ...LOOPS]} onChange={(l) => set({ loop: l === 'none' ? undefined : l })} />
+      <Section title="Size and position" open>
+        <Slider label="Width" min={0.03} max={Math.max(1.5, o.width)} step={0.01} value={o.width} format={pct} onChange={(width) => set({ width, ...(o.kind === 'shape' ? { ratio: ((o.ratio ?? 1) * o.width) / width } : {}) })} />
+        {o.kind === 'shape' && <Slider label="Height" min={0.02} max={4} step={0.01} value={clamp((o.ratio ?? 1) * o.width, 0.02, 4)} format={pct} onChange={(h) => set({ ratio: h / o.width })} />}
+        <Slider label="Across" min={0} max={1} step={0.01} value={o.x} format={pct} onChange={(x) => set({ x })} />
+        <Slider label="Down" min={0} max={1} step={0.01} value={o.y} format={pct} onChange={(y) => set({ y })} />
+        <Turning look={o} onChange={set} />
+      </Section>
+      {picture && !o.art && <Section title="Crop"><Cropping crop={o.crop} onChange={(crop) => set({ crop })} /></Section>}
+      <Section title="Opacity and fades"><Slider label="Opacity" min={0.05} max={1} step={0.01} value={o.opacity} format={pct} onChange={(opacity) => set({ opacity })} /><Fading f={o} length={o.end - o.start} onChange={set} /></Section>
+      <div className="space-y-3 border-t border-line pt-3 empty:hidden">
+        <OnTrack x={o} set={(track) => set({ track })} />
+        {canBeClip(o) && <Button icon={ArrowDownToLine} className="w-full" onClick={() => lowerOverlay(o.id)}>Move to the main track</Button>}
+      </div>
+    </>
+  )
+}
+
+function AudioProps({ a }: { a: VideoAudio }) {
+  const set = (p: Partial<VideoAudio>) => patchAudio(a.id, p)
+  return (
+    <>
+      <p className="truncate text-[13px] text-soft">{a.name}</p>
+      <Slider label="Volume" min={0} max={1} step={0.01} value={a.volume} format={pct} onChange={(volume) => set({ volume })} />
+      <Toggle label="Mute" checked={!!a.muted} onChange={(muted) => set({ muted })} />
+      <NumberField label="Plays from" suffix="s" value={a.start} min={0} onCommit={(start) => set({ start })} />
+      <div className="grid grid-cols-2 gap-2.5"><NumberField label="Trim start" suffix="s" value={a.in} min={0} max={a.out - MIN_LENGTH} onCommit={(v) => set({ in: v })} /><NumberField label="Trim end" suffix="s" value={a.out} min={a.in + MIN_LENGTH} max={a.sourceDuration} onCommit={(v) => set({ out: v })} /></div>
+      <Fading f={a} length={a.out - a.in} onChange={set} />
+      <OnTrack x={a} set={(track) => set({ track })} />
+    </>
+  )
+}
+
+export function Properties({ onClose }: { onClose: () => void }) {
+  const { doc, selected, width, height } = useVideo()
+  const index = doc.clips.findIndex((c) => c.id === selected?.id)
+  const o = doc.overlays.find((x) => x.id === selected?.id), a = doc.audio.find((x) => x.id === selected?.id)
+  const title = index >= 0 ? 'Clip' : o ? { text: 'Text', image: o.art ? 'Sticker' : 'Image', video: 'Video on top', shape: 'Shape' }[o.kind] : a ? 'Audio' : 'Video'
+  const locked = isLocked(doc, o ?? a), row = o ?? a ? trackOf(doc, (o ?? a)!) : undefined
+  return (
+    <aside aria-label={`${title} settings`} className="thin-scroll shrink-0 overflow-y-auto border-line bg-white p-4 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-72 max-lg:shadow-pop lg:w-76 lg:border-l">
+      <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">{title}</h2><button type="button" className="rounded text-[13px] text-brand-deep lg:hidden" onClick={onClose}>Done</button></div>
+      {locked && row && <div className="mb-4 rounded-lg bg-ground p-3 text-[13px]"><p>{row.name} is locked.</p><button type="button" className="mt-1 rounded font-medium text-brand-deep hover:underline" onClick={() => setRow(row.id, { locked: false })}>Unlock to edit</button></div>}
+      <fieldset key={selected?.id} disabled={locked} className="min-w-0 space-y-4 disabled:opacity-60">
+        {index >= 0 ? <ClipProps c={doc.clips[index]} index={index} /> : o ? <OverlayProps o={o} /> : a ? <AudioProps a={a} /> : (
+          <>
+            <div><p className="mb-2 text-[13px]">Frame</p><div className="grid grid-cols-2 gap-2">{VIDEO_SIZES.map((v) => <button key={v.id} type="button" aria-pressed={v.width === width && v.height === height} onClick={() => setSize(v.width, v.height)} className={cx('rounded-lg border px-2.5 py-2 text-left text-xs', v.width === width && v.height === height ? 'border-brand bg-brand-tint' : 'border-line hover:bg-ground')}><span className="block font-medium">{v.name}</span>{v.width} × {v.height}</button>)}</div></div>
+            <Row label="Background"><PaintButton solidOnly label="Video background" value={{ type: 'color', color: doc.background }} onChange={(p) => p?.type === 'color' && tweak({ ...doc, background: p.color })} /></Row>
+            <p className="text-[13px] text-soft">Select something on the timeline to edit it. Drag its ends to trim, drag it along to move it, or drag it up and down to another track.</p>
+          </>
+        )}
+        {selected && <Button icon={Trash2} className="w-full" onClick={removeSelected}>Delete</Button>}
+      </fieldset>
+    </aside>
+  )
+}

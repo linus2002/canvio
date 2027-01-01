@@ -1,0 +1,162 @@
+import { create } from 'zustand'
+import { assetUrl } from '@/services/assets'
+import type { VideoDoc, VideoOverlay } from '@/types'
+import { clamp } from '@/utils'
+import { Compositor, stillKey, type FrameSource, type Picture, type Stills } from './compositor'
+import { loadStills } from './stills'
+import { audioEnd, duration, overlaySource, placeClips, sounds, sourceTime, type PlacedClip } from './timeline'
+
+/** The playhead lives outside the document store, so playback does not re-render the editor. */
+export const usePlayback = create<{ time: number; playing: boolean; muted: boolean }>(() => ({ time: 0, playing: false, muted: false }))
+
+/** One item that needs a media element, and when. */
+interface Cue { id: string; assetId: string; tag: 'video' | 'audio'; start: number; end: number; speed: number; source: (t: number) => number; gain: (t: number) => number }
+
+/** Seconds before an item starts that its file is opened, and how long it stays open afterwards. */
+const AHEAD = 2, BEHIND = 6
+
+/** Plays a document on a canvas. Media elements follow one clock and are corrected when they drift. */
+export class Player {
+  readonly stills: Stills = new Map()
+  private media = new Map<string, HTMLMediaElement>()
+  /** Elements that were asked to move while they were still seeking. */
+  private late = new Set<HTMLMediaElement>()
+  private cues: Cue[] = []
+  private placed: PlacedClip[] = []
+  private compositor = new Compositor()
+  private raf = 0
+  private last = 0
+  private dead = false
+  constructor(readonly canvas: HTMLCanvasElement, private doc: VideoDoc) {
+    usePlayback.setState({ time: 0, playing: false })
+    document.addEventListener('visibilitychange', this.onHide)
+    this.setDoc(doc)
+  }
+  private onHide = () => { if (document.hidden) this.pause() }
+
+  get length(): number { return duration(this.doc) }
+
+  setDoc(doc: VideoDoc): void {
+    this.doc = doc
+    this.placed = placeClips(doc.clips)
+    const gains = new Map(sounds(doc, this.placed).map((s) => [s.id, s.gain]))
+    const gain = (id: string) => gains.get(id) ?? (() => 0)
+    this.cues = [
+      ...this.placed.filter((p) => p.clip.kind === 'video' && p.clip.assetId).map((p): Cue => ({ id: p.clip.id, assetId: p.clip.assetId!, tag: 'video', start: p.start, end: p.end, speed: p.clip.speed ?? 1, source: (t) => sourceTime(p, t), gain: gain(p.clip.id) })),
+      ...doc.overlays.filter((o) => o.kind === 'video' && o.assetId).map((o): Cue => ({ id: o.id, assetId: o.assetId!, tag: 'video', start: o.start, end: o.end, speed: o.speed ?? 1, source: (t) => overlaySource(o, t), gain: gain(o.id) })),
+      ...doc.audio.map((a): Cue => ({ id: a.id, assetId: a.assetId, tag: 'audio', start: a.start, end: audioEnd(a), speed: 1, source: (t) => a.in + t - a.start, gain: gain(a.id) })),
+    ]
+    const known = new Set(this.cues.map((c) => c.id))
+    for (const id of this.media.keys()) if (!known.has(id)) this.close(id)
+    const { time } = usePlayback.getState()
+    if (time > this.length) usePlayback.setState({ time: this.length })
+    this.sync()
+    this.draw()
+    void loadStills(doc, this.stills).then(() => { if (!this.dead) this.draw() })
+  }
+
+  private open(c: Cue): HTMLMediaElement {
+    const el = document.createElement(c.tag)
+    el.preload = 'auto'
+    // Speeding a clip up also raises its pitch, exactly as the export does.
+    el.preservesPitch = false
+    if (el instanceof HTMLVideoElement) el.playsInline = true
+    const redraw = () => { if (!usePlayback.getState().playing) this.draw() }
+    el.addEventListener('seeked', () => { if (this.late.delete(el)) this.sync(); redraw() })
+    el.addEventListener('loadeddata', () => { this.sync(); redraw() })
+    this.media.set(c.id, el)
+    void assetUrl(c.assetId).then((url) => { if (url && !this.dead && this.media.get(c.id) === el) el.src = url })
+    return el
+  }
+  private close(id: string): void {
+    const el = this.media.get(id)
+    if (!el) return
+    this.media.delete(id)
+    this.late.delete(el)
+    el.pause()
+    el.removeAttribute('src')
+    el.load()
+  }
+
+  /** The current picture of a video item. */
+  frames: FrameSource = (id) => {
+    const el = this.media.get(id) as HTMLVideoElement | undefined
+    return el && el.readyState >= 2 && el.videoWidth ? { source: el, width: el.videoWidth, height: el.videoHeight } : null
+  }
+  picture(o: VideoOverlay): Picture | null { return o.kind === 'video' ? this.frames(o.id, 0) : this.stills.get(stillKey(o)) ?? null }
+
+  /** Past the last frame, keep showing it instead of an empty background. */
+  private get shown(): number { return Math.min(usePlayback.getState().time, Math.max(0, this.length - 0.001)) }
+
+  draw(): void {
+    if (this.dead) return
+    this.compositor.draw(this.canvas.getContext('2d')!, this.canvas.width, this.canvas.height, this.doc, this.placed, this.shown, this.frames, this.stills)
+  }
+
+  private seekTo(el: HTMLMediaElement, target: number, slack: number): void {
+    const to = Math.min(target, Number.isFinite(el.duration) ? Math.max(0, el.duration - 0.01) : target)
+    if (Math.abs(el.currentTime - to) <= slack) return
+    if (el.seeking) this.late.add(el)
+    else el.currentTime = to
+  }
+
+  private sync(): void {
+    const { playing, muted } = usePlayback.getState(), t = this.shown
+    for (const c of this.cues) {
+      const on = t >= c.start && t < c.end
+      let el = this.media.get(c.id)
+      // Only files near the playhead stay open, so a long video does not hold hundreds of decoders.
+      if (!on && (t < c.start - AHEAD || t > c.end + BEHIND)) { if (el) this.close(c.id); continue }
+      el ??= this.open(c)
+      if (el.playbackRate !== c.speed) { el.defaultPlaybackRate = c.speed; el.playbackRate = c.speed }
+      if (!on) {
+        if (!el.paused) el.pause()
+        // Cue what comes next while the current clip plays, so the cut is clean.
+        if (t < c.start) this.seekTo(el, c.source(c.start), 0.05)
+        continue
+      }
+      el.volume = clamp(c.gain(t), 0, 1)
+      el.muted = muted
+      this.seekTo(el, c.source(t), playing ? 0.25 * Math.max(1, c.speed) : 0.01)
+      if (!playing) { if (!el.paused) el.pause() } else if (el.paused && !el.ended) void el.play().catch(() => undefined)
+    }
+  }
+
+  seek(t: number): void { usePlayback.setState({ time: clamp(t, 0, this.length) }); this.sync(); this.draw() }
+
+  play(): void {
+    if (this.length <= 0) return
+    if (usePlayback.getState().time >= this.length - 0.05) usePlayback.setState({ time: 0 })
+    usePlayback.setState({ playing: true })
+    this.last = performance.now()
+    cancelAnimationFrame(this.raf)
+    this.raf = requestAnimationFrame(this.tick)
+  }
+  pause(): void {
+    if (!usePlayback.getState().playing) return
+    cancelAnimationFrame(this.raf)
+    usePlayback.setState({ playing: false })
+    this.sync()
+  }
+  /** Silences the preview only. The exported video keeps its sound. */
+  mute(muted: boolean): void { usePlayback.setState({ muted }); this.sync() }
+  toggle(): void { if (usePlayback.getState().playing) this.pause(); else this.play() }
+
+  private tick = (now: number): void => {
+    const time = usePlayback.getState().time + Math.min(0.25, (now - this.last) / 1000)
+    this.last = now
+    if (time >= this.length) { usePlayback.setState({ time: this.length }); this.pause(); this.draw(); return }
+    usePlayback.setState({ time })
+    this.sync()
+    this.draw()
+    this.raf = requestAnimationFrame(this.tick)
+  }
+
+  dispose(): void {
+    this.dead = true
+    cancelAnimationFrame(this.raf)
+    document.removeEventListener('visibilitychange', this.onHide)
+    for (const id of [...this.media.keys()]) this.close(id)
+    usePlayback.setState({ playing: false, time: 0 })
+  }
+}

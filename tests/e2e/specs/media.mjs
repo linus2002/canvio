@@ -1,0 +1,85 @@
+import { check, drag, equal, media, newDesign, objects, panel, saved, screen, state, until, upload, ready } from '../helpers.mjs'
+
+export default async function ({ page }, step) {
+  let files
+  const tile = (name) => page.getByRole('button', { name: `Add ${name}`, exact: true })
+  await step('upload each image type', async () => {
+    await newDesign(page, 'Social media post')
+    files = await media(page)
+    await panel(page, 'Uploads')
+    await upload(page, [files['photo.png'], files['photo.jpg'], files['photo.webp'], files['mark.svg'], files['plain.png'], files['clip.mp4']])
+    for (const n of ['photo.png', 'photo.jpg', 'photo.webp', 'mark.svg', 'plain.png', 'clip.mp4']) await tile(n).waitFor()
+  })
+  await step('refuse files that are not what they say', async () => {
+    await upload(page, [{ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('not an image') }, { name: 'notes.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') }])
+    await page.getByText(/notes\.exe: this file type is not supported/).waitFor()
+    await page.waitForTimeout(400)
+    equal(await tile('fake.png').count(), 0, 'the fake file is not in the library')
+  })
+  await step('insert, filter and adjust a photo', async () => {
+    await tile('photo.png').click()
+    await until(async () => (await state(page)).selection?.image, 'photo selected')
+    const pixel = () => page.evaluate(() => { const e = window.__editor, o = e.canvas.getActiveObject(), el = o.getElement(); const c = document.createElement('canvas'); c.width = el.width; c.height = el.height; const g = c.getContext('2d'); g.drawImage(el, 0, 0); return [...g.getImageData(10, 10, 1, 1).data].slice(0, 3) })
+    const before = await pixel()
+    await page.evaluate(async () => { const { NEUTRAL } = await window.__mod('/src/editor/images/AdjustFilter.ts'); window.__editor.setAdjust({ ...NEUTRAL, grayscale: 1 }) })
+    const g = await pixel()
+    check(Math.abs(before[0] - before[2]) > 60 && Math.abs(g[0] - g[2]) < 4, `grayscale ${before} to ${g}`)
+    await page.evaluate(async () => { const { NEUTRAL } = await window.__mod('/src/editor/images/AdjustFilter.ts'); window.__editor.setAdjust({ ...NEUTRAL, brightness: 0.4, temperature: 0.5, blur: 0.2, shadows: 0.3, highlights: -0.3, exposure: 0.1, tint: 0.2 }) })
+    check((await pixel())[0] > before[0], 'warmer and brighter')
+    await until(async () => (await state(page)).selection?.image?.adjust.temperature === 0.5, 'kept on the object')
+  })
+  await step('crop in the dialog', async () => {
+    await page.getByRole('toolbar').getByRole('button', { name: 'Crop' }).click()
+    const d = page.getByRole('dialog')
+    await d.getByRole('button', { name: '1:1' }).click()
+    await d.getByRole('button', { name: 'Apply crop' }).click()
+    const s = await until(async () => { const x = (await state(page)).selection; return x && Math.abs(x.width - x.height) < 1.5 && x }, 'square crop')
+    check(s.width > 10, 'visible')
+  })
+  await step('mask, then clear the backdrop of a plain photo', async () => {
+    await page.evaluate(() => window.__editor.setMask('heart'))
+    await until(async () => (await state(page)).selection?.image?.mask === 'heart', 'mask')
+    await page.evaluate(() => window.__editor.deselect())
+    await tile('plain.png').click()
+    await until(async () => (await objects(page)).length === 2, 'second photo')
+    const old = (await objects(page))[1].assetId
+    await page.evaluate(async () => { const { useEditor } = await window.__mod('/src/stores/editor.ts'); useEditor.setState({ dialog: 'cutout' }) })
+    await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click()
+    await until(async () => (await objects(page))[1].assetId !== old, 'new cut-out image')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+  })
+  await step('drop a photo from the panel into a frame', async () => {
+    await page.evaluate(() => { window.__editor.selectAll(); window.__editor.remove() })
+    await panel(page, 'Elements')
+    await page.getByRole('button', { name: 'See all frames and grids' }).click()
+    await page.getByRole('button', { name: 'Circular', exact: true }).click()
+    await page.getByRole('button', { name: 'Add Circle frame', exact: true }).click()
+    const f = await until(async () => (await objects(page))[0], 'frame')
+    await panel(page, 'Uploads')
+    const to = await screen(page, f.left + f.width / 2, f.top + f.height / 2)
+    await tile('photo.jpg').scrollIntoViewIfNeeded()
+    const box = await tile('photo.jpg').boundingBox()
+    await drag(page, { x: box.x + 30, y: box.y + 30 }, to, 12)
+    await until(async () => { const l = await objects(page); return l.length === 1 && l[0].assetId }, 'the frame holds the photo')
+  })
+  await step('MP4 on a design adds a still', async () => {
+    const n = (await objects(page)).length
+    await page.evaluate(() => window.__editor.deselect())
+    await tile('clip.mp4').click()
+    await until(async () => (await objects(page)).length === n + 1, 'still')
+  })
+  await step('import a PDF as pages', async () => {
+    const pdf = await page.evaluate(async () => { const { jsPDF } = await import('/node_modules/.vite/deps/jspdf.js').catch(() => import('jspdf')); const d = new jsPDF(); d.text('One', 20, 20); d.addPage(); d.text('Two', 20, 20); return d.output('datauristring').split(',')[1] }).catch(() => null)
+    const buffer = pdf ? Buffer.from(pdf, 'base64') : await (async () => { const { jsPDF } = await import('jspdf'); const d = new jsPDF(); d.text('One', 20, 20); d.addPage(); d.text('Two', 20, 20); return Buffer.from(d.output('arraybuffer')) })()
+    await upload(page, [{ name: 'two.pdf', mimeType: 'application/pdf', buffer }])
+    await tile('two.pdf').click()
+    await until(async () => (await state(page)).pages.length === 3, 'two more pages', 20000)
+  })
+  await step('images are still there after a reload', async () => {
+    await saved(page)
+    await page.reload()
+    await ready(page)
+    const ok = await page.evaluate(() => window.__editor.canvas.getObjects().filter((o) => o.assetId).every((o) => { const im = o.type === 'image' ? o : o.getObjects?.().find((x) => x.type === 'image') ?? o; return !im.getElement || im.getElement().width > 0 }))
+    check(ok, 'pictures load')
+  })
+}

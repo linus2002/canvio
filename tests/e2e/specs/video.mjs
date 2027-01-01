@@ -1,0 +1,101 @@
+import { check, download, equal, media, newDesign, until, upload } from '../helpers.mjs'
+import { serveLiveModules } from '../live.mjs'
+
+const doc = (page) => page.evaluate(async () => { const { useVideo } = await __mod('/src/features/video/store.ts'); const { doc, status, selected, width, height } = useVideo.getState(); return { ...doc, status, selected, width, height } })
+const seek = (page, t) => page.evaluate(async (t) => { const { getPlayer } = await __mod('/src/features/video/store.ts'); getPlayer().seek(t) }, t)
+const near = (a, b, e = 0.12) => Math.abs(a - b) < e
+const pixel = (page, fx, fy) => page.evaluate(([fx, fy]) => { const c = document.querySelector('canvas[aria-label="Video preview"]'); return [...c.getContext('2d').getImageData(c.width * fx, c.height * fy, 1, 1).data] }, [fx, fy])
+
+export default async function ({ page }, step) {
+  await serveLiveModules(page)
+  await step('add clips, an overlay and audio', async () => {
+    await newDesign(page, 'TikTok video')
+    const f = await media(page)
+    await upload(page, [f['clip.mp4'], f['photo.png'], f['tone.wav']])
+    for (const n of ['clip.mp4', 'photo.png', 'tone.wav']) await page.getByRole('button', { name: `Add ${n}` }).click()
+    await page.getByRole('radio', { name: 'Text', exact: true }).click()
+    await page.getByRole('button', { name: 'Add title' }).click()
+    await page.getByRole('radio', { name: 'Elements' }).click()
+    await page.getByRole('button', { name: 'Add #7100d6 card' }).click()
+    const d = await until(async () => { const d = await doc(page); return d.clips.length === 3 && d.audio.length === 1 && d.overlays.length === 1 && d }, 'three clips, a title and audio')
+    equal(d.clips.map((c) => c.kind), ['video', 'image', 'color'], 'clip kinds')
+    check(near(d.clips[0].out, 3), `clip length ${d.clips[0].out}`)
+  })
+  await step('the preview fits its space and shows the frame', async () => {
+    const [c, m] = await Promise.all([page.locator('canvas[aria-label="Video preview"]').boundingBox(), page.locator('main').boundingBox()])
+    check(c.y >= m.y && c.y + c.height <= m.y + m.height + 1 && near(c.width / c.height, 9 / 16, 0.01), `preview ${JSON.stringify([c, m])}`)
+    await seek(page, 4)
+    await until(async () => { const [r, g, b] = await pixel(page, 0.5, 0.05); return b > 150 && r < 90 && g < 160 }, 'the photo fills the frame at 4 seconds')
+  })
+  await step('trim by dragging an edge', async () => {
+    const clip = page.getByRole('button', { name: 'Clip 1, clip.mp4' })
+    await clip.click()
+    const b = await clip.locator('[data-edge="end"]').boundingBox()
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width / 2 - 60, b.y + b.height / 2, { steps: 6 })
+    await page.mouse.up()
+    check(near((await doc(page)).clips[0].out, 2, 0.05), `trimmed to ${(await doc(page)).clips[0].out}`)
+  })
+  await step('split at the playhead', async () => {
+    await seek(page, 1)
+    await page.getByRole('button', { name: 'Split at playhead' }).click()
+    const { clips } = await doc(page)
+    check(clips.length === 4 && near(clips[0].out, 1, 0.05) && near(clips[1].in, 1, 0.05) && near(clips[1].out, 2, 0.05), `split ${JSON.stringify(clips.map((c) => [c.in, c.out]))}`)
+  })
+  await step('reorder by dragging, undo and redo', async () => {
+    const order = async () => (await doc(page)).clips.map((c) => c.kind)
+    const box = await page.getByRole('button', { name: 'Clip 4, ' }).boundingBox()
+    await page.mouse.move(box.x + box.width / 2, box.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(20, box.y + 20, { steps: 8 })
+    await page.mouse.up()
+    equal(await order(), ['color', 'video', 'video', 'image'], 'order after the drag')
+    await page.keyboard.press('Control+z')
+    equal(await order(), ['video', 'video', 'image', 'color'], 'order after undo')
+    await page.keyboard.press('Control+Shift+z')
+    equal(await order(), ['color', 'video', 'video', 'image'], 'order after redo')
+  })
+  await step('transition, volume and text settings', async () => {
+    await page.getByRole('button', { name: 'Clip 2, clip.mp4' }).click()
+    await page.getByLabel('Transition in').selectOption('fade')
+    await page.getByRole('slider', { name: 'Volume' }).fill('0.5')
+    await page.getByRole('button', { name: /^Text / }).click()
+    await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Hello there')
+    const d = await doc(page)
+    check(d.clips[1].transition.kind === 'fade' && d.clips[1].volume === 0.5 && d.overlays[0].text === 'Hello there', JSON.stringify(d))
+  })
+  await step('play and pause', async () => {
+    await seek(page, 0)
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await until(async () => parseFloat((await page.getByTestId('time').textContent()).split(':')[1]) > 0.7, 'time moves')
+    await page.getByRole('button', { name: 'Pause' }).click()
+    const t = await page.getByTestId('time').textContent()
+    await page.waitForTimeout(250)
+    equal(await page.getByTestId('time').textContent(), t, 'time after pausing')
+  })
+  await step('saved work returns after a reload', async () => {
+    const before = await doc(page)
+    await page.reload()
+    const after = await until(async () => { const d = await doc(page); return d.clips.length && d }, 'the video reopens')
+    equal([after.clips, after.overlays, after.audio], [before.clips, before.overlays, before.audio], 'document')
+  })
+  await step('download an MP4', async () => {
+    await page.getByRole('button', { name: 'Download' }).click()
+    await page.getByLabel('Resolution').selectOption('480')
+    await page.getByRole('radio', { name: '24' }).or(page.getByText('24', { exact: true })).first().click()
+    const f = await download(page, () => page.getByRole('button', { name: 'Download MP4' }).click())
+    check(f.name.endsWith('.mp4') && f.data.subarray(4, 8).toString() === 'ftyp', `${f.name}, ${f.data.length} bytes`)
+    const info = await page.evaluate(async (b64) => {
+      const v = document.createElement('video')
+      v.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'video/mp4' }))
+      await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('the exported file does not play')) })
+      const c = new OfflineAudioContext(2, 1, 48000)
+      const a = await c.decodeAudioData(Uint8Array.from(atob(b64), (x) => x.charCodeAt(0)).buffer)
+      const peak = a.getChannelData(0).reduce((m, x) => Math.max(m, Math.abs(x)), 0)
+      return { w: v.videoWidth, h: v.videoHeight, d: v.duration, peak }
+    }, f.data.toString('base64'))
+    const { useDuration } = { useDuration: await page.evaluate(async () => { const { useVideo } = await __mod('/src/features/video/store.ts'); const { duration } = await __mod('/src/features/video/timeline.ts'); return duration(useVideo.getState().doc) }) }
+    check(Math.min(info.w, info.h) === 480 && near(info.d, useDuration, 0.25) && info.peak > 0.02, `${JSON.stringify(info)} for ${useDuration} s`)
+  })
+}

@@ -1,0 +1,692 @@
+/** Core document model. Everything here is plain JSON, except the Blobs held by assets and thumbnails. */
+
+import type { SourceInfo } from '@/features/discover/types'
+
+export interface GradientStop {
+  offset: number
+  color: string
+}
+
+/** `opacity` fades a background towards white paper. */
+export type Background =
+  | { type: 'color'; color: string; opacity?: number }
+  | { type: 'gradient'; angle: number; stops: GradientStop[]; opacity?: number }
+  /** `zoom` is relative to a picture that just covers the page. `x` and `y` run from 0 to 1 over the hidden part. */
+  | { type: 'image'; assetId: string; opacity: number; zoom?: number; x?: number; y?: number }
+  /** The first colour is the ground, the rest draw the motif. `size` is the repeat in hundredths of the short side. */
+  | { type: 'pattern'; pattern: string; colors: string[]; size: number; opacity?: number }
+
+/** `fade` crossfades. `dip` goes through black. */
+export type TransitionKind = 'none' | 'fade' | 'dip' | 'slide' | 'push' | 'wipe' | 'zoom'
+
+export type AnimationEffect = 'none' | 'fade' | 'rise' | 'drop' | 'slide' | 'pan' | 'pop' | 'bounce' | 'zoom' | 'spin' | 'pulse'
+
+/** `effect` rather than `type`: Fabric revives any nested value that has a `type` key. */
+export interface ElementAnimation {
+  effect: AnimationEffect
+  delay: number
+  duration: number
+}
+
+export type LoopEffect = 'pulse' | 'bounce' | 'float' | 'sway' | 'swing' | 'spin' | 'blink'
+
+/** Repeats for as long as the element is on the page. `period` is the seconds one round takes. */
+export interface LoopAnimation {
+  effect: LoopEffect
+  period: number
+  delay: number
+}
+
+export type Easing = 'smooth' | 'linear' | 'in' | 'out' | 'hold'
+
+/** One moment of a movement, measured from where the element rests. `ease` shapes the way to the next one. */
+export interface Keyframe {
+  at: number
+  dx: number
+  dy: number
+  scale: number
+  angle: number
+  opacity: number
+  fill?: string
+  ease: Easing
+}
+
+export type ChartKind = 'bar' | 'column' | 'line' | 'area' | 'pie' | 'donut' | 'progress' | 'compare'
+
+export interface ChartSpec {
+  kind: ChartKind
+  /** `other` is the second series of a comparison. */
+  rows: { label: string; value: number; other?: number }[]
+  series?: [string, string]
+  colors: string[]
+  textColor: string
+  showValues: boolean
+  width: number
+  height: number
+  /** A chart that came from a spreadsheet, with everything needed to draw it. `kind` and `rows` then hold its first series. */
+  plot?: PlotSpec
+  link?: ChartLink
+}
+
+/** Where a chart outside its spreadsheet gets its numbers from. */
+export interface ChartLink { id: string; sheet: string; chart: string; title: string; /** What was changed here, which stays when the numbers are read again. */ own?: Partial<PlotSpec> }
+export interface PlotSeries { name: string; values: (number | null)[] }
+/** Everything a chart needs, without the spreadsheet it came from. */
+export interface PlotSpec extends Pick<SheetChart, 'kind' | 'title' | 'legend' | 'stacked' | 'smooth' | 'values' | 'colors' | 'xTitle' | 'yTitle' | 'min' | 'max' | 'as'> {
+  labels: string[]
+  series: PlotSeries[]
+  /** Where the points of a scatter plot are. */
+  xs?: (number | null)[]
+  nf?: string
+  xnf?: string
+}
+
+export interface ImageAdjustments {
+  brightness: number
+  contrast: number
+  saturation: number
+  exposure: number
+  temperature: number
+  tint: number
+  highlights: number
+  shadows: number
+  grayscale: number
+  sepia: number
+  blur: number
+  sharpness: number
+}
+
+export type ObjectKind =
+  | 'text' | 'shape' | 'line' | 'image' | 'frame' | 'chart' | 'graphic' | 'drawing' | 'group'
+
+export type LineCap = 'none' | 'arrow' | 'dot'
+
+export interface LineSpec {
+  length: number
+  start: LineCap
+  end: LineCap
+}
+
+/** A shape behind a text element, which grows with the words: sticky notes, topics and flowchart steps. */
+export interface CardSpec {
+  shape: string
+  fill: string
+  stroke?: string
+  strokeWidth?: number
+  /** Space around the words, and the least height, in page units. */
+  pad: number
+  height: number
+}
+
+export type ConnectorRoute = 'straight' | 'elbow' | 'curved'
+/** One end: tied to an element by id, or resting at a point. */
+export interface ConnectorEnd { id?: string; x: number; y: number }
+export interface ConnectorSpec {
+  from: ConnectorEnd
+  to: ConnectorEnd
+  route: ConnectorRoute
+  start: LineCap
+  end: LineCap
+}
+
+/** Custom properties CANVIO stores on Fabric objects, on top of Fabric's own. */
+export interface CustomProps {
+  id: string
+  name?: string
+  kind?: ObjectKind
+  locked?: boolean
+  assetId?: string
+  adjust?: ImageAdjustments
+  filterPreset?: string
+  maskShape?: string
+  frameShape?: string
+  chart?: ChartSpec
+  list?: 'bullet' | 'number'
+  textCase?: 'upper' | 'lower' | 'title'
+  plainText?: string
+  textEffect?: string
+  animation?: ElementAnimation
+  line?: LineSpec
+  /** Extra space after each paragraph, as a share of the font size. */
+  paragraphSpacing?: number
+  /** Bends text into an arc: 100 closes the circle upwards, -100 downwards. */
+  curve?: number
+  /** How the element leaves; `delay` is when it starts to. */
+  exit?: ElementAnimation
+  loop?: LoopAnimation
+  keys?: Keyframe[]
+  card?: CardSpec
+  connector?: ConnectorSpec
+  /** Place in a collage: left, top, width and height in tenths of the layout. */
+  cell?: [number, number, number, number]
+  /** The outside library it came from, for credits. */
+  source?: SourceInfo
+}
+
+/** How the photos of a collage page are laid out. */
+export interface CollageSpec {
+  layout: string
+  gap: number
+  margin: number
+  radius: number
+  border: number
+  borderColor: string
+}
+
+export type SerializedObject = Record<string, unknown> & {
+  type: string
+  id?: string
+  objects?: SerializedObject[]
+}
+
+export interface PageDoc {
+  id: string
+  name: string
+  background: Background
+  objects: SerializedObject[]
+  notes: string
+  transition: TransitionKind
+  /** Seconds on screen in video, GIF and autoplay. */
+  duration: number
+  /** Left out when presenting, and unticked by default when downloading. */
+  hidden?: boolean
+  /** Seconds the transition takes. */
+  transitionDuration?: number
+  collage?: CollageSpec
+  /** Nothing on this page can be changed until it is unlocked. */
+  locked?: boolean
+  /** Only for a page that differs from the rest of the design. */
+  size?: { width: number; height: number }
+}
+
+/** Which editor a project opens in. Presentations, collages and other page designs are all `design`. */
+export type ProjectKind = 'design' | 'animation' | 'whiteboard' | 'video' | 'document' | 'sheet'
+
+export type AccessLevel = 'view' | 'comment' | 'edit'
+
+export interface ShareLink {
+  token: string
+  access: AccessLevel
+  createdAt: number
+}
+
+export interface Collaborator {
+  id: string
+  email: string
+  access: AccessLevel
+  addedAt: number
+}
+
+export interface DesignMeta {
+  id: string
+  title: string
+  kind: ProjectKind
+  categoryId: string
+  width: number
+  height: number
+  pageCount: number
+  folderId: string | null
+  starred: boolean
+  trashedAt: number | null
+  createdAt: number
+  updatedAt: number
+  owner: string
+  /** `shared` designs arrived as a .canvio file from someone else. */
+  origin: 'own' | 'shared'
+  sharedBy?: string
+  /** Copies opened from the same .canvio file share a room, so they can be edited together. */
+  room?: string
+  templateId?: string
+  brandKitId?: string
+  isBrandTemplate?: boolean
+  shares: ShareLink[]
+  collaborators: Collaborator[]
+  thumbnail?: Blob
+  /** What was last picked in the download window, so it can be repeated. */
+  exportSettings?: Record<string, string | number | boolean>
+  /** Ids of the library files the project uses. */
+  media?: string[]
+  /** Set while the project lives in the online workspace. What is kept here is then a copy. */
+  online?: OnlineInfo
+}
+
+export type OnlineLevel = AccessLevel | 'manage'
+export interface PublicUser { id: string; name: string; username: string; picture: string | null }
+export interface OnlineInfo {
+  /** The account this copy belongs to. It is hidden from everyone else who uses this browser. */
+  user: string
+  level: OnlineLevel
+  owner: PublicUser | null
+  teamId: string | null
+  teamAccess: 'role' | 'none'
+  rev: number
+  expires: number | null
+  /** Fingerprint of the cover that is kept here. */
+  cover: string | null
+  here: { userId: string; name: string; picture: string | null; color: string }[]
+}
+
+export interface DesignContent {
+  id: string
+  pages: PageDoc[]
+  video?: VideoDoc
+  document?: DocumentDoc
+  sheet?: WorkbookDoc
+  /** Which version of an online project this copy is. */
+  rev?: number
+  /** Changes with every save, so one tab notices what another one stored. */
+  stamp?: string
+}
+
+/* Documents */
+
+export interface DocumentSettings {
+  paper: 'a4' | 'letter' | 'legal' | 'a5'
+  orientation: 'portrait' | 'landscape'
+  /** Millimetres. */
+  margins: { top: number; right: number; bottom: number; left: number }
+  header: string
+  footer: string
+  headerAlign: 'left' | 'center' | 'right'
+  footerAlign: 'left' | 'center' | 'right'
+  numbers: 'none' | 'left' | 'center' | 'right'
+  numberStart: number
+  /** Leaves the header, footer and number off the first page. */
+  cleanFirst: boolean
+}
+
+/** `content` is a ProseMirror document. Templates start as HTML and are stored as JSON from the first edit. */
+export interface DocumentDoc {
+  content: string | Record<string, unknown>
+  settings: DocumentSettings
+}
+
+/* Spreadsheets */
+
+/** What is typed in a cell. A formula names rows and columns by id, so it stays right when lines are inserted. */
+export type CellContent = number | string | boolean | { f: string }
+export type BorderKind = 'thin' | 'medium' | 'thick' | 'dashed' | 'dotted' | 'double'
+export interface CellBorder { kind: BorderKind; color: string }
+export interface CellStyle {
+  font?: string
+  size?: number
+  bold?: boolean
+  italic?: boolean
+  underline?: boolean
+  strike?: boolean
+  color?: string
+  fill?: string
+  align?: 'left' | 'center' | 'right'
+  valign?: 'top' | 'middle' | 'bottom'
+  wrap?: boolean
+  /** Degrees, counter-clockwise, from -90 to 90. */
+  angle?: number
+  /** Number format, in the notation spreadsheets share, such as `#,##0.00`. */
+  nf?: string
+  top?: CellBorder
+  right?: CellBorder
+  bottom?: CellBorder
+  left?: CellBorder
+}
+/** Two corners by row and column id, such as `1_1:20_3`. `*` leaves a side open. */
+export type RangeRef = string
+export type RuleTest = 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | 'ne' | 'between' | 'not-between' | 'contains' | 'not-contains' | 'starts' | 'ends' | 'empty' | 'filled' | 'before' | 'after' | 'duplicate' | 'unique' | 'top' | 'bottom' | 'formula'
+export interface CellRule {
+  range: RangeRef
+  kind: 'test' | 'scale' | 'bar'
+  test?: RuleTest
+  a?: string
+  b?: string
+  style?: Pick<CellStyle, 'bold' | 'italic' | 'underline' | 'strike' | 'color' | 'fill'>
+  /** Low, middle and high of a colour scale, or the one colour of a data bar. */
+  colors?: string[]
+  order: number
+}
+export interface CellCheck {
+  range: RangeRef
+  kind: 'list' | 'number' | 'whole' | 'date' | 'length' | 'checkbox' | 'formula'
+  options?: string[]
+  /** Takes the choices from cells instead. */
+  source?: string
+  test?: RuleTest
+  a?: string
+  b?: string
+  /** `stop` refuses other values, `warn` marks them. */
+  action: 'stop' | 'warn'
+  help?: string
+}
+export interface SheetLock { range: RangeRef; name: string; /** Nobody but the owner and these accounts can change it. */ people: string[]; by?: string }
+export interface FilterRule { values?: string[]; test?: RuleTest; a?: string; b?: string; join?: 'and' | 'or'; test2?: RuleTest; a2?: string; b2?: string }
+export interface SheetFilter { range: RangeRef; /** By column id. */ rules: Record<string, FilterRule> }
+export type SheetChartKind = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut' | 'scatter' | 'radar' | 'combo'
+export interface SheetChart {
+  kind: SheetChartKind
+  range: RangeRef
+  /** Another sheet than the one it stands on. */
+  sheet?: string
+  title: string
+  legend: 'none' | 'top' | 'right' | 'bottom'
+  /** Every row is a series instead of every column. */
+  byRow?: boolean
+  /** Whether the first row and column hold names. Worked out from the cells when left open. */
+  headRow?: boolean
+  headCol?: boolean
+  stacked?: boolean
+  smooth?: boolean
+  values?: boolean
+  colors: string[]
+  xTitle?: string
+  yTitle?: string
+  min?: number
+  max?: number
+  /** How each series of a combination is drawn. */
+  as?: Record<number, 'column' | 'line'>
+  /** Where it stands, in sheet pixels. */
+  x: number
+  y: number
+  w: number
+  h: number
+}
+export interface SheetDoc {
+  id: string
+  name: string
+  rows: number
+  cols: number
+  color?: string
+  hidden?: boolean
+  noGrid?: boolean
+  freezeRows?: number
+  freezeCols?: number
+  filter?: SheetFilter
+  /** By `row_column`. */
+  cells: Record<string, CellContent>
+  /** By `row_column`, `row_` for a whole row or `_column` for a whole column. */
+  styles: Record<string, CellStyle>
+  /** `+id` was inserted, `-id` was deleted, `s` holds a size and `h` marks a hidden line. */
+  rowInfo: Record<string, number>
+  colInfo: Record<string, number>
+  /** First cell to last cell. */
+  merges: Record<string, string>
+  rules: Record<string, CellRule>
+  checks: Record<string, CellCheck>
+  locks: Record<string, SheetLock>
+  charts: Record<string, SheetChart>
+}
+export interface WorkbookDoc { sheets: SheetDoc[] }
+
+export type AssetType = 'image' | 'svg' | 'gif' | 'video' | 'audio' | 'pdf' | 'docx' | 'pptx' | 'font'
+
+/** What a picture is used as. It is guessed on upload and can be changed. */
+export type AssetRole = 'photo' | 'graphic' | 'illustration' | 'icon'
+
+/** Facts about a library file. The bytes are kept apart, in the file store, under `fileRef`. */
+export interface Asset {
+  id: string
+  ownerId?: string
+  name: string
+  type: AssetType
+  mime: string
+  size: number
+  width?: number
+  height?: number
+  duration?: number
+  /** Pages of a PDF or slides of a presentation. */
+  pages?: number
+  /** True when some of the picture is see-through. */
+  alpha?: boolean
+  role?: AssetRole
+  /** The name the font goes by in designs. It stays the same when the file is renamed. */
+  family?: string
+  font?: { name: string; weights: number[]; italic: boolean; variable: boolean }
+  /** Files kept before the file store existed have neither reference until they are moved. */
+  fileRef?: string
+  thumbRef?: string
+  /** Fingerprint of the file as it was uploaded, to spot a second copy. */
+  hash?: string
+  folderId?: string | null
+  tags?: string[]
+  description?: string
+  starred?: boolean
+  trashedAt?: number | null
+  createdAt: number
+  updatedAt?: number
+  /** Last time it was put in a project or opened. */
+  accessedAt?: number
+  source?: 'upload' | 'made' | 'export' | 'shared'
+  /** The project a kept download came from. */
+  projectId?: string
+  /** Assets the app made (PDF pages, cut-outs) stay out of the uploads list. */
+  hidden?: boolean
+  /** The outside library it was found in, with its maker and licence. */
+  origin?: SourceInfo
+  /** Comes from the online workspace: a team's library, or a project somebody shared. */
+  online?: { user: string; teamId: string | null; owner: PublicUser | null; editableBy: 'editors' | 'owner'; hash: string }
+}
+/** An asset together with its bytes. */
+export type AssetFile = Asset & { blob: Blob; poster?: Blob }
+
+export interface AssetFolder {
+  id: string
+  /** Set for records a team shares. */
+  team?: { id: string; user: string; by: string }
+  name: string
+  parentId: string | null
+  trashedAt?: number | null
+  createdAt: number
+  updatedAt: number
+}
+
+/** A hand-picked set. A file can be in any number of them. */
+export interface AssetCollection {
+  id: string
+  /** Set for records a team shares. */
+  team?: { id: string; user: string; by: string }
+  name: string
+  description?: string
+  assetIds: string[]
+  createdAt: number
+  updatedAt: number
+}
+
+export interface UploadRecord {
+  id: string
+  name: string
+  size: number
+  type?: AssetType
+  status: 'done' | 'duplicate' | 'failed' | 'cancelled'
+  note?: string
+  assetId?: string
+  at: number
+}
+
+export interface Folder {
+  id: string
+  /** Set for records a team shares. */
+  team?: { id: string; user: string; by: string }
+  name: string
+  color: string
+  createdAt: number
+}
+
+export type ColorRole = 'primary' | 'secondary' | 'accent' | 'background' | 'text'
+export type FontRole = 'heading' | 'subheading' | 'body' | 'accent'
+export type BrandSlot = 'logo' | 'altLogos' | 'symbols' | 'images' | 'illustrations' | 'photography' | 'icons' | 'elements'
+export type BrandFonts = Record<FontRole, string>
+
+export interface BrandPalette { id: string; name: string; colors: string[] }
+
+/** A saved combination of brand colours and fonts, applied in one step. */
+export interface BrandStyle {
+  id: string
+  name: string
+  colors: { background: string; heading: string; body: string; accent: string }
+  fonts: BrandFonts
+}
+
+export interface BrandKit {
+  id: string
+  /** Set for records a team shares. */
+  team?: { id: string; user: string; by: string }
+  name: string
+  description: string
+  /** Every colour of the roles below in order, kept up to date for pickers. */
+  colors: string[]
+  roles: Record<ColorRole, string[]>
+  palettes: BrandPalette[]
+  fonts: BrandFonts
+  weights: Record<FontRole, number>
+  /** Ids of library files. A file can belong to several kits. */
+  files: Record<BrandSlot, string[]>
+  styles: BrandStyle[]
+  createdAt: number
+  updatedAt: number
+}
+
+export interface CommentReply {
+  id: string
+  author: string
+  text: string
+  createdAt: number
+  editedAt?: number | null
+  /** Known in the online workspace. */
+  person?: { id: string | null; name: string; username: string; picture: string | null }
+  /** Taken back by its author, while the answers to it stay. */
+  deleted?: boolean
+}
+
+export interface CommentThread extends CommentReply {
+  id: string
+  designId: string
+  pageId: string
+  objectId?: string
+  /** A spot on the page, for a comment that is not about one element. */
+  x?: number
+  y?: number
+  resolved: boolean
+  resolvedBy?: string
+  replies: CommentReply[]
+}
+
+export interface ActivityItem {
+  id: string
+  designId: string
+  title: string
+  action: string
+  at: number
+}
+
+/* Video */
+
+/** How a picture sits in its frame. Crop values are the shares cut from each side. */
+export interface VideoLook {
+  crop?: { left: number; top: number; right: number; bottom: number }
+  /** 1 is the fitted size. */
+  zoom?: number
+  offsetX?: number
+  offsetY?: number
+  angle?: number
+  flipX?: boolean
+}
+
+/** Seconds over which picture and sound come up and go down. */
+export interface VideoFade {
+  fadeIn?: number
+  fadeOut?: number
+}
+
+/** The main track: clips follow each other without gaps. */
+export interface VideoClip extends VideoLook, VideoFade {
+  id: string
+  kind: 'video' | 'image' | 'color'
+  assetId?: string
+  color?: string
+  name: string
+  /** Trim points in source seconds. Stills use in = 0 and out = duration. */
+  in: number
+  out: number
+  sourceDuration: number
+  volume: number
+  muted?: boolean
+  speed?: number
+  fit: 'cover' | 'contain'
+  /** Plays over the join with the previous clip. */
+  transition: { kind: TransitionKind; duration: number }
+}
+
+export type VideoEffect = AnimationEffect | 'typewriter'
+
+/** Anything placed freely in time over the main track. */
+export interface VideoOverlay extends VideoFade {
+  id: string
+  kind: 'text' | 'image' | 'video' | 'shape'
+  /** Missing in videos made before tracks; it is added when they open. */
+  track?: string
+  start: number
+  end: number
+  /** Centre position and width, as fractions of the frame. */
+  x: number
+  y: number
+  width: number
+  opacity: number
+  effect: VideoEffect
+  exit?: AnimationEffect
+  loop?: LoopEffect
+  angle?: number
+  flipX?: boolean
+  crop?: VideoLook['crop']
+  text?: string
+  role?: 'title' | 'subtitle' | 'lower-third'
+  fontFamily?: string
+  fontWeight?: number
+  fontSize?: number
+  italic?: boolean
+  align?: 'left' | 'center' | 'right'
+  color?: string
+  background?: string
+  assetId?: string
+  /** Built-in artwork, used as a sticker. */
+  art?: string
+  shape?: string
+  /** Height of a shape as a share of its width. */
+  ratio?: number
+  /** Trim start, speed and sound of a video overlay. */
+  in?: number
+  sourceDuration?: number
+  speed?: number
+  volume?: number
+  muted?: boolean
+  name?: string
+}
+
+export interface VideoAudio extends VideoFade {
+  id: string
+  track?: string
+  assetId: string
+  name: string
+  start: number
+  in: number
+  out: number
+  sourceDuration: number
+  volume: number
+  muted?: boolean
+}
+
+export type TrackKind = 'video' | 'image' | 'text' | 'overlay' | 'audio'
+
+/** Rows above and below the main track. Later picture tracks are drawn on top. */
+export interface VideoTrack {
+  id: string
+  kind: TrackKind
+  name: string
+  hidden?: boolean
+  muted?: boolean
+  locked?: boolean
+}
+
+export interface VideoDoc {
+  background: string
+  clips: VideoClip[]
+  overlays: VideoOverlay[]
+  audio: VideoAudio[]
+  tracks?: VideoTrack[]
+}

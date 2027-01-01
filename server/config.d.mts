@@ -1,0 +1,1 @@
+export function readConfig(env: Record<string, string | undefined>): { kind: string; online: boolean; errors: string[]; warnings: string[]; port: number; host: string; log: { level: string; json: boolean; url: string; token: string } }

@@ -1,0 +1,194 @@
+import { Canvas, type FabricObject } from 'fabric'
+import type { Inset } from './areas'
+
+/** `gaps` marks equal spaces: measured along the axis and drawn at `at` on the other one. */
+export interface Guide { axis: 'x' | 'y'; at: number; gaps?: [number, number][] }
+
+/** A page that is not being edited, where it is on screen. */
+export interface Sheet { x: number; y: number; w: number; h: number; image: HTMLCanvasElement | null; paper: string; dim: boolean }
+
+/** Above this many pixels a stored copy of the background costs more than drawing it. */
+const MAX_BACKDROP = 12_000_000
+
+/** A Fabric canvas that fills the workspace and draws one page inside it. */
+export class StageCanvas extends Canvas {
+  declare pageWidth: number
+  declare pageHeight: number
+  declare pageBackground: FabricObject | null
+  declare guides: Guide[]
+  declare gridSize: number
+  declare margins: Inset | null
+  declare safeArea: Inset | null
+  /** A whiteboard has no page edges: the paper goes on in every direction. */
+  declare infinite: boolean
+  /** The element a connector would hold on to if it were let go now. */
+  declare hot: { x: number; y: number; w: number; h: number } | null
+  /** The other pages of the design that are in view. */
+  declare others: (() => Sheet[]) | null
+  /** What the page looked like when it was last seen, shown until its elements are ready. */
+  declare standIn: HTMLCanvasElement | null
+  /** The background as last drawn, so photos and patterns are not redrawn on every frame of a drag. */
+  private backdrop: { of: FabricObject; w: number; h: number; image: HTMLCanvasElement } | null = null
+
+  private pageRect(): [number, number, number, number] {
+    const [zoom, , , , x, y] = this.viewportTransform
+    return [x, y, this.pageWidth * zoom, this.pageHeight * zoom]
+  }
+
+  private drawBackdrop(ctx: CanvasRenderingContext2D, bg: FabricObject): void {
+    const [x, y, w, h] = this.pageRect()
+    const dpr = this.getRetinaScaling()
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr)
+    if (pw * ph > MAX_BACKDROP || pw < 1 || ph < 1) {
+      this.backdrop = null
+      ctx.save()
+      ctx.transform(...this.viewportTransform)
+      bg.render(ctx)
+      ctx.restore()
+      return
+    }
+    if (this.backdrop?.of !== bg || this.backdrop.w !== pw || this.backdrop.h !== ph) {
+      const image = this.backdrop?.image ?? document.createElement('canvas')
+      image.width = pw
+      image.height = ph
+      const g = image.getContext('2d')!
+      g.scale(pw / this.pageWidth, ph / this.pageHeight)
+      bg.render(g)
+      this.backdrop = { of: bg, w: pw, h: ph, image }
+    }
+    ctx.drawImage(this.backdrop.image, x, y, w, h)
+  }
+
+  /** Dots that thin out as the board gets smaller, so there are never too many to draw. */
+  private drawBoard(ctx: CanvasRenderingContext2D): void {
+    const [zoom, , , , ox, oy] = this.viewportTransform
+    ctx.save()
+    const paper = this.pageBackground?.fill
+    ctx.fillStyle = typeof paper === 'string' ? paper : '#ffffff'
+    ctx.fillRect(0, 0, this.width, this.height)
+    let step = 40 * zoom
+    while (step < 22) step *= 4
+    const r = Math.min(1.5, step / 26)
+    ctx.fillStyle = 'rgba(22,33,29,0.2)'
+    for (let x = ((ox % step) + step) % step; x < this.width; x += step) for (let y = ((oy % step) + step) % step; y < this.height; y += step) ctx.fillRect(x - r / 2, y - r / 2, r, r)
+    ctx.restore()
+  }
+
+  _renderBackground(ctx: CanvasRenderingContext2D): void {
+    if (this.infinite) return this.drawBoard(ctx)
+    const [x, y, w, h] = this.pageRect()
+    ctx.save()
+    ctx.shadowColor = 'rgba(22,33,29,0.16)'
+    ctx.shadowBlur = 18 * this.getRetinaScaling()
+    ctx.shadowOffsetY = 4 * this.getRetinaScaling()
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(x, y, w, h)
+    ctx.restore()
+    if (this.pageBackground) this.drawBackdrop(ctx, this.pageBackground)
+    if (this.standIn) ctx.drawImage(this.standIn, x, y, w, h)
+  }
+
+  private drawOthers(ctx: CanvasRenderingContext2D): void {
+    const list = this.others?.() ?? []
+    if (!list.length) return
+    ctx.save()
+    for (const s of list) {
+      ctx.save()
+      ctx.shadowColor = 'rgba(22,33,29,0.16)'
+      ctx.shadowBlur = 18 * this.getRetinaScaling()
+      ctx.shadowOffsetY = 4 * this.getRetinaScaling()
+      ctx.fillStyle = s.paper
+      ctx.fillRect(s.x, s.y, s.w, s.h)
+      ctx.restore()
+      if (s.image) ctx.drawImage(s.image, s.x, s.y, s.w, s.h)
+      if (s.dim) { ctx.fillStyle = 'rgba(238,234,244,0.6)'; ctx.fillRect(s.x, s.y, s.w, s.h) }
+    }
+    // Something on its way to another page stays visible above it.
+    const moving = this._currentTransform?.action === 'drag' ? this.getActiveObject() : undefined
+    if (moving) {
+      ctx.globalAlpha = 0.85
+      ctx.transform(...this.viewportTransform)
+      moving.render(ctx)
+    }
+    ctx.restore()
+  }
+
+  /** Runs after objects and before selection handles: veils whatever hangs off the page. */
+  _renderOverlay(ctx: CanvasRenderingContext2D): void {
+    const [x, y, w, h] = this.pageRect()
+    const zoom = this.getZoom()
+    ctx.save()
+    if (this.hot) {
+      ctx.lineWidth = 2
+      this.dashed(ctx, [x + this.hot.x * zoom - 3, y + this.hot.y * zoom - 3, this.hot.w * zoom + 6, this.hot.h * zoom + 6], '#7100d6', [])
+    }
+    if (this.infinite) { ctx.lineWidth = 1; this.drawGuides(ctx, x, y, zoom); ctx.restore(); return }
+    ctx.beginPath()
+    ctx.rect(0, 0, this.width, this.height)
+    ctx.rect(x, y, w, h)
+    ctx.fillStyle = 'rgba(238,234,244,0.93)'
+    ctx.fill('evenodd')
+    this.drawOthers(ctx)
+    ctx.lineWidth = 1
+    if (this.gridSize > 0) {
+      const step = this.gridSize * zoom
+      if (step > 5) {
+        ctx.beginPath()
+        for (let i = step; i < w - 0.5; i += step) { ctx.moveTo(x + i, y); ctx.lineTo(x + i, y + h) }
+        for (let i = step; i < h - 0.5; i += step) { ctx.moveTo(x, y + i); ctx.lineTo(x + w, y + i) }
+        ctx.strokeStyle = 'rgba(113,0,214,0.18)'
+        ctx.stroke()
+      }
+    }
+    const inner = (i: Inset): [number, number, number, number] => [x + i.left * zoom, y + i.top * zoom, w - (i.left + i.right) * zoom, h - (i.top + i.bottom) * zoom]
+    if (this.safeArea) {
+      const r = inner(this.safeArea)
+      ctx.beginPath()
+      ctx.rect(x, y, w, h)
+      ctx.rect(...r)
+      ctx.fillStyle = 'rgba(233,84,107,0.12)'
+      ctx.fill('evenodd')
+      this.dashed(ctx, r, '#c93a52', [6, 4])
+    }
+    if (this.margins) this.dashed(ctx, inner(this.margins), '#2f6f9f', [3, 3])
+    this.drawGuides(ctx, x, y, zoom)
+    ctx.restore()
+  }
+
+  private dashed(ctx: CanvasRenderingContext2D, [x, y, w, h]: [number, number, number, number], color: string, dash: number[]): void {
+    ctx.save()
+    ctx.setLineDash(dash)
+    ctx.strokeStyle = color
+    ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h))
+    ctx.restore()
+  }
+
+  private drawGuides(ctx: CanvasRenderingContext2D, x: number, y: number, zoom: number): void {
+    if (!this.guides.length) return
+    ctx.beginPath()
+    for (const g of this.guides) {
+      const flip = g.axis === 'y'
+      // Coordinates are written for the x axis and swapped for the y axis.
+      const to = (method: 'moveTo' | 'lineTo', a: number, b: number) => (flip ? ctx[method](b, a) : ctx[method](a, b))
+      if (g.gaps) {
+        const across = Math.round((flip ? x : y) + g.at * zoom) + 0.5
+        for (const [a, b] of g.gaps) {
+          const from = (flip ? y : x) + a * zoom, end = (flip ? y : x) + b * zoom
+          to('moveTo', from, across); to('lineTo', end, across)
+          for (const p of [from, end]) { to('moveTo', p, across - 5); to('lineTo', p, across + 5) }
+        }
+      } else {
+        const p = Math.round((flip ? y : x) + g.at * zoom) + 0.5
+        to('moveTo', p, 0)
+        to('lineTo', p, flip ? this.width : this.height)
+      }
+    }
+    ctx.strokeStyle = '#ff5a1f'
+    ctx.stroke()
+  }
+
+  dispose(): Promise<boolean> {
+    this.backdrop = null
+    return super.dispose()
+  }
+}
