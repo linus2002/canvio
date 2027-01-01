@@ -159,6 +159,31 @@ All need an account. Without a connected company the list is empty and the rest 
 | `GET /print/orders`, `/print/orders/:id` | Orders, and how far one is |
 | `POST /print/orders/:id/cancel` | Asks the company to cancel |
 
+### Interactive pages
+
+For its makers:
+
+| Route | Does |
+| --- | --- |
+| `GET /plays`, `/projects/:id/play` | Published projects of this account, and the page of one |
+| `POST /projects/:id/play/files` | `{ hashes }`. Says which files are missing |
+| `PUT /projects/:id/play/files/:key` | One picture, sound or video |
+| `PUT /projects/:id/play` | `{ show, files, settings, stamp }`. Publishes. The server builds `show` again and keeps only what it knows |
+| `PATCH /projects/:id/play` | Settings, and `live` to take it offline |
+| `POST /projects/:id/play/address` | A new address. The old one stops working |
+| `GET /projects/:id/play/numbers?days=`, `/summary`, `/answers?before=&n=&code=` | Results |
+| `DELETE /projects/:id/play/answers` | `{ ids }` or `{ all: true }` |
+| `GET /projects/:id/play/uploads/:upload` | A file that came with an answer |
+
+For visitors, without an account. The page itself is `GET /p/:slug`, outside of the API.
+
+| Route | Does |
+| --- | --- |
+| `POST /play/:slug/open` | `{ password }` |
+| `POST /play/:slug/visit` | Counts of pages and presses |
+| `PUT /play/:slug/files/:question` | A file for an answer. It is deleted after a day if no answer comes |
+| `POST /play/:slug/answers` | `{ answers, seen, agree, visit, timed }`. Marks and stores them |
+
 ### Social media
 
 All under `/social`. Add `?team=<id>`, or `team` in the body, for the posts of a team. What a team role may do is in [SOCIAL.md](SOCIAL.md#in-a-team).

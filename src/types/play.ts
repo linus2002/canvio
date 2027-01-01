@@ -84,7 +84,7 @@ export interface AudioBlock extends BlockBase { kind: 'audio'; assetId?: string;
 
 /* Blocks made of words also have a letter size, in page pixels. */
 interface WordBlock extends BlockBase { size: number }
-export type QuestionType = 'one' | 'many' | 'list' | 'short' | 'long' | 'number' | 'email' | 'date' | 'blanks' | 'match' | 'order'
+export type QuestionType = 'one' | 'many' | 'list' | 'short' | 'long' | 'number' | 'email' | 'date' | 'file' | 'blanks' | 'match' | 'order'
 export interface AskOption { id: string; text: string; right?: boolean; /** A picture to choose by. */ assetId?: string }
 export interface AskPair { id: string; left: string; right: string }
 /** `title` holds the question itself. */
@@ -114,6 +114,10 @@ export interface QuestionBlock extends WordBlock {
   shuffle: boolean
   /** Asked only after that answer to another question. Without `is`, after any answer. */
   when?: { id: string; is?: string }
+  /** Only on a published page: marked by the server alone, so the right answers are not here. */
+  blind?: boolean
+  /** The right-hand sides of pairs under names of their own. */
+  sides?: { id: string; pair?: string; right: string }[]
 }
 /** Ends a quiz or questionnaire and shows how it went. */
 export interface FinishBlock extends WordBlock { kind: 'finish'; button: string; thanks: string; passed?: string; failed?: string; review: boolean; again: boolean }

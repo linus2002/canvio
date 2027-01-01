@@ -136,7 +136,7 @@ export function drawSheet(b: Worded, pictures: Map<string, HTMLImageElement>): {
         for (const [d, x] of [[UP, W - 4.8 * e], [DOWN, W - 2.3 * e]] as const) { tint(x, y + h / 2 - e, 2 * e, 2 * e, 0.4 * e, 0.12); line(d, e + x + e, y + h / 2, e) }
         y += h
       })
-    } else { const h = q.type === 'long' ? 5.6 * e : 2.6 * e; field(0, y, W, h, q.type === 'list' ? 'Choose' : q.type === 'email' ? 'name@example.com' : q.type === 'date' ? 'Day, month, year' : '', q.type === 'list'); y += h }
+    } else if (q.type === 'file') { field(0, y, W, 2.6 * e, 'Choose files'); y += 2.6 * e } else { const h = q.type === 'long' ? 5.6 * e : 2.6 * e; field(0, y, W, h, q.type === 'list' ? 'Choose' : q.type === 'email' ? 'name@example.com' : q.type === 'date' ? 'Day, month, year' : '', q.type === 'list'); y += h }
     if (canGrade(q)) {
       // What is said about the answer comes where the button was, so there is room for the longest of it.
       const words = [q.yes || 'That is right.', q.no || 'Partly right: 0.5 of 1 points.'].map((s) => `${s} ${q.why ?? ''}`).sort((a, c) => c.length - a.length)[0], t = new Textbox(words, { width: W - 1.6 * e, fontSize: 0.88 * e, fontFamily: 'Poppins' })

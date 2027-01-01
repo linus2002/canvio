@@ -59,6 +59,7 @@ export const STYLE = `
 .not{display:none!important}
 .q{--good:#14683c;--bad:#a3211b;width:100%;height:100%;overflow:hidden auto;padding:1em;font-weight:400;line-height:1.35;text-align:left;overflow-wrap:anywhere;scrollbar-width:thin}
 .below .q{height:auto}
+.q .hold{position:sticky;bottom:0;padding-bottom:.5em;background:inherit}
 .q p{margin:0}
 .q button,.q input,.q textarea,.q select{font:inherit;color:inherit}
 .q button{cursor:pointer}
@@ -187,7 +188,7 @@ export function filled(b, v) {
   if (v === undefined || v === null) return false
   if (b.type === 'blanks') return Array.isArray(v) && gapText(b.text).gaps.every((_, i) => plain(v[i]))
   if (b.type === 'match') return (b.pairs ?? []).every((p) => v[p.id])
-  if (b.type === 'many') return Array.isArray(v) && v.length > 0
+  if (b.type === 'many' || b.type === 'file') return Array.isArray(v) && v.length > 0
   if (b.type === 'order') return Array.isArray(v) && v.length > 0
   return plain(v) !== ''
 }
@@ -238,6 +239,7 @@ export function inWords(b, v) {
   const name = (id) => (b.options ?? []).find((o) => o.id === id)?.text ?? ''
   if (b.type === 'one' || b.type === 'list') return name(v)
   if (b.type === 'many') return v.map(name).join(', ')
+  if (b.type === 'file') return v.map((f) => f.name).join(', ')
   if (b.type === 'order') return v.map((id, i) => `${i + 1}. ${name(id)}`).join('  ')
   if (b.type === 'blanks') return (v ?? []).map((x) => x || '-').join(', ')
   if (b.type === 'match') return (b.pairs ?? []).map((p) => `${p.left}: ${(b.pairs ?? []).find((x) => x.id === v?.[p.id])?.right ?? '-'}`).join('; ')
@@ -310,7 +312,7 @@ export function play(host, show, opts = {}) {
   const asking = () => show.pages.flatMap((p) => questions(p)).filter((l) => met(l.id))
   const unfinished = () => asking().flatMap((l) => { const v = answers.get(l.id), why = filled(l.block, v) ? oddity(l.block, v) : l.block.required ? 'Please answer this one.' : null; return why ? [{ id: l.id, why }] : [] })
   const pageDone = (p) => seen.has(p.id) && questions(p).every((l) => (!l.block.required && !canGrade(l.block)) || (!l.block.tell || !canGrade(l.block) ? filled(l.block, answers.get(l.id)) : checked.has(l.id)))
-  const saveUp = () => { if (spec.remember) try { opts.keep?.write({ v: 1, answers: [...answers], checked: [...checked], seen: [...seen], known: [...known].map(([k, x]) => [k, [...x]]) }) } catch { /* Kept in memory only. */ } }
+  const saveUp = () => { if (spec.remember) try { opts.keep?.write({ v: 1, answers: result?.kept ? [] : [...answers], checked: [...checked], seen: [...seen], known: [...known].map(([k, x]) => [k, [...x]]) }) } catch { /* Kept in memory only. */ } }
   function recall() {
     try {
       const k = spec.remember ? opts.keep?.read() : null
@@ -621,27 +623,39 @@ export function play(host, show, opts = {}) {
     if (open.length) controls.get(open[0].id)?.focus?.()
     return open.length > 0
   }
-  /** Marks everything and shows the result where there is a place for it. */
+  let agreed = false
+  /** What an element does once it is clear how it went. */
+  function outcome(item) { for (const a of item?.l.act ?? []) if (result.pass !== null && a.on === (result.pass ? 'right' : 'wrong')) act(a, item) }
+  /** Marks everything and shows the result where there is a place for it. Some questions are only marked by the server. */
   function complete(timed) {
     if (result) return
     view.clearInterval(ticking)
     const t = tally(blocks, answers, met)
-    result = { ...t, timed: !!timed, pass: t.share === null ? null : t.share * 100 >= (spec.pass ?? 0) - 1e-9, sent: null }
+    result = { ...t, timed: !!timed, pass: t.share === null ? null : t.share * 100 >= (spec.pass ?? 0) - 1e-9, sent: null, wait: !!opts.send && t.rows.some((r) => r.b.blind) }
     const payload = { answers: Object.fromEntries(t.rows.filter((r) => filled(r.b, r.v) || Array.isArray(r.v)).map((r) => [r.id, r.v])), points: t.points, of: t.of, pass: result.pass, timed: !!timed, seen: [...seen] }
     tell('finish', { points: t.points, of: t.of, pass: result.pass, timed: !!timed })
-    if (opts.send) deliver(payload)
-    refresh()
     const places = [...blocks].filter(([, b]) => b.kind === 'finish').map(([id]) => id), here = places.find((id) => pageOf.get(id) === node?.page) ?? places[0]
     if (here) openPage(pageOf.get(here))
     const item = here && nodes.get(pageOf.get(here).id)?.layers.get(here)
-    if (item) { tell('done', { page: item.n.page.id, id: item.l.id }); for (const a of item.l.act ?? []) if (a.on === 'done' || (result.pass !== null && a.on === (result.pass ? 'right' : 'wrong'))) act(a, item) }
-    else if (timed) { const e = raise('Time is up', { alert: true }); e.over.append(el('div', { class: 'ask' }, el('p', { text: `Time is up. ${t.of ? `You have ${t.points} of ${t.of} points.` : ''}` }), el('div', {}, el('button', { class: 'yes', type: 'button', text: 'Close', onclick: e.close })))) }
+    if (opts.send) deliver(payload, item)
+    refresh()
+    if (item) { done(item); if (!result.wait) outcome(item) }
+    else if (timed && !result.wait) { const e = raise('Time is up', { alert: true }); e.over.append(el('div', { class: 'ask' }, el('p', { text: `Time is up. ${t.of ? `You have ${t.points} of ${t.of} points.` : ''}` }), el('div', {}, el('button', { class: 'yes', type: 'button', text: 'Close', onclick: e.close })))) }
   }
   /** Sends the answers and says how that went. What could not be sent can be tried again. */
-  function deliver(payload) {
-    const r = result
+  function deliver(payload, item) {
+    const r = result, retry = () => { deliver(payload, item); refresh() }
+    // When the time runs out, nobody has had the chance to agree yet.
+    if (opts.collect?.agree && !agreed) { Object.assign(r, { sent: 'ask', again: retry }); return }
     r.sent = 'busy'
-    Promise.resolve(opts.send(payload)).then((back) => { if (result !== r) return; r.sent = 'ok'; if (back?.rows) Object.assign(r, { marked: back }); refresh() }, (e) => { if (result !== r) return; r.sent = 'failed'; r.why = e?.message; r.again = () => { deliver(payload); refresh() }; refresh() })
+    Promise.resolve(opts.send({ ...payload, agree: agreed })).then((back) => {
+      if (result !== r) return
+      const waited = r.wait
+      r.sent = 'ok'; r.wait = false
+      if (back) { Object.assign(r, { kept: !!back.kept, code: back.code, marked: back.rows ?? null }); if (typeof back.of === 'number') Object.assign(r, { points: back.points, of: back.of, pass: back.pass, share: back.of ? back.points / back.of : null }) }
+      refresh()
+      if (waited && item) outcome(item)
+    }, (e) => { if (result !== r) return; Object.assign(r, { sent: 'failed', why: e?.message, again: retry }); refresh() })
   }
   function clockOn() {
     if (!spec.minutes || closes || result || !run.some((p) => questions(p).length)) return
@@ -771,13 +785,13 @@ export function play(host, show, opts = {}) {
       const error = el('p', { class: 'qe', id: `${name}-e`, role: 'alert' }), foot = el('div', { class: 'qf' }), verdict = el('div', { class: 'qr' }), check = el('button', { class: 'go', type: 'button', text: 'Check' })
       const tests = canGrade(b) && !!b.tell, group = { 'aria-labelledby': `${name}-t`, 'aria-describedby': `${name}-h ${name}-e` }, field = { ...group, class: 'in', 'aria-required': b.required ? 'true' : null }
       const list = b.options ?? [], pairs = b.pairs ?? [], marks = []
-      const shown = () => checked.has(id) || (!!result && canGrade(b) && reviewed()), locked = () => checked.has(id) || !!result
+      const shown = () => checked.has(id) || (!!result && canGrade(b) && !b.blind && reviewed()), locked = () => checked.has(id) || !!result
       let keys = false
       const put = (v) => { if (v === undefined) answers.delete(id); else answers.set(id, v); error.textContent = ''; refresh() }
       /** Something else can follow an answer, such as the next page. Going through choices with the arrow keys is not an answer yet. */
       const settled = () => { if (tests || keys || told.has(id) || !filled(b, answers.get(id)) || oddity(b, answers.get(id))) return; told.add(id); done(item) }
       box.addEventListener('pointerdown', () => { keys = false }, true)
-      box.addEventListener('keydown', (e) => { keys = e.key !== 'Enter'; if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); if (tests && !locked()) test(); else settled() } }, true)
+      box.addEventListener('keydown', (e) => { keys = e.key !== 'Enter'; if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'file') { e.preventDefault(); if (tests && !locked()) test(); else settled() } }, true)
 
       let fit = () => undefined
       if (b.type === 'one' || b.type === 'many') {
@@ -812,7 +826,7 @@ export function play(host, show, opts = {}) {
         area.append(line)
         fit = () => area.querySelector('input')
       } else if (b.type === 'match') {
-        const choices = ordered(id, pairs, true).filter((p, i, all) => all.findIndex((x) => plain(x.right) === plain(p.right)) === i), same = (a, c) => plain(pairs.find((p) => p.id === a)?.right) === plain(pairs.find((p) => p.id === c)?.right)
+        const choices = ordered(id, b.sides ?? pairs, true).filter((p, i, all) => all.findIndex((x) => plain(x.right) === plain(p.right)) === i), same = (a, c) => plain(pairs.find((p) => p.id === a)?.right) === plain(pairs.find((p) => p.id === c)?.right)
         area.setAttribute('role', 'group'); area.setAttribute('aria-labelledby', `${name}-t`)
         for (const p of pairs) {
           const s = el('select', { class: 'in', 'aria-label': `What goes with ${p.left}`, 'aria-describedby': `${name}-e` }, el('option', { value: '', text: 'Choose' }), ...choices.map((c) => el('option', { value: c.id, text: c.right }))), row = el('div', { class: 'pair' }, el('span', { text: p.left }), s)
@@ -832,6 +846,30 @@ export function play(host, show, opts = {}) {
           v.forEach((x, i) => { const r = rows.get(x); if (!r) return; if (area.children[i] !== r.row) area.insertBefore(r.row, area.children[i] ?? null); r.up.disabled = locked() || i === 0; r.down.disabled = locked() || i === v.length - 1; r.row.style.borderColor = shown() ? `var(--${list[i]?.id === x ? 'good' : 'bad'})` : '' })
         })
         fit = () => area.querySelector('button:not(:disabled)')
+      } else if (b.type === 'file') {
+        const input = el('input', { ...field, type: 'file', multiple: true, accept: 'image/png,image/jpeg,image/webp,image/gif,application/pdf,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/wav,.docx,.pptx,.xlsx' }), rows = el('div', { class: 'qa' }), state = el('p', { class: 'qh', role: 'status' }), now = () => answers.get(id) ?? []
+        let busy = 0
+        input.addEventListener('change', async () => {
+          const chosen = [...input.files]
+          input.value = ''
+          for (const f of chosen) {
+            if (now().length + busy >= 5) { wrong('Five files is the most.'); break }
+            if (f.size > 10 * 1024 * 1024) { wrong(`${f.name} is larger than 10 MB.`); continue }
+            busy++
+            look()
+            try { const got = opts.upload ? await opts.upload(id, f) : { id: `here-${Date.now()}-${busy}`, name: f.name }; if (!result && !gone) put([...now(), { id: got.id, name: f.name }]) } catch (e) { wrong(`${f.name} was not sent. ${e?.message ?? ''}`) }
+            busy--
+            look()
+          }
+          settled()
+        })
+        marks.push(() => {
+          input.disabled = locked() || busy > 0
+          state.textContent = busy ? 'Sending the file' : opts.upload || opts.send ? 'Up to five files of 10 MB each' : 'Files are only sent from the published page'
+          rows.replaceChildren(...now().map((f) => el('div', { class: 'row' }, el('span', { text: f.name }), locked() ? null : el('button', { type: 'button', 'aria-label': `Remove ${f.name}`, onclick: () => { const rest = now().filter((x) => x !== f); put(rest.length ? rest : undefined); input.focus() } }, icon('cross')))))
+        })
+        area.append(input, state, rows)
+        fit = () => input
       } else {
         const long = b.type === 'long', pickOne = b.type === 'list'
         const input = pickOne ? el('select', field, el('option', { value: '', text: 'Choose' }), ...ordered(id, list, b.shuffle).map((o) => el('option', { value: o.id, text: o.text }))) : long ? el('textarea', { ...field, maxlength: 5000 }) : el('input', { ...field, type: b.type === 'email' ? 'email' : b.type === 'date' ? 'date' : 'text', inputmode: b.type === 'number' ? 'decimal' : null, autocomplete: b.type === 'email' ? 'email' : 'off', maxlength: b.type === 'date' ? null : 500 })
@@ -879,33 +917,43 @@ export function play(host, show, opts = {}) {
       return box
     },
     finish(item, b) {
-      const box = frame(b, ''), say = el('div'), error = el('p', { class: 'qe', role: 'alert' }), press = el('button', { class: 'go', type: 'button', text: b.button || 'Finish' }), foot = el('div', { class: 'qf' }, press)
+      const box = frame(b, ''), say = el('div'), error = el('p', { class: 'qe', role: 'alert' }), press = el('button', { class: 'go', type: 'button', text: b.button || 'Finish' }), foot = el('div', { class: 'qf hold' }, press)
+      const box1 = el('input', { type: 'checkbox' }), tick = el('label', { class: 'opt', style: { margin: '.6em 0' } }, box1, el('span', { text: 'I agree that my answers are kept and used for this.' })), c = opts.collect
+      /** Said before anything is sent: where answers go, and for how long. */
+      const terms = (all) => (!opts.send || !all.length ? [] : c ? [el('p', { class: 'qh', text: [c.notice, c.line].filter(Boolean).join(' '), style: { whiteSpace: 'pre-wrap' } }), c.agree ? tick : null] : [el('p', { class: 'qh', text: opts.closed ? 'This page does not take answers any more. You can still try it.' : 'Your answers are not kept.' })])
+      box1.addEventListener('change', () => { agreed = box1.checked; error.replaceChildren() })
       let was = ''
       press.addEventListener('click', () => {
         const open = unfinished()
+        if (!open.length && opts.send && c?.agree && !agreed && asking().length) { error.textContent = 'Tick the box first, so your answers may be sent.'; box1.focus(); return }
         if (!open.length) return complete(false)
         error.replaceChildren(`${open.length} ${open.length === 1 ? 'question still needs' : 'questions still need'} an answer.`, ' ', el('button', { class: 'plain', type: 'button', text: open.length === 1 ? 'Take me there' : 'Take me to the first', onclick: () => { error.replaceChildren(); openPage(pageOf.get(open[0].id)); const c = controls.get(open[0].id); c?.wrong?.(open[0].why); c?.focus?.() } }))
       })
       function look() {
-        const all = asking(), got = all.filter((l) => filled(l.block, answers.get(l.id))).length, now = JSON.stringify([!!result, result?.sent, got, all.length])
+        const all = asking(), got = all.filter((l) => filled(l.block, answers.get(l.id))).length, now = JSON.stringify([!!result, result?.sent, result?.wait, got, all.length])
         if (now === was) return
         was = now
         error.replaceChildren()
         say.replaceChildren(el('p', { class: 'qt', text: b.title }))
         foot.replaceChildren()
-        if (!result) { if (all.length) say.append(el('p', { class: 'qh', text: `${got} of ${all.length} ${all.length === 1 ? 'question' : 'questions'} answered` })); foot.append(press); return }
+        if (!result) { if (all.length) say.append(el('p', { class: 'qh', text: `${got} of ${all.length} ${all.length === 1 ? 'question' : 'questions'} answered` })); say.append(...terms(all).filter(Boolean)); box1.checked = agreed; foot.append(press); return }
         const r = result
-        if (r.of) {
+        if (r.wait) say.replaceChildren(el('p', { class: 'qt', text: r.timed ? 'Time is up' : 'Almost done' }))
+        else if (r.of) {
           const share = Math.round(r.share * 100), words = r.pass ? b.passed : b.failed
           say.replaceChildren(el('p', { class: 'big', text: `${share}%` }), el('p', { text: `${r.points} of ${r.of} points${r.timed ? '. Time is up.' : ''}` }), el('div', { class: 'track' }, el('i', { style: { width: `${share}%` } })), el('p', { class: 'qt', text: words || (spec.pass ? (r.pass ? 'You passed' : `You need ${spec.pass}% to pass`) : b.thanks) }))
           if (words && !spec.pass) say.lastChild.textContent = b.thanks || words
         } else say.replaceChildren(el('p', { class: 'qt', text: b.thanks || 'Thank you' }))
         if (r.sent === 'busy') say.append(el('p', { class: 'qh', text: 'Sending your answers' }))
-        else if (r.sent === 'ok') say.append(el('p', { class: 'qh', text: 'Your answers were received.' }))
+        else if (r.sent === 'ok' && r.kept) say.append(el('p', { class: 'qh', text: `Your answers were received.${r.code ? ` Your reference is ${r.code}. Give it to the maker of this page if you want your answers deleted.` : ''}` }))
+        else if (r.sent === 'ok') say.append(el('p', { class: 'qh', text: 'Your answers were not kept.' }))
+        else if (r.sent === 'ask') { say.append(...terms(all).filter(Boolean)); foot.append(el('button', { class: 'go', type: 'button', text: 'Send my answers', onclick: () => { if (agreed) r.again(); else { error.textContent = 'Tick the box first, so your answers may be sent.'; box1.focus() } } })) }
         else if (r.sent === 'failed') { say.append(el('p', { class: 'qe', role: 'alert', text: `Your answers could not be sent. ${r.why ?? ''}` })); foot.append(el('button', { class: 'go', type: 'button', text: 'Send again', onclick: r.again })) }
         else if (opts.note && all.length) say.append(el('p', { class: 'qh', text: opts.note }))
-        if (b.again && r.sent !== 'busy') foot.append(el('button', { class: 'plain', type: 'button', text: 'Try again', onclick: restart }))
-        if (b.review && r.of) say.append(el('ul', { class: 'rev' }, ...r.rows.filter((x) => canGrade(x.b)).map((x) => el('li', {}, el('b', { text: x.b.title }), el('span', { text: `${x.right ? 'Right' : x.points ? 'Partly right' : 'Wrong'}. Your answer: ${inWords(x.b, x.v) || 'none'}.${x.right ? '' : ` Right answer: ${rightWords(x.b)}.`}${x.b.why ? ` ${x.b.why}` : ''}` })))))
+        if (b.again && r.sent !== 'busy' && !r.wait) foot.append(el('button', { class: 'plain', type: 'button', text: 'Try again', onclick: restart }))
+        // The server's marks count when there are any: only it knows the answers to some questions.
+        const rows = r.marked ?? r.rows.filter((x) => canGrade(x.b)).map((x) => ({ ...x, yours: inWords(x.b, x.v), good: rightWords(x.b), why: x.b.why }))
+        if (b.review && r.of && !r.wait) say.append(el('ul', { class: 'rev' }, ...rows.map((x) => el('li', {}, el('b', { text: blocks.get(x.id)?.title }), el('span', { text: `${x.right ? 'Right' : x.points ? 'Partly right' : 'Wrong'}. Your answer: ${x.yours || 'none'}.${x.right ? '' : ` Right answer: ${x.good}.`}${x.why ? ` ${x.why}` : ''}` })))))
       }
       box.append(say, error, foot)
       controls.set(item.l.id, { look, focus: () => press.focus() })

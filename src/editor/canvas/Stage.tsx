@@ -78,7 +78,7 @@ const NONE: CommentThread[] = []
 const RulerGuides = lazy(() => import('@/features/print/RulerGuides').then((m) => ({ default: m.RulerGuides })))
 
 /** A design that goes online is opened afresh. What was open around it, such as the share dialog, stays. */
-let around: { id: string; at: number; dialog: 'share' | 'history' | null; inspector: InspectorId | null; panel: PanelId | null; pageId: string } | null = null
+let around: { id: string; at: number; dialog: 'share' | 'history' | 'publish' | null; inspector: InspectorId | null; panel: PanelId | null; pageId: string } | null = null
 
 export function Stage({ designId, onMissing }: { designId: string; onMissing: () => void }) {
   const host = useRef<HTMLDivElement>(null)
@@ -111,7 +111,7 @@ export function Stage({ designId, onMissing }: { designId: string; onMissing: ()
     return () => {
       live = false
       const s = useEditor.getState()
-      if (s.designId === designId) around = { id: designId, at: Date.now(), dialog: s.dialog === 'share' || s.dialog === 'history' ? s.dialog : null, inspector: s.inspector, panel: s.panel, pageId: s.pageId }
+      if (s.designId === designId) around = { id: designId, at: Date.now(), dialog: s.dialog === 'share' || s.dialog === 'history' || s.dialog === 'publish' ? s.dialog : null, inspector: s.inspector, panel: s.panel, pageId: s.pageId }
       leave?.()
       setEditor(null)
       void c.dispose().finally(() => holder.replaceChildren(...[...holder.children].filter((n) => !n.contains(el))))

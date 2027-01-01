@@ -9,7 +9,16 @@
 - A preview at the size of a computer, tablet and phone, and a download as one web page or as files for a website.
 - Questions in eleven types, with points, feedback, explanations, other wordings that count, questions that depend on an earlier answer, a passing score, a time limit, pages in a mixed order, and a result page that says what to look at again.
 - Flashcards, folding panels, progress, numbers that count up and bars that grow, and ready-made starts for a quiz and a lesson.
-- Answers stay on the device of whoever fills them in for now. CANVIO does not collect them yet, and the project says so.
+- Publishing: a project gets a page of its own at an address nobody can guess. Open it to anyone with the link, the public, people with a password, or only the people of the project, and allow it inside other websites with a piece of code.
+- Collected answers: marked on the server, stored encrypted, deleted after the time you choose, with an optional tick box for agreement and a last day. People get a reference to have their answers deleted with.
+- Results for each project: visits, how many reached the end, scores, what was opened and pressed, a summary per question, every single answer, and a table to download. Visits are counted without cookies, names or internet addresses.
+- A question that asks for files, and a ready-made start for a form in steps.
+
+### Changed
+- The database gains the tables for published pages and their answers (step 9). Make a backup before updating, as always.
+
+### Fixed
+- On a built site, the browser did not show YouTube and Vimeo videos in the preview of an interactive project.
 
 ## 0.13.0: Print
 

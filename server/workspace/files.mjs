@@ -71,7 +71,7 @@ export function diskFiles(dir) {
     all: async () => { const out = []; for (const d of await readdir(root)) if (d.length === 2) out.push(...(await readdir(join(root, d)))); return out },
     has: (hash) => existsSync(at(hash)),
     size: (hash) => statSync(at(hash)).size,
-    read: (hash) => createReadStream(at(hash)),
+    read: (hash, part) => createReadStream(at(hash), part),
     /** The file as something that can be sent on, in whole or in parts, without reading it into memory first. */
     blob: (hash, type) => openAsBlob(at(hash), { type }),
     remove: (hash) => rm(at(hash), { force: true }),

@@ -8,6 +8,7 @@ import { ai } from './ai.mjs'
 import { comments } from './comments.mjs'
 import { sheetRoutes } from './sheets.mjs'
 import { email } from '../email/index.mjs'
+import { play } from '../play/index.mjs'
 import { printShop } from '../print/index.mjs'
 import { openDatabase } from './db.mjs'
 import { events as eventLog } from './events.mjs'
@@ -23,6 +24,8 @@ import { upkeep } from './upkeep.mjs'
 import { uploads } from './uploads.mjs'
 
 export const BASE = '/api/workspace'
+/** Published pages have short addresses of their own, outside of the app. */
+export const isPage = (url) => /^\/p\/[^/?]/.test(url ?? '')
 
 /**
  * A browser only reads an answer once it has sent its file. So the rest of a refused upload is taken
@@ -56,7 +59,7 @@ export function createWorkspace({ dir, env = {}, options = {}, log = logger({ le
 
   /** Removes bytes nothing points to any more. Runs a little later, and once for many deletions. */
   let sweeping
-  const mark = () => db.all('SELECT picture AS h FROM users WHERE picture IS NOT NULL UNION SELECT logo FROM teams WHERE logo IS NOT NULL UNION SELECT thumbnail FROM projects WHERE thumbnail IS NOT NULL UNION SELECT hash FROM assets UNION SELECT thumb FROM assets WHERE thumb IS NOT NULL UNION SELECT hash FROM library_items WHERE hash IS NOT NULL UNION SELECT thumb FROM library_items WHERE thumb IS NOT NULL')
+  const mark = () => db.all('SELECT picture AS h FROM users WHERE picture IS NOT NULL UNION SELECT logo FROM teams WHERE logo IS NOT NULL UNION SELECT thumbnail FROM projects WHERE thumbnail IS NOT NULL UNION SELECT hash FROM assets UNION SELECT thumb FROM assets WHERE thumb IS NOT NULL UNION SELECT hash FROM library_items WHERE hash IS NOT NULL UNION SELECT thumb FROM library_items WHERE thumb IS NOT NULL UNION SELECT hash FROM play_files UNION SELECT hash FROM play_uploads')
   const sweepFiles = () => {
     clearTimeout(sweeping)
     sweeping = setTimeout(() => void files.sweep(new Set(mark().map((r) => r.h))).catch((e) => log.warn('clearing files failed', { error: e })), o.sweepAfter ?? 60_000)
@@ -64,7 +67,9 @@ export function createWorkspace({ dir, env = {}, options = {}, log = logger({ le
   }
 
   /** How many bytes a person, or a team, may still store. */
-  const room = (userId, teamId) => o.quota - db.get(teamId ? 'SELECT COALESCE(SUM(size), 0) AS n FROM assets WHERE team_id = ?' : 'SELECT COALESCE(SUM(size), 0) AS n FROM assets WHERE owner_id = ? AND team_id IS NULL', teamId ?? userId).n
+  /** Published pages, and the files people sent with their answers, take room too. */
+  const pagesOf = (userId, teamId) => { const on = `JOIN plays y ON y.id = f.play_id JOIN projects p ON p.id = y.project_id WHERE ${teamId ? 'p.team_id = ?1' : 'p.owner_id = ?1 AND p.team_id IS NULL'}`; return db.get(`SELECT COALESCE((SELECT SUM(f.size) FROM play_files f ${on}), 0) + COALESCE((SELECT SUM(f.size) FROM play_uploads f ${on}), 0) AS n`, teamId ?? userId).n }
+  const room = (userId, teamId) => o.quota - pagesOf(userId, teamId) - db.get(teamId ? 'SELECT COALESCE(SUM(size), 0) AS n FROM assets WHERE team_id = ?' : 'SELECT COALESCE(SUM(size), 0) AS n FROM assets WHERE owner_id = ? AND team_id IS NULL', teamId ?? userId).n
   const shared = { db, routes, access, events, live, files, sign, mail, limit, signIn, sweepFiles, options: o, room, log, env }
   shared.finishUpload = uploads(shared)
   ai(shared)
@@ -79,6 +84,7 @@ export function createWorkspace({ dir, env = {}, options = {}, log = logger({ le
   const social = socialPosts({ ...shared, people, projects, secret, publicOrigin })
   email({ ...shared, people, projects, secret })
   printShop({ ...shared, secret })
+  const pages = play({ ...shared, people, secret, publicOrigin })
 
   /** For whoever watches over the server. It says that things work and nothing about what is in them. */
   routes.add('GET', '/health', { guest: true }, () => { db.get('SELECT 1'); return { ok: true, uptime: Math.round(process.uptime()) } })
@@ -145,6 +151,16 @@ export function createWorkspace({ dir, env = {}, options = {}, log = logger({ le
     }
   }
 
+  /** A published page, or a part of one. */
+  async function visit(req, res) {
+    try { limit.take(`page:${ipOf(req)}`, 3000, 60); await pages.serve(req, res) } catch (e) {
+      const known = e instanceof Refused
+      if (!known) log.error('published page failed', { error: e })
+      if (res.headersSent) return void res.destroy()
+      send(res, known ? e.status : 500, { error: known ? e.message : 'Something went wrong on the server.' })
+    }
+  }
+
   function upgrade(req, socket, head) {
     // Without this, a connection that breaks at the wrong moment would take the whole server down.
     socket.on('error', () => socket.destroy())
@@ -157,5 +173,5 @@ export function createWorkspace({ dir, env = {}, options = {}, log = logger({ le
     return true
   }
 
-  return { handle, upgrade, resetLink: people.resetLink, setAdmin: people.setAdmin, db, live, routes, files, tidy, usedFiles: () => new Set(mark().map((r) => r.h)), social: social.engine, close() { social.close(); clearTimeout(sweeping); clearTimeout(soon); clearInterval(daily); live.close(); limit.close(); db.close() } }
+  return { handle, visit, upgrade, resetLink: people.resetLink, setAdmin: people.setAdmin, db, live, routes, files, tidy, usedFiles: () => new Set(mark().map((r) => r.h)), social: social.engine, close() { social.close(); clearTimeout(sweeping); clearTimeout(soon); clearInterval(daily); live.close(); limit.close(); db.close() } }
 }

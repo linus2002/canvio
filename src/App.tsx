@@ -27,6 +27,7 @@ const Email = lazy(() => import('@/features/email/EmailPage'))
 const Emails = lazy(() => import('@/features/email/EmailsPage'))
 const Print = lazy(() => import('@/features/print/PrintPage'))
 const Interactive = lazy(() => import('@/features/interactive/InteractivePage'))
+const Results = lazy(() => import('@/features/interactive/ResultsPage'))
 const Sheets = lazy(() => import('@/features/sheets/SheetsPage'))
 const SignIn = lazy(() => import('@/features/account/SignInPage'))
 const Account = lazy(() => import('@/features/account/AccountPage'))
@@ -66,6 +67,12 @@ const NotFound = () => (
   </main>
 )
 
+/** Published pages come from the server and are not part of the app, for somebody who was sent here after signing in. */
+function Outside() {
+  useEffect(() => { location.replace(location.href) }, [])
+  return <PageLoader />
+}
+
 const page = (el: React.ReactNode) => <Suspense fallback={<PageLoader />}>{el}</Suspense>
 
 /** Around every screen. The library has links in it, so it has to sit inside the router. */
@@ -91,6 +98,7 @@ const router = createBrowserRouter([{ element: <Root />, errorElement: <Failure 
       { path: 'emails', element: page(<Emails />) },
       { path: 'print', element: page(<Print />) },
       { path: 'interactive', element: page(<Interactive />) },
+      { path: 'interactive/:id/results', element: page(<Results />) },
       { path: 'account', element: page(<Account />) },
       { path: 'account/confirm', element: page(<Account />) },
       { path: 'notifications', element: page(<Notifications />) },
@@ -110,6 +118,7 @@ const router = createBrowserRouter([{ element: <Root />, errorElement: <Failure 
   { path: 'signin', element: page(<SignIn />), errorElement: <Failure /> },
   { path: 'signin/reset', element: page(<SignIn />), errorElement: <Failure /> },
   { path: 'invite/:token', element: page(<Invite />), errorElement: <Failure /> },
+  { path: 'p/:slug', element: <Outside /> },
   { path: 's/:token', element: page(<Shared />), errorElement: <Failure /> },
 ] }])
 

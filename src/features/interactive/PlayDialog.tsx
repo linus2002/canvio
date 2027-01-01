@@ -1,4 +1,4 @@
-import { Download, Expand, Laptop, Link, MapPin, RotateCcw, Smartphone, Tablet, TriangleAlert, X, type LucideIcon } from 'lucide-react'
+import { Download, Expand, Globe, Laptop, Link, MapPin, RotateCcw, Smartphone, Tablet, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { play, type PlayHandle, type Show } from '@shared/player.mjs'
@@ -81,6 +81,7 @@ export default function PlayDialog({ onClose }: { onClose: () => void }) {
           <MenuItem icon={Download} onSelect={() => void save('html')}>{`One web page (.html${work ? `, ${formatBytes(Math.round(weight * 1.34))}` : ''})`}</MenuItem>
           <MenuItem icon={Link} onSelect={() => void save('zip')}>{`For a website (.zip${work ? `, ${formatBytes(weight)}` : ''})`}</MenuItem>
         </Menu>
+        <Button size="sm" variant="primary" className="h-9" icon={Globe} aria-label="Publish" onClick={() => useEditor.setState({ dialog: 'publish' })}><span className="hidden sm:inline">Publish</span></Button>
         <IconButton icon={X} label="Close preview" onClick={onClose} />
       </header>
       {(open > 0 || !!work?.missing.length || weight > BIG) && <p role="status" className="flex items-center gap-2 bg-[#3a2300] px-4 py-2 text-[13px] text-[#ffdf9e]"><TriangleAlert size={15} className="shrink-0" />{[open > 0 && `${open} ${open === 1 ? 'interaction is' : 'interactions are'} not finished and will do nothing.`, work?.missing.length && `Missing from your library: ${work.missing.join(', ')}.`, weight > BIG && 'This is a lot to load on a phone. Shorter videos or fewer pages help.'].filter(Boolean).join(' ')}</p>}

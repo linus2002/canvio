@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { logger } from '../log.mjs'
-import { BASE, createWorkspace } from './app.mjs'
+import { BASE, createWorkspace, isPage } from './app.mjs'
 
 /** Runs the workspace inside `npm run dev` and `npm run preview`, on the same address as the app. */
 export function workspacePlugin(readEnv) {
@@ -11,7 +11,7 @@ export function workspacePlugin(readEnv) {
     // Opened with the first request, so builds and tests that never use it leave nothing behind. Where it
     // was used before, it opens at once: planned posts have to go out whether or not a browser is open.
     const get = () => (work ??= createWorkspace({ dir, env, log: logger({ level: 'warn' }), address: `http://localhost:${server.httpServer?.address()?.port ?? 5173}` }))
-    server.middlewares.use((req, res, next) => (req.url === BASE || req.url?.startsWith(`${BASE}/`) || req.url?.startsWith(`${BASE}?`) ? void get().handle(req, res) : next()))
+    server.middlewares.use((req, res, next) => (req.url === BASE || req.url?.startsWith(`${BASE}/`) || req.url?.startsWith(`${BASE}?`) ? void get().handle(req, res) : isPage(req.url) ? void get().visit(req, res) : next()))
     server.httpServer?.on('upgrade', (req, socket, head) => { if (req.url?.startsWith(`${BASE}/live`)) get().upgrade(req, socket, head) })
     if (!process.env.VITEST) server.httpServer?.on('listening', () => { if (existsSync(join(dir, 'canvio.db'))) get() })
     server.httpServer?.on('close', () => { work?.close(); work = undefined })

@@ -166,6 +166,29 @@ CREATE TABLE print_orders (
 );
 CREATE INDEX print_orders_user ON print_orders(user_id, created_at);
 CREATE INDEX print_orders_state ON print_orders(status, updated_at);
+`, `
+CREATE TABLE plays (
+  id TEXT PRIMARY KEY, project_id TEXT NOT NULL UNIQUE REFERENCES projects(id) ON DELETE CASCADE, slug TEXT NOT NULL UNIQUE, mode TEXT NOT NULL CHECK (mode IN ('link','public','password','people')), password TEXT,
+  live INTEGER NOT NULL DEFAULT 0, collect INTEGER NOT NULL DEFAULT 1, embed INTEGER NOT NULL DEFAULT 0, counts INTEGER NOT NULL DEFAULT 1, agree INTEGER NOT NULL DEFAULT 0, notice TEXT NOT NULL DEFAULT '', keep_days INTEGER NOT NULL DEFAULT 180,
+  closes_at INTEGER, version INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL DEFAULT '', show BLOB, files TEXT NOT NULL DEFAULT '{}', by_user TEXT REFERENCES users(id) ON DELETE SET NULL, created_at INTEGER NOT NULL, published_at INTEGER, stamp TEXT
+);
+CREATE TABLE play_files (play_id TEXT NOT NULL REFERENCES plays(id) ON DELETE CASCADE, hash TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (play_id, hash));
+CREATE TABLE play_questions (play_id TEXT NOT NULL REFERENCES plays(id) ON DELETE CASCADE, id TEXT NOT NULL, version INTEGER NOT NULL, place INTEGER NOT NULL, block TEXT NOT NULL, PRIMARY KEY (play_id, id));
+CREATE TABLE play_visits (
+  id TEXT PRIMARY KEY, play_id TEXT NOT NULL REFERENCES plays(id) ON DELETE CASCADE, visitor TEXT, day INTEGER NOT NULL, at INTEGER NOT NULL, last_at INTEGER NOT NULL, screen TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0, clicks INTEGER NOT NULL DEFAULT 0,
+  ended INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX play_visits_play ON play_visits(play_id, day);
+CREATE TABLE play_counts (play_id TEXT NOT NULL REFERENCES plays(id) ON DELETE CASCADE, day INTEGER NOT NULL, kind TEXT NOT NULL, item TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (play_id, day, kind, item));
+CREATE TABLE play_answers (
+  id TEXT PRIMARY KEY, play_id TEXT NOT NULL REFERENCES plays(id) ON DELETE CASCADE, code TEXT NOT NULL, at INTEGER NOT NULL, version INTEGER NOT NULL, data BLOB NOT NULL, points REAL NOT NULL, most REAL NOT NULL, passed INTEGER, timed INTEGER NOT NULL DEFAULT 0, seconds INTEGER
+);
+CREATE INDEX play_answers_play ON play_answers(play_id, at);
+CREATE UNIQUE INDEX play_answers_code ON play_answers(play_id, code);
+CREATE TABLE play_uploads (
+  id TEXT PRIMARY KEY, play_id TEXT NOT NULL REFERENCES plays(id) ON DELETE CASCADE, answer_id TEXT REFERENCES play_answers(id) ON DELETE CASCADE, question TEXT NOT NULL, hash TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, at INTEGER NOT NULL
+);
+CREATE INDEX play_uploads_play ON play_uploads(play_id, answer_id);
 `]
 export const SCHEMA = MIGRATIONS.length
 

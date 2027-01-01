@@ -29,6 +29,10 @@ It runs with write-ahead logging, foreign keys on, `synchronous = NORMAL` and a 
 | `project_reviews` | Who asked for the review of an email, who was asked, and the answer | project |
 | `email_services` | Connected sending services. Their keys are encrypted | user or team |
 | `print_orders` | Prices and orders at a print company. Empty until a company is connected. Addresses are encrypted | user |
+| `plays` | The page of an interactive project: address, access, settings and the published pages, compressed | project |
+| `play_files`, `play_questions` | Files of that page, and its questions, also old ones that still have answers | page |
+| `play_answers`, `play_uploads` | Answers, encrypted, and files that came with them | page; file: answer |
+| `play_visits`, `play_counts` | Visits without names or addresses, and how often pages and elements were used on a day | page |
 | `versions` | Version records. Their content is stored in the row, compressed | project |
 | `uploads` | Uploads that are under way | user |
 | `searches` | How often an ordinary word was searched for. Never who, and never other text | |
@@ -71,6 +75,7 @@ Media files are not in the database. Project content is, because it is JSON or a
 | 6 | The `library_` tables, and `users.admin` for who looks after the shared collection |
 | 7 | `project_reviews` and `email_services` |
 | 8 | `print_orders` |
+| 9 | The `play` tables |
 
 To change the database, add a step at the end. Never edit one that has been released. Prefer adding over renaming or removing.
 

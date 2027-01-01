@@ -28,6 +28,7 @@ const ExportDialog = lazy(() => import('./export/ExportDialog'))
 const ResizeDialog = lazy(() => import('./toolbar/ResizeDialog'))
 const PrintDialog = lazy(() => import('@/features/print/PrintDialog'))
 const PlayDialog = lazy(() => import('@/features/interactive/PlayDialog'))
+const PublishDialog = lazy(() => import('@/features/interactive/PublishDialog'))
 const ShortcutsDialog = lazy(() => import('./toolbar/ShortcutsDialog'))
 const CropDialog = lazy(() => import('./images/CropDialog'))
 const CutoutDialog = lazy(() => import('./images/CutoutDialog'))
@@ -59,6 +60,7 @@ function Dialogs() {
       {(dialog === 'resize' || dialog === 'resizePage') && <ResizeDialog onlyPage={dialog === 'resizePage'} onClose={close} />}
       {dialog === 'print' && <PrintDialog onClose={close} />}
       {dialog === 'play' && <PlayDialog onClose={close} />}
+      {dialog === 'publish' && designId && <PublishDialog designId={designId} onClose={close} />}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={close} />}
       {dialog === 'crop' && <CropDialog onClose={close} />}
       {dialog === 'cutout' && <CutoutDialog onClose={close} />}

@@ -40,3 +40,25 @@ export function lessonPages(size: Size): PageDoc[] {
     page('Check yourself', CREAM, [...head('Check yourself'), blockAt({ ...newQuestion('match', size, { title: 'What belongs together?', pairs: [['Hello', 'Hola'], ['Good morning', 'Buenos días'], ['Good evening', 'Buenas noches']].map(([a, b]) => ({ id: uid(), left: a, right: b })) }), w: wide }, left, h * 0.2)], { section: 'Check', transition: 'slide' }),
   ]
 }
+
+export function formPages(size: Size): PageDoc[] {
+  const { width: w, height: h } = size, u = w / 100, left = w * 0.08, wide = w * 0.84, coming = uid(), yes = option('Yes, I will be there')
+  const step = (name: string, n: number, title: string, objects: SerializedObject[]) => page(name, CREAM, [
+    box(0, 0, w, h * 0.012, '#7100D6'), text(`Step ${n} of 3`, left, h * 0.05, wide, 3.2 * u, { wt: 600, c: '#7100D6' }), text(title, left, h * 0.085, wide, 6.4 * u, { wt: 700, c: INK, lh: 1.12 }), ...objects,
+  ], { transition: 'slide' })
+  const ask = (spec: BlockSpec, top: number, more: Partial<SerializedObject> = {}) => blockAt({ ...spec, w: wide }, left, h * top, more)
+  return [
+    page('Welcome', DEEP, [
+      circle(w * 0.98, h * 0.05, 30 * u, '#4B00A8'), circle(w * 0.02, h * 0.98, 24 * u, '#7100D6'),
+      text('Come to our open day', left, h * 0.27, wide, 9.4 * u, { wt: 700, c: '#FFFFFF', lh: 1.1 }), text('Tell us if you can make it. It takes two minutes.', left, h * 0.5, wide, 3.8 * u, { c: '#E6D5FF' }),
+      button('Sign up', left, h * 0.62, u, [newAct()], { width: 42, height: 11, size: 4, fill: '#FFFFFF', color: DEEP }),
+    ]),
+    step('About you', 1, 'Who are you?', [ask(newQuestion('short', size), 0.2), ask(newQuestion('email', size, { hint: 'We only use it for this event' }), 0.44)]),
+    // The second question is only asked after a yes to the first.
+    step('The day', 2, 'Will you be there?', [ask(newQuestion('yesno', size, { title: 'Can you come?', options: [yes, option('No, not this time')] }), 0.2, { id: coming }), ask(newQuestion('number', size, { title: 'How many people are you bringing?', min: 0, when: { id: coming, is: yes.id } }), 0.545)]),
+    step('Anything else', 3, 'Anything else?', [
+      ask(newQuestion('long', size, { title: 'What should we know?', hint: 'You can leave this empty', required: false }), 0.17),
+      blockAt({ ...newWorded('finish', size), title: 'Ready to send?', button: 'Send', thanks: 'Thank you. We have your answer.', review: false, again: false, w: wide, h: h * 0.425 } as BlockSpec, left, h * 0.535),
+    ]),
+  ]
+}

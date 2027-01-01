@@ -9,6 +9,7 @@ import { SCHEMA } from './workspace/db.mjs'
 const LIBRARY = ' UNION SELECT hash FROM library_items WHERE hash IS NOT NULL UNION SELECT thumb FROM library_items WHERE thumb IS NOT NULL'
 const USED = `SELECT picture AS h FROM users WHERE picture IS NOT NULL UNION SELECT logo FROM teams WHERE logo IS NOT NULL UNION SELECT thumbnail FROM projects WHERE thumbnail IS NOT NULL
   UNION SELECT hash FROM assets UNION SELECT thumb FROM assets WHERE thumb IS NOT NULL`
+const PAGES = ' UNION SELECT hash FROM play_files UNION SELECT hash FROM play_uploads'
 const place = (dir, hash) => join(dir, 'files', hash.slice(0, 2), hash)
 const digest = async (file) => { const h = createHash('sha256'); for await (const c of createReadStream(file)) h.update(c); return h.digest('hex') }
 
@@ -23,7 +24,8 @@ export async function checkData(dir, { deep = false } = {}) {
     if (lost) problems.push(`${lost} projects have no content`)
     // A copy made by an older release has no element library yet.
     const newer = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'library_items'").get()
-    const list = db.prepare(USED + (newer ? LIBRARY : '')).all().map((r) => r.h)
+    const pages = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'plays'").get()
+    const list = db.prepare(USED + (newer ? LIBRARY : '') + (pages ? PAGES : '')).all().map((r) => r.h)
     for (const h of list) if (!existsSync(place(dir, h))) problems.push(`File ${h.slice(0, 12)} is missing`); else if (deep && (await digest(place(dir, h))) !== h) problems.push(`File ${h.slice(0, 12)} is damaged`)
     const n = (t) => db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n
     return { ok: !problems.length, problems, schema: db.prepare('PRAGMA user_version').get().user_version, accounts: n('users'), teams: n('teams'), projects: n('projects'), files: list.length }

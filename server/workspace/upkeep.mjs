@@ -20,6 +20,12 @@ export function upkeep({ db, files, log }) {
     ['print prices', "DELETE FROM print_orders WHERE status = 'quoted' AND updated_at < ?", 7 * DAY],
     // Nobody needs to know where a parcel went once it has been there for a while.
     ['print addresses', "UPDATE print_orders SET address = NULL WHERE address IS NOT NULL AND status IN ('delivered','cancelled','refused') AND updated_at < ?", 30 * DAY],
+    // Answers go when their maker said they would. Counts of visits are kept for a little over a year.
+    ['answers', 'DELETE FROM play_answers WHERE id IN (SELECT a.id FROM play_answers a JOIN plays p ON p.id = a.play_id WHERE p.keep_days > 0 AND a.at < ? - p.keep_days * 86400000)', 0],
+    ['files without an answer', 'DELETE FROM play_uploads WHERE answer_id IS NULL AND at < ?', DAY],
+    ['visits', 'DELETE FROM play_visits WHERE at < ?', 400 * DAY],
+    ['visit counts', 'DELETE FROM play_counts WHERE day * 86400000 < ?', 400 * DAY],
+    ['page files never published', 'DELETE FROM play_files WHERE at < ? AND play_id IN (SELECT id FROM plays WHERE version = 0)', DAY],
     // Files of projects that are gone. A file is only kept by a team, or by a project or social post that uses it.
     ['files', 'DELETE FROM assets WHERE team_id IS NULL AND updated_at < ? AND id NOT IN (SELECT asset_id FROM kept_assets)', DAY],
   ]

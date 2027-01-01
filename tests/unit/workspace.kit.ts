@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import WebSocket from 'ws'
 import * as Y from 'yjs'
-import { BASE, createWorkspace, type Log, type Workspace } from '../../server/workspace/app.mjs'
+import { BASE, createWorkspace, isPage, type Log, type Workspace } from '../../server/workspace/app.mjs'
 import { MIGRATIONS } from '../../server/workspace/db.mjs'
 import { readPages, writePages } from '../../shared/pages.mjs'
 import type { PageDoc } from '@/types'
@@ -20,7 +20,7 @@ export interface Running { url: string; port: number; dir: string; work: Workspa
 export async function run(o: { env?: Record<string, string>; options?: Record<string, unknown>; dir?: string; log?: Log } = {}): Promise<Running> {
   const dir = o.dir ?? mkdtempSync(join(tmpdir(), 'canvio-test-'))
   const work = createWorkspace({ dir, env: o.env, options: o.options, log: o.log })
-  const server: Server = createServer((q, s) => void work.handle(q, s))
+  const server: Server = createServer((q, s) => void (isPage(q.url) ? work.visit(q, s) : work.handle(q, s)))
   server.on('upgrade', (q, s, h) => { if (!work.upgrade(q, s, h)) s.destroy() })
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
   const { port } = server.address() as AddressInfo

@@ -15,9 +15,9 @@ export async function patiently<T>(work: () => Promise<T>, waits = WAITS): Promi
 }
 
 /** The fingerprint the server compares with. Very large files would not fit in memory for it. */
-async function sum(blob: Blob): Promise<Record<string, string>> {
-  if (!crypto.subtle || blob.size > 64 * 1024 * 1024) return {}
-  return { 'x-sha256': [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('') }
+export async function sha256(blob: Blob): Promise<string | undefined> {
+  if (!crypto.subtle || blob.size > 64 * 1024 * 1024) return undefined
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 interface Upload { id: string; received: number; part: number }
@@ -25,7 +25,7 @@ interface Kept { id: string; upload: string; size: number }
 
 /** Small files go in one piece. Larger ones go in parts, and go on where they stopped, even after the tab was closed. */
 export async function sendBytes<T>(path: string, blob: Blob, about: Record<string, string>): Promise<T> {
-  const headers = { ...about, ...(await sum(blob)) }
+  const print = await sha256(blob), headers = { ...about, ...(print ? { 'x-sha256': print } : {}) }
   if (blob.size <= WHOLE) return patiently(() => api<T>('PUT', path, undefined, { blob, headers }))
   const key = `upload-${path}`, kept = await local.get<Kept>('settings', key)
   let u = kept?.size === blob.size ? await api<Upload>('GET', `/uploads/${kept.upload}`).catch(() => undefined) : undefined

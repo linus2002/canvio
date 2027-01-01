@@ -1,10 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 export const BASE: string
+export function isPage(url: string | undefined): boolean
 type Say = (event: string, facts?: object) => void
 export interface Log { debug: Say; info: Say; warn: Say; error: Say }
 export interface Workspace {
   handle(req: IncomingMessage, res: ServerResponse): Promise<void>
+  /** Published pages, at `/p/`. */
+  visit(req: IncomingMessage, res: ServerResponse): Promise<void>
   upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): boolean
   resetLink(who: string): string | null
   /** The name of the account, or nothing when there is none. */

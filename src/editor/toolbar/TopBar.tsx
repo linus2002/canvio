@@ -1,4 +1,4 @@
-import { CalendarClock, Check, CircleAlert, Clapperboard, CloudOff, SendToBack, CopyPlus, Download, FileDown, FilePlus2, Grid3x3, History, Keyboard, Layers, LoaderCircle, Magnet, Menu as MenuIcon, MessageSquare, MonitorPlay, MousePointerClick, Printer, Redo2, Ruler, Scaling, Share2, Trash2, Undo2 } from 'lucide-react'
+import { CalendarClock, ChartColumn, Check, CircleAlert, Clapperboard, CloudOff, SendToBack, CopyPlus, Download, FileDown, FilePlus2, Globe, Grid3x3, History, Keyboard, Layers, LoaderCircle, Magnet, Menu as MenuIcon, MessageSquare, MonitorPlay, MousePointerClick, Printer, Redo2, Ruler, Scaling, Share2, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useShallow } from 'zustand/react/shallow'
@@ -43,6 +43,7 @@ export function TopBar() {
   const go = useNavigate(), board = kind === 'whiteboard', print = useEditor((s) => !!s.base.print), plays = useEditor((s) => !!s.base.play)
   /** What people can click is shown by the player, everything else as slides. */
   const present = () => { editor().flush(); useEditor.setState(plays ? { dialog: 'play' } : { presenting: true }) }
+  const publish = () => { editor().flush(); useEditor.setState({ dialog: 'publish' }) }, online = useLibrary((s) => !!s.designs.find((d) => d.id === designId)?.online)
   /** The size of a printed piece is set together with its bleed and folds. */
   const size = () => (print ? useEditor.setState({ inspector: 'print' }) : open('resize'))
   const rename = (t: string) => { editor().rename(t); if (designId) void patchDesign(designId, { title: t }) }
@@ -65,6 +66,8 @@ export function TopBar() {
         <MenuItem icon={Share2} onSelect={() => open('share')}>Share</MenuItem>
         {designId && <MenuItem icon={CalendarClock} onSelect={() => { editor().flush(); void go(`/social/new?design=${designId}`) }}>Post to social media</MenuItem>}
         <MenuItem icon={MonitorPlay} onSelect={present}>{plays ? 'Preview' : 'Present'}</MenuItem>
+        {plays && designId && <MenuItem icon={Globe} onSelect={publish}>Publish</MenuItem>}
+        {plays && online && <MenuItem icon={ChartColumn} onSelect={() => { editor().flush(); void go(`/interactive/${designId}/results`) }}>Answers and visits</MenuItem>}
         {kind === 'design' && !plays && <MenuItem icon={MousePointerClick} onSelect={makeInteractive}>Make interactive</MenuItem>}
         <MenuItem icon={MessageSquare} onSelect={() => toggleInspector('comments')}>Comments</MenuItem>
         {account && <MenuItem icon={History} onSelect={() => { editor().flush(); open('history') }}>History</MenuItem>}
@@ -90,6 +93,7 @@ export function TopBar() {
         {!board && <Button variant="ghost" size="sm" icon={Scaling} className="hidden h-9 lg:inline-flex" onClick={size}>Resize</Button>}
         {print && <Button variant="ghost" size="sm" icon={Printer} aria-pressed={inspector === 'print'} className="hidden h-9 sm:inline-flex" onClick={() => toggleInspector('print')}>Print</Button>}
         <Button variant="ghost" size="sm" icon={MonitorPlay} className="hidden h-9 md:inline-flex" onClick={present}>{plays ? 'Preview' : 'Present'}</Button>
+        {plays && <Button size="sm" icon={Globe} className="hidden h-9 sm:inline-flex" onClick={publish}>Publish</Button>}
         <Button size="sm" icon={Share2} className="hidden h-9 sm:inline-flex" onClick={() => open('share')}>Share</Button>
         <Button size="sm" variant="primary" className="h-9" aria-label="Download" onClick={() => { editor().flush(); open('export') }}><Download size={15} /><span className="hidden sm:inline">Download</span></Button>
       </div>

@@ -1,4 +1,4 @@
-import { AlignLeft, ArrowUpDown, AtSign, Cable, CalendarDays, ChartColumn, Check, CircleDot, CirclePlay, Flag, Gauge, Hash, Images, Info, Layers2, LayoutPanelTop, Link2, ListChecks, ListCollapse, ListFilter, ListTree, MessageSquarePlus, MousePointerClick, Music, Play, RectangleEllipsis, RotateCcw, Route, Split, SquareStack, TextCursorInput, ThumbsUp, Undo2 } from 'lucide-react'
+import { AlignLeft, ArrowUpDown, AtSign, Cable, CalendarDays, ChartColumn, Check, CircleDot, CirclePlay, Flag, Gauge, Globe, Hash, Images, Info, Layers2, LayoutPanelTop, Link2, ListChecks, ListCollapse, ListFilter, ListTree, MessageSquarePlus, MousePointerClick, Music, Paperclip, Play, RectangleEllipsis, RotateCcw, Route, Split, SquareStack, TextCursorInput, ThumbsUp, Undo2 } from 'lucide-react'
 import { Button, type IconType } from '@/components/ui'
 import { editor } from '@/editor/canvas/EditorController'
 import { newQuestion, newWorded, type Preset, type Worded as WordedKind } from '@/features/interactive/ask'
@@ -24,7 +24,7 @@ const put = (make: (page: { width: number; height: number }) => BlockSpec) => { 
 const control = (kind: 'video' | 'audio') => put((p) => newBlock(kind, p))
 const ASKS: { id: Preset; name: string; icon: IconType }[] = [
   { id: 'one', name: 'One answer', icon: CircleDot }, { id: 'many', name: 'Several answers', icon: ListChecks }, { id: 'truth', name: 'True or false', icon: Check }, { id: 'yesno', name: 'Yes or no', icon: ThumbsUp }, { id: 'picture', name: 'Picture choice', icon: Images }, { id: 'list', name: 'Dropdown list', icon: ListFilter },
-  { id: 'short', name: 'Short answer', icon: TextCursorInput }, { id: 'long', name: 'Long answer', icon: AlignLeft }, { id: 'number', name: 'Number', icon: Hash }, { id: 'email', name: 'Email address', icon: AtSign }, { id: 'date', name: 'Date', icon: CalendarDays }, { id: 'blanks', name: 'Fill the blanks', icon: RectangleEllipsis }, { id: 'match', name: 'Matching', icon: Cable }, { id: 'order', name: 'Put in order', icon: ArrowUpDown },
+  { id: 'short', name: 'Short answer', icon: TextCursorInput }, { id: 'long', name: 'Long answer', icon: AlignLeft }, { id: 'number', name: 'Number', icon: Hash }, { id: 'email', name: 'Email address', icon: AtSign }, { id: 'date', name: 'Date', icon: CalendarDays }, { id: 'file', name: 'Files', icon: Paperclip }, { id: 'blanks', name: 'Fill the blanks', icon: RectangleEllipsis }, { id: 'match', name: 'Matching', icon: Cable }, { id: 'order', name: 'Put in order', icon: ArrowUpDown },
 ]
 const Worded = ({ kind, icon, name, about }: { kind: WordedKind; icon: IconType; name: string; about: string }) => <Item {...{ icon, name, about }} onClick={() => put((p) => newWorded(kind, p))} />
 
@@ -43,7 +43,7 @@ export default function InteractPanel() {
   // What the project is for comes first.
   const order = kind === 'quiz' || kind === 'form' || kind === 'lesson' ? ['Questions', 'Learning', 'Buttons', 'Show more', 'Numbers', 'Sound and video'] : ['Buttons', 'Show more', 'Questions', 'Learning', 'Numbers', 'Sound and video']
   return <>
-    <Button variant="soft" className="mb-5 w-full" icon={Play} onClick={() => { editor().flush(); useEditor.setState({ dialog: 'play' }) }}>Preview</Button>
+    <div className="mb-5 grid grid-cols-2 gap-2"><Button variant="soft" icon={Play} onClick={() => { editor().flush(); useEditor.setState({ dialog: 'play' }) }}>Preview</Button><Button icon={Globe} onClick={() => { editor().flush(); useEditor.setState({ dialog: 'publish' }) }}>Publish</Button></div>
     {order.map((k) => groups[k])}
     <p className="text-xs text-soft">Any other element can do something too. Select it and choose Interact in the bar above the page.</p>
   </>

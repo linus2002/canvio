@@ -10,7 +10,7 @@ import { backup, checkData, restore } from './data.mjs'
 import { pictureHosts } from './library/index.mjs'
 import { logger } from './log.mjs'
 import { site } from './site.mjs'
-import { BASE, createWorkspace } from './workspace/app.mjs'
+import { BASE, createWorkspace, isPage } from './workspace/app.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url)), kind = process.env.CANVIO_ENV
 // The first to name a value wins: the environment, then this machine's files, then the shared ones.
@@ -54,6 +54,7 @@ try { work = createWorkspace({ dir, env, log, address }) } catch (e) { leave(e.m
 const server = createServer((req, res) => {
   const failed = (e) => { log.error('page failed', { error: e }); if (res.headersSent) res.destroy(); else { res.writeHead(500); res.end() } }
   if (req.url === BASE || req.url.startsWith(`${BASE}/`)) return void work.handle(req, res).catch(failed)
+  if (isPage(req.url)) return void work.visit(req, res).catch(failed)
   if (req.url.startsWith('/api/')) { res.writeHead(404, { 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff' }); return void res.end('{"error":"Not available on this server."}') }
   pages(req, res).catch(failed)
 })

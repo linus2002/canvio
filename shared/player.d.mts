@@ -20,9 +20,14 @@ export interface PlayOptions { files?: Record<string, string>; on?: (kind: strin
   keep?: { read(): unknown; write(v: unknown): void }
   /** Sends the answers. Without it they stay with the person, and `note` says so. */
   send?: (answers: Sent) => Promise<unknown>
-  note?: string }
-export interface Sent { answers: Record<string, Answer>; points: number; of: number; pass: boolean | null; timed: boolean; seen: string[] }
-export type Answer = string | string[] | Record<string, string>
+  note?: string
+  /** Answers are kept by whoever published this, on these terms. Null when they are only marked. */
+  collect?: { notice: string; line: string; agree: boolean } | null
+  closed?: boolean
+  /** Sends a file that belongs to an answer, and returns its name for the answer. */
+  upload?: ((question: string, file: File) => Promise<{ id: string; name: string }>) | null }
+export interface Sent { answers: Record<string, Answer>; points: number; of: number; pass: boolean | null; timed: boolean; seen: string[]; agree?: boolean }
+export type Answer = string | string[] | Record<string, string> | { id: string; name: string; size?: number }[]
 export interface Grade { right: boolean; points: number; of: number }
 export interface PlayHandle { go(id: string): void; state(): { page?: string; at: number; of: number; over: string | null; shown: string[]; answered: number; result: { points: number; of: number; pass: boolean | null; timed: boolean; sent: string | null } | null }; destroy(): void }
 export const STYLE: string

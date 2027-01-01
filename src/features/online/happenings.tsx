@@ -16,6 +16,8 @@ export function sentence(h: Happening): string {
   const d = h.data, title = h.project?.title ?? d.title, it = title ? `"${title}"` : 'a project', team = h.team?.name ?? 'the team'
   switch (h.type) {
     case 'created': return `created ${it}`
+    case 'published': return `published ${it}`
+    case 'unpublished': return `took ${it} offline`
     case 'edited': return `edited ${it}`
     case 'renamed': return `renamed ${d.from ? `"${d.from}"` : 'a project'} to ${it}`
     case 'moved': return `moved ${it}${h.team ? ` to ${h.team.name}` : ''}`
@@ -78,6 +80,7 @@ export function notice(h: Happening): string {
     case 'review': return `asks you to review ${it}${said(d.text)}`
     case 'review-approved': return `approved ${it}${said(d.text)}`
     case 'review-changes': return `asks for changes to ${it}${said(d.text)}`
+    case 'answers': return Number(d.n) > 1 ? `answered ${it}, ${d.n} new answers` : `answered ${it}`
     case 'social-published': return `published your post ${it}`
     case 'social-failed': return Number(d.published) > 0 ? `published your post ${it} on ${d.published} of ${d.accounts} accounts. ${d.error}` : `could not publish your post ${it}. ${d.error}`
     case 'social-soon': return `will publish ${it} ${when(d.at, d.zone)}`
@@ -95,7 +98,7 @@ export function notice(h: Happening): string {
 }
 
 const socialPlace = (h: Happening) => (h.data.post ? `/social/post/${h.data.post}` : h.data.campaign ? `/social/campaigns/${h.data.campaign}` : '/social/accounts')
-export const placeOf = (h: Happening): string | null => (h.type.startsWith('social-') ? socialPlace(h) : h.project ? `/${h.project.kind}/${h.project.id}${h.data.commentId ? `?comment=${h.data.commentId}` : ''}` : h.team ? `/team/${h.team.id}/members` : null)
+export const placeOf = (h: Happening): string | null => (h.type.startsWith('social-') ? socialPlace(h) : h.type === 'answers' && h.project ? `/interactive/${h.project.id}/results` : h.project ? `/${h.project.kind}/${h.project.id}${h.data.commentId ? `?comment=${h.data.commentId}` : ''}` : h.team ? `/team/${h.team.id}/members` : null)
 
 /** A feed that adds new lines while it is open. */
 export function ActivityList({ path, projectId, teamId, link = true, short }: { path: string; projectId?: string; teamId?: string; link?: boolean; short?: boolean }) {

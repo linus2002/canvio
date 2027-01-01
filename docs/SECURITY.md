@@ -74,6 +74,19 @@ Protection is about who may change cells, not who may see them. Everyone who can
 | Ordering twice | An order is taken before it is sent. An uncertain one is never sent again | `print-shop.test.ts` |
 | Addresses | Encrypted, bound to the order, never sent to a browser, deleted 30 days after the end | `print-shop.test.ts` |
 
+## Interactive pages
+
+| Protection | How | Checked by |
+| --- | --- | --- |
+| No code from makers | A project is data. The server builds it again field by field, and the page runs one script, named by a one-time code in its Content-Security-Policy | `play-server.test.ts`, `publish` |
+| Who can open it | Checked for the page, each file, each count and each answer | `play-server.test.ts`, `publish` |
+| Passwords | Kept as a hash. A new one ends all open visits | `play-server.test.ts` |
+| Right answers | Left out of the page unless the question gives feedback at once | `play-server.test.ts` |
+| Marks | Made on the server | `play-server.test.ts` |
+| Answers | Encrypted, bound to their row, deleted after the chosen time | `play-server.test.ts` |
+| Files from visitors | Known kinds only, checked by content, limited in size and number, seen only by people who may edit | `play-server.test.ts` |
+| Other sites | Showing the page inside another site is off until the maker allows it | `play-server.test.ts`, `publish` |
+
 ## Attacks
 
 | Risk | Protection |

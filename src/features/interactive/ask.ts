@@ -8,12 +8,12 @@ import { blockOf } from './links'
 
 export const QUESTION_TYPES: { value: QuestionType; label: string; group: 'Choosing' | 'Writing' | 'Sorting' }[] = [
   { value: 'one', label: 'One answer', group: 'Choosing' }, { value: 'many', label: 'More than one answer', group: 'Choosing' }, { value: 'list', label: 'Dropdown list', group: 'Choosing' },
-  { value: 'short', label: 'Short answer', group: 'Writing' }, { value: 'long', label: 'Long answer', group: 'Writing' }, { value: 'number', label: 'Number', group: 'Writing' }, { value: 'email', label: 'Email address', group: 'Writing' }, { value: 'date', label: 'Date', group: 'Writing' }, { value: 'blanks', label: 'Fill in the blanks', group: 'Writing' },
+  { value: 'short', label: 'Short answer', group: 'Writing' }, { value: 'long', label: 'Long answer', group: 'Writing' }, { value: 'number', label: 'Number', group: 'Writing' }, { value: 'email', label: 'Email address', group: 'Writing' }, { value: 'date', label: 'Date', group: 'Writing' }, { value: 'file', label: 'Files', group: 'Writing' }, { value: 'blanks', label: 'Fill in the blanks', group: 'Writing' },
   { value: 'match', label: 'Matching', group: 'Sorting' }, { value: 'order', label: 'Put in order', group: 'Sorting' },
 ]
 export const typeLabel = (t: QuestionType): string => QUESTION_TYPES.find((x) => x.value === t)?.label ?? t
 /** Types that can have a right answer. */
-export const gradable = (t: QuestionType): boolean => !['long', 'email', 'date'].includes(t)
+export const gradable = (t: QuestionType): boolean => !['long', 'email', 'date', 'file'].includes(t)
 export const choosing = (t: QuestionType): boolean => t === 'one' || t === 'many' || t === 'list'
 
 export const option = (text: string, right = false): AskOption => ({ id: uid(), text, ...(right ? { right: true } : {}) })
@@ -46,10 +46,11 @@ preset('long', 'What would you like to tell us?', 'long')
 preset('number', 'How many people are coming?', 'number', false, undefined, { min: 1 })
 preset('email', 'What is your email address?', 'email')
 preset('date', 'Which day suits you?', 'date')
+preset('file', 'Send us a file', 'file', false, undefined, { hint: 'Up to 5 files of 10 MB each' })
 preset('blanks', 'Fill in the missing words', 'blanks', true)
 preset('match', 'What belongs together?', 'match', true)
 preset('order', 'Put these in order', 'order', true, () => ['First', 'Second', 'Third', 'Fourth'].map((t) => option(t)))
-export type Preset = 'one' | 'many' | 'truth' | 'yesno' | 'picture' | 'list' | 'short' | 'long' | 'number' | 'email' | 'date' | 'blanks' | 'match' | 'order'
+export type Preset = 'one' | 'many' | 'truth' | 'yesno' | 'picture' | 'list' | 'short' | 'long' | 'number' | 'email' | 'date' | 'file' | 'blanks' | 'match' | 'order'
 
 export function newQuestion(id: Preset, page: { width: number; height: number }, more: Partial<QuestionBlock> = {}): QuestionBlock {
   const p = PRESETS[id]

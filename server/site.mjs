@@ -22,7 +22,7 @@ export function policy(html, publicUrl = '', pictures = []) {
   const commons = 'https://commons.wikimedia.org https://upload.wikimedia.org https://thumb.wikimedia.org', seen = [commons, ...pictures].join(' ')
   return [
     "default-src 'self'", `script-src 'self' 'wasm-unsafe-eval' ${own.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", `img-src 'self' data: blob: ${seen}`, `media-src 'self' data: blob: ${seen}`, "font-src 'self' data: blob:",
-    `connect-src 'self' data: blob: ${commons}${live}`, "worker-src 'self' blob:", "frame-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'",
+    `connect-src 'self' data: blob: ${commons}${live}`, "worker-src 'self' blob:", "frame-src 'self' blob: https://www.youtube-nocookie.com https://player.vimeo.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'",
   ].join('; ')
 }
 
