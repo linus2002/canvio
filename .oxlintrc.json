@@ -18,6 +18,7 @@
   "ignorePatterns": [
     "dist",
     "public",
+    "src/features/print/lcms/lcms.js",
     ".canvio-data"
   ],
   "rules": {

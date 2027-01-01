@@ -277,10 +277,14 @@ export function Slider({ label, value, min, max, step = 1, onChange, format, res
 }
 
 /** Free typing, committed on Enter or blur, so half-typed values never reach the canvas. */
-export function NumberField({ label, value, onCommit, min = -Infinity, max = Infinity, suffix, hideLabel, className }: {
+export function NumberField({ label, value, onCommit, min = -Infinity, max = Infinity, suffix, hideLabel, className, digits = 2, step = 1, disabled }: {
   label: string
   value: number
   onCommit: (v: number) => void
+  /** Decimals that are shown, and what one press of an arrow key adds. */
+  digits?: number
+  step?: number
+  disabled?: boolean
   min?: number
   max?: number
   suffix?: string
@@ -288,7 +292,7 @@ export function NumberField({ label, value, onCommit, min = -Infinity, max = Inf
   className?: string
 }) {
   const [draft, setDraft] = useState<string | null>(null)
-  const shown = String(Math.round(value * 100) / 100)
+  const shown = String(Math.round(value * 10 ** digits) / 10 ** digits)
   // `value` follows a commit a moment later. Until then, going straight back to the old number is still a change.
   const sent = useRef(value)
   useEffect(() => { sent.current = value }, [value])
@@ -304,7 +308,7 @@ export function NumberField({ label, value, onCommit, min = -Infinity, max = Inf
       <span className={hideLabel ? 'sr-only' : 'mb-1 block text-soft'}>{label}</span>
       <span className="relative block">
         <input
-          inputMode="decimal"
+          inputMode="decimal" disabled={disabled}
           className={cx('field tabular-nums', suffix && 'pr-9')}
           value={draft ?? shown}
           onFocus={(e) => e.target.select()}
@@ -316,7 +320,7 @@ export function NumberField({ label, value, onCommit, min = -Infinity, max = Inf
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
               e.preventDefault()
               setDraft(null)
-              onCommit(clamp(value + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1), min, max))
+              onCommit(clamp(value + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1) * step, min, max))
             }
           }}
         />

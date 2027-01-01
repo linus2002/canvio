@@ -22,13 +22,15 @@ import { toast } from '@/stores/ui'
 import type { ChartSpec, Easing, ElementAnimation, ImageAdjustments, Keyframe, LoopAnimation, PageDoc } from '@/types'
 import { cx } from '@/utils'
 import { normalizeHex, parseColor, withAlpha } from '@/utils/color'
+import { PrintPanel } from '@/features/print/PrintPanel'
+import { DECIMALS, STEPS, pageToUnit, unitToPage } from '@/features/print/units'
 import { LayersPanel } from './LayersPanel'
 
 const Hint = ({ children }: { children: string }) => <p className="py-6 text-center text-[13px] text-soft">{children}</p>
 const Label = ({ children }: { children: string }) => <h3 className="mb-2 text-[13px] font-medium">{children}</h3>
 
 function Position({ s }: { s: SelectionInfo }) {
-  const ed = editor(), board = useEditor((x) => x.kind === 'whiteboard'), several = s.kind === 'multi' || s.ids.length > 1
+  const ed = editor(), board = useEditor((x) => x.kind === 'whiteboard'), print = useEditor((x) => x.base.print), several = s.kind === 'multi' || s.ids.length > 1
   const row = (list: [IconType, string, () => void][]) => <div className="grid grid-cols-6 gap-1">{list.map(([I, l, fn]) => <IconButton key={l} icon={I} label={l} className="w-full" onClick={fn} />)}</div>
   return (
     <div className="space-y-6">
@@ -39,8 +41,7 @@ function Position({ s }: { s: SelectionInfo }) {
       <section><Label>Order</Label><div className="grid grid-cols-2 gap-2"><Button size="sm" icon={ArrowUp} onClick={() => ed.arrange('forward')}>Forward</Button><Button size="sm" icon={ArrowDown} onClick={() => ed.arrange('backward')}>Backward</Button><Button size="sm" icon={ArrowUpToLine} onClick={() => ed.arrange('front')}>To front</Button><Button size="sm" icon={ArrowDownToLine} onClick={() => ed.arrange('back')}>To back</Button></div></section>
       <section><Label>Size and position</Label>
         <div className="grid grid-cols-2 gap-2.5">
-          <NumberField label="Width" value={s.width} min={1} onCommit={(width) => ed.transform({ width })} /><NumberField label="Height" value={s.height} min={1} onCommit={(height) => ed.transform({ height })} />
-          <NumberField label="Left" value={s.left} onCommit={(left) => ed.transform({ left })} /><NumberField label="Top" value={s.top} onCommit={(top) => ed.transform({ top })} />
+          {(['width', 'height', 'left', 'top'] as const).map((k) => <NumberField key={k} label={k[0].toUpperCase() + k.slice(1)} {...(k === 'width' || k === 'height' ? { min: print ? pageToUnit(1, print) : 1 } : {})} {...(print ? { value: pageToUnit(s[k], print), digits: DECIMALS[print.unit], step: STEPS[print.unit], suffix: print.unit } : { value: s[k] })} onCommit={(v) => ed.transform({ [k]: print ? unitToPage(v, print) : v })} />)}
           <NumberField label="Rotation" value={s.angle} min={-360} max={360} suffix="°" onCommit={(angle) => ed.transform({ angle })} />
         </div>
       </section>
@@ -231,7 +232,7 @@ function Notes() {
   return <><p className="mb-2 text-[13px] text-soft">Notes for {pageName(page, useEditor.getState().pages.indexOf(page))}. You see them while presenting; the audience does not.</p><textarea aria-label="Speaker notes" className="field min-h-64 resize-y" placeholder="What do you want to say here?" value={page.notes} onChange={(e) => editor().patchPage(page.id, { notes: e.target.value })} /></>
 }
 
-const TITLES: Record<InspectorId, string> = { layers: 'Layers', position: 'Position', effects: 'Effects', adjust: 'Edit photo', animate: 'Animate', chart: 'Chart', comments: 'Comments', notes: 'Speaker notes', background: 'Background', page: 'Page settings' }
+const TITLES: Record<InspectorId, string> = { layers: 'Layers', position: 'Position', effects: 'Effects', adjust: 'Edit photo', animate: 'Animate', chart: 'Chart', comments: 'Comments', notes: 'Speaker notes', background: 'Background', print: 'Print', page: 'Page settings' }
 
 export function Inspector() {
   const { inspector: id, selection: s, designId, pages, pageId, loading } = useEditor(useShallow((x) => ({ inspector: x.inspector, selection: x.selection, designId: x.designId, pages: x.pages, pageId: x.pageId, loading: x.loading })))
@@ -242,6 +243,7 @@ export function Inspector() {
       case 'layers': return <LayersPanel />
       case 'background': return <BackgroundPanel />
       case 'page': return <PageSettings page={page} />
+      case 'print': return <PrintPanel />
       case 'position': return s ? <Position s={s} /> : <Hint>Select an element to place it precisely</Hint>
       case 'effects': return s ? <Effects s={s} /> : <Hint>Select an element to add an effect</Hint>
       case 'adjust': return s?.image ? <Adjust s={s} /> : <Hint>Select a photo to edit it</Hint>

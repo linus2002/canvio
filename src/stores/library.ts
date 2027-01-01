@@ -5,7 +5,7 @@ import { moveOldFiles } from '@/services/assets'
 import { fontFamily, registerFontAsset } from '@/services/fonts'
 import { storage, storageErrorMessage } from '@/services/storage'
 import type {
-  ActivityItem, Asset, AssetCollection, AssetFolder, BrandKit, DesignContent, DesignMeta, DocumentDoc, EmailDoc, Folder, PageDoc, ProjectKind, VideoDoc, WorkbookDoc,
+  ActivityItem, Asset, AssetCollection, AssetFolder, BrandKit, DesignContent, DesignMeta, DocumentDoc, EmailDoc, Folder, PageDoc, PrintSpec, ProjectKind, VideoDoc, WorkbookDoc,
 } from '@/types'
 import { errorMessage, uid } from '@/utils'
 import { displayName } from './profile'
@@ -216,6 +216,7 @@ export function mediaIn(content: Omit<DesignContent, 'id'>): string[] {
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === 'assetId' && typeof x === 'string') { if (!x.startsWith('art:')) found.add(x) } else if (typeof x === 'string') { if ((k === 'fontFamily' || k === 'headingFont') && fonts.size) { const f = fonts.get(x.replace(/"/g, '')); if (f) found.add(f) } } else if (typeof x === 'object') look(x) }
   }
   look([content.pages, content.video, content.document, content.email])
+  if (content.print?.color.profile.startsWith('asset:')) found.add(content.print.color.profile.slice(6))
   // Cells name their font in their format.
   if (fonts.size) for (const s of content.sheet?.sheets ?? []) for (const x of Object.values(s.styles)) { const f = x.font && fonts.get(x.font); if (f) found.add(f) }
   return [...found]
@@ -236,6 +237,7 @@ export interface NewDesign {
   document?: DocumentDoc
   sheet?: WorkbookDoc
   email?: EmailDoc
+  print?: PrintSpec
   extra?: Partial<DesignMeta>
 }
 
@@ -243,7 +245,7 @@ export async function createDesign(d: NewDesign): Promise<DesignMeta | undefined
   const now = Date.now()
   const kind = d.kind ?? 'design'
   const pages = kind === 'video' || kind === 'document' || kind === 'sheet' || kind === 'email' ? [] : d.pages ?? [blankPage()]
-  const content = { pages, ...(kind === 'video' ? { video: d.video ?? emptyVideo() } : {}), ...(kind === 'document' ? { document: d.document ?? emptyDocument() } : {}), ...(kind === 'sheet' ? { sheet: d.sheet ?? emptyWorkbook() } : {}), ...(kind === 'email' ? { email: d.email ?? (await import('@/features/email/model')).emptyEmail() } : {}) }
+  const content = { pages, ...(kind === 'video' ? { video: d.video ?? emptyVideo() } : {}), ...(kind === 'document' ? { document: d.document ?? emptyDocument() } : {}), ...(kind === 'sheet' ? { sheet: d.sheet ?? emptyWorkbook() } : {}), ...(kind === 'email' ? { email: d.email ?? (await import('@/features/email/model')).emptyEmail() } : {}), ...(d.print && pages.length ? { print: d.print } : {}) }
   const meta: DesignMeta = {
     id: uid(), title: d.title, kind, categoryId: d.categoryId, width: d.width, height: d.height,
     pageCount: Math.max(1, pages.length, content.sheet?.sheets.length ?? 0), folderId: null, starred: false, trashedAt: null,
@@ -342,8 +344,8 @@ export async function settleDraft(id: string): Promise<void> {
   const c = await storage.get<DesignContent>('contents', id)
   if (!c) return
   if (c.stamp) seen.set(id, c.stamp)
-  const { pages = c.pages, document = c.document, sheet = c.sheet, email = c.email, doc: video = c.video, title, width, height } = left
-  await saveContent(id, { ...c, pages, document, sheet, email, video }, { ...(title ? { title } : {}), ...(width && height ? { width, height } : {}), ...(pages.length ? { pageCount: pages.length } : {}) })
+  const { pages = c.pages, document = c.document, sheet = c.sheet, email = c.email, doc: video = c.video, title, width, height } = left, print = 'print' in left ? left.print ?? undefined : c.print
+  await saveContent(id, { ...c, pages, document, sheet, email, video, print }, { ...(title ? { title } : {}), ...(width && height ? { width, height } : {}), ...(pages.length ? { pageCount: pages.length } : {}) })
   clearDraft(id)
 }
 /** Another project than the one that is open, with the last edit from before its tab was closed. */
@@ -367,7 +369,7 @@ export async function duplicateDesign(id: string, title?: string, extra: Partial
   if (src.online && online) await online.fetchFiles(mediaIn(content))
   return createDesign({
     title: title ?? `${src.title} copy`, categoryId: src.categoryId, width: src.width, height: src.height, kind: src.kind,
-    pages: content.pages.map((p) => ({ ...p, id: uid() })), video: content.video, document: content.document, sheet: content.sheet, email: content.email,
+    pages: content.pages.map((p) => ({ ...p, id: uid() })), video: content.video, document: content.document, sheet: content.sheet, email: content.email, print: content.print,
     extra: { folderId: src.online?.teamId ? null : src.folderId, thumbnail: src.thumbnail, exportSettings: src.exportSettings, ...extra },
   })
 }

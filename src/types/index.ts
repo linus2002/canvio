@@ -1,6 +1,7 @@
 /** Core document model. Everything here is plain JSON, except the Blobs held by assets and thumbnails. */
 
 import type { SourceInfo } from '@/features/discover/types'
+import type { PrintSpec } from './print'
 
 export interface GradientStop {
   offset: number
@@ -277,6 +278,8 @@ export interface DesignContent {
   document?: DocumentDoc
   sheet?: WorkbookDoc
   email?: EmailDoc
+  /** Set for designs that are made to be printed. */
+  print?: PrintSpec
   /** Which version of an online project this copy is. */
   rev?: number
   /** Changes with every save, so one tab notices what another one stored. */
@@ -738,3 +741,5 @@ export interface EmailDoc {
   /** A spreadsheet with the people it goes to. The people themselves are never copied into the email. */
   people?: { id: string; sheet: string; match: Record<string, string> }
 }
+
+export type * from './print'

@@ -18,7 +18,7 @@ function clipOutline(clip: unknown): string | null {
 export class DesignImage extends FabricImage {
   static type = 'Image'
 
-  private get outline(): string | null { return this.stroke && this.strokeWidth ? clipOutline(this.clipPath) : null }
+  get outline(): string | null { return this.stroke && this.strokeWidth ? clipOutline(this.clipPath) : null }
 
   drawObject(...a: Parameters<FabricImage['drawObject']>): void {
     const [ctx, forClipping] = a

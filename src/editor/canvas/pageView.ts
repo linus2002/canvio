@@ -1,5 +1,6 @@
 import { Point } from 'fabric'
 import { bounds, layOut, nearby, placeFor, seenPage, share, sizeOf, slotAt, slotNear, type Room, type Slot } from '@/editor/pages/layout'
+import { bleedPx } from '@/features/print/units'
 import { PagePictures } from '@/editor/pages/pictures'
 import { useEditor } from '@/stores/editor'
 import type { PageDoc } from '@/types'
@@ -201,7 +202,7 @@ export class PageView {
   private wantPictures(): void {
     if (this.closed || this.canvas.infinite) return
     const { pages, base, pageId } = store.getState(), scale = this.canvas.getZoom() * this.canvas.getRetinaScaling()
-    this.pictures.want(nearby(this.slots(), this.origin.y, this.room, this.canvas.height * 0.75).filter((s) => s.id !== pageId).slice(0, 24).map((s) => ({ page: pages[s.index], size: sizeOf(pages[s.index], base), scale })))
+    this.pictures.want(nearby(this.slots(), this.origin.y, this.room, this.canvas.height * 0.75).filter((s) => s.id !== pageId).slice(0, 24).map((s) => ({ page: pages[s.index], size: sizeOf(pages[s.index], base), scale, bleed: bleedPx(base.print) })))
   }
 
   private sheets(): Sheet[] {

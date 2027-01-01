@@ -25,6 +25,7 @@ const Document = lazy(() => import('@/features/documents/DocumentPage'))
 const Sheet = lazy(() => import('@/features/sheets/SheetPage'))
 const Email = lazy(() => import('@/features/email/EmailPage'))
 const Emails = lazy(() => import('@/features/email/EmailsPage'))
+const Print = lazy(() => import('@/features/print/PrintPage'))
 const Sheets = lazy(() => import('@/features/sheets/SheetsPage'))
 const SignIn = lazy(() => import('@/features/account/SignInPage'))
 const Account = lazy(() => import('@/features/account/AccountPage'))
@@ -87,6 +88,7 @@ const router = createBrowserRouter([{ element: <Root />, errorElement: <Failure 
       { path: 'uploads', element: <Navigate to="/library" replace /> },
       { path: 'sheets', element: page(<Sheets />) },
       { path: 'emails', element: page(<Emails />) },
+      { path: 'print', element: page(<Print />) },
       { path: 'account', element: page(<Account />) },
       { path: 'account/confirm', element: page(<Account />) },
       { path: 'notifications', element: page(<Notifications />) },

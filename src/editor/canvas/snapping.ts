@@ -44,7 +44,12 @@ export function evenSpacing(own: Box, others: Box[], axis: Axis, tolerance: numb
 export function collectLines(canvas: StageCanvas, moving: FabricObject): SnapLines {
   const skip = new Set<FabricObject>([moving, ...canvas.getActiveObjects()])
   const lines: SnapLines = canvas.infinite ? { x: [], y: [], boxes: [] } : { x: edges(0, canvas.pageWidth), y: edges(0, canvas.pageHeight), boxes: [] }
-  for (const inset of [canvas.margins, canvas.safeArea]) {
+  const p = canvas.print
+  if (p) {
+    if (p.showBleed && p.bleed) { lines.x.push(-p.bleed, canvas.pageWidth + p.bleed); lines.y.push(-p.bleed, canvas.pageHeight + p.bleed) }
+    for (const l of [...p.folds, ...p.guides]) lines[l.axis].push(l.at)
+  }
+  for (const inset of [canvas.margins, canvas.safeArea, p?.safe, p?.margin]) {
     if (!inset) continue
     lines.x.push(inset.left, canvas.pageWidth - inset.right)
     lines.y.push(inset.top, canvas.pageHeight - inset.bottom)

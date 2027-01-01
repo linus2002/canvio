@@ -2,7 +2,8 @@ import { sizeOf } from '@/editor/pages/layout'
 import { onOneSize } from '@/features/templates/fit'
 import { PageScene, renderPage, renderPageSvg } from '@/editor/canvas/render'
 import { TRANSITION_SECONDS, drawTransition } from '@/features/animation/engine'
-import type { PageDoc } from '@/types'
+import { paperOf } from '@/features/print/products'
+import type { PageDoc, PrintSpec } from '@/types'
 import { canvasToBlob, safeFileName } from '@/utils'
 import { ExportCancelled, breathe, encodeMp4, type Progress } from './movie'
 
@@ -20,6 +21,8 @@ export interface ExportJob {
   /** 0 to 1, for JPG and PDF. */
   quality: number
   transparent: boolean
+  /** With print settings, a PDF gets the size on paper that was chosen. */
+  print?: PrintSpec
   /** Frames a second, for video. */
   fps?: number
   onProgress: Progress
@@ -75,7 +78,7 @@ async function images(job: ExportJob): Out {
 
 async function pdf(job: ExportJob): Out {
   const { jsPDF } = await import('jspdf')
-  const [across] = pdfPoints(job.categoryId, job.width, job.height)
+  const across = job.print ? (paperOf(job, job.print).w / 25.4) * 72 : pdfPoints(job.categoryId, job.width, job.height)[0]
   /** Pages of another size keep their proportion to the rest. */
   const paper = (p: PageDoc) => { const s = sizeOf(p, job), pw = (across * s.width) / job.width, ph = (pw * s.height) / s.width; return { ...s, pw, ph, orientation: pw > ph ? 'l' as const : 'p' as const } }
   const first = paper(job.pages[0])

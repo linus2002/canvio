@@ -1,3 +1,4 @@
+import type { PrintSpec } from '../src/types/print'
 import type * as Y from 'yjs'
 import type { CellContent, SheetDoc } from '../src/types'
 import type { SharedMeta } from './pages.mjs'
@@ -24,5 +25,5 @@ export function readSheet(id: string, m: Y.Map<unknown>): SheetDoc
 export function readSheets(doc: Y.Doc): SheetDoc[]
 export function isSheetDoc(doc: Y.Doc): boolean
 export function writeSheets(doc: Y.Doc, next: SheetDoc[], origin?: unknown): void
-export function readMeta(doc: Y.Doc): SharedMeta
+export function readMeta(doc: Y.Doc): SharedMeta & { print?: PrintSpec }
 export function writeMeta(doc: Y.Doc, patch: Partial<SharedMeta>, origin?: unknown): void

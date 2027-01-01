@@ -1,9 +1,9 @@
 import { create } from 'zustand'
-import type { AnimationEffect, Background, CardSpec, ChartSpec, ConnectorSpec, ElementAnimation, GradientStop, ImageAdjustments, Keyframe, LineSpec, LoopAnimation, ObjectKind, OnlineLevel, PageDoc, ProjectKind } from '@/types'
+import type { AnimationEffect, Background, CardSpec, ChartSpec, ConnectorSpec, ElementAnimation, GradientStop, ImageAdjustments, Keyframe, LineSpec, LoopAnimation, ObjectKind, OnlineLevel, PageDoc, PrintSpec, ProjectKind } from '@/types'
 
 export type Tool = 'select' | 'hand' | 'pen' | 'brush' | 'marker' | 'eraser' | 'line' | 'arrow' | 'shape' | 'connector' | 'background'
 export type PanelId = 'design' | 'elements' | 'text' | 'brand' | 'uploads' | 'draw' | 'projects' | 'apps' | 'board' | 'collage' | 'infographic'
-export type InspectorId = 'layers' | 'position' | 'effects' | 'adjust' | 'animate' | 'chart' | 'comments' | 'notes' | 'background' | 'page'
+export type InspectorId = 'layers' | 'position' | 'effects' | 'adjust' | 'animate' | 'chart' | 'comments' | 'notes' | 'background' | 'page' | 'print'
 /** `offline`: kept in this browser, and sent as soon as the workspace can be reached. */
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'offline'
 
@@ -59,6 +59,9 @@ export interface Peer {
   userId?: string | null; picture?: string | null; level?: OnlineLevel; pointer?: boolean; selected?: string[]; editing?: string | null
 }
 
+/** The size of a design, and how it is printed if it is made for that. */
+export interface Base { width: number; height: number; print?: PrintSpec }
+
 /** How the workspace is shown. Kept between visits, and never part of a design. */
 export interface ViewPrefs {
   rulers: boolean
@@ -69,8 +72,16 @@ export interface ViewPrefs {
   /** Percentage of the page's short side. */
   marginSize: number
   safeArea: boolean
+  /** Only for designs with print settings. */
+  printBleed: boolean
+  printTrim: boolean
+  printSafe: boolean
+  printMargins: boolean
+  printFolds: boolean
+  printMarks: boolean
+  printGuides: boolean
 }
-export const VIEW_DEFAULTS: ViewPrefs = { rulers: false, grid: false, gridSize: 50, snap: true, margins: false, marginSize: 5, safeArea: false }
+export const VIEW_DEFAULTS: ViewPrefs = { rulers: false, grid: false, gridSize: 50, snap: true, margins: false, marginSize: 5, safeArea: false, printBleed: true, printTrim: true, printSafe: true, printMargins: false, printFolds: true, printMarks: false, printGuides: true }
 
 interface EditorState extends ViewPrefs {
   designId: string | null
@@ -81,7 +92,7 @@ interface EditorState extends ViewPrefs {
   width: number
   height: number
   /** The size of the design, which every page has unless it was given its own. */
-  base: { width: number; height: number }
+  base: Base
   pages: PageDoc[]
   pageId: string
   loading: boolean
@@ -99,7 +110,7 @@ interface EditorState extends ViewPrefs {
   panel: PanelId | null
   inspector: InspectorId | null
   fullscreen: boolean
-  dialog: 'export' | 'resize' | 'resizePage' | 'share' | 'shortcuts' | 'crop' | 'cutout' | 'transfer' | 'history' | null
+  dialog: 'export' | 'resize' | 'resizePage' | 'share' | 'shortcuts' | 'crop' | 'cutout' | 'transfer' | 'history' | 'print' | null
   presenting: boolean
   /** The moment of the animation that is shown, or null for the page as designed. */
   time: number | null

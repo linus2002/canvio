@@ -1,4 +1,5 @@
 import type { NavigateFunction } from 'react-router'
+import { product } from '@/features/print/products'
 import { category } from '@/features/templates/categories'
 import type { Template } from '@/features/templates/types'
 import { openPackage } from '@/services/packageFile'
@@ -20,6 +21,8 @@ export async function startBlank(go: NavigateFunction, categoryId: string, size?
 }
 
 export async function startFromTemplate(go: NavigateFunction, t: Template): Promise<void> {
+  // Something that is printed also gets its size on paper, its bleed and its folds.
+  if (product(t.categoryId)) return (await import('@/features/print/setup')).startPrint(go, t.categoryId, undefined, t)
   const c = category(t.categoryId)
   const d = await createDesign({ title: t.name, categoryId: t.categoryId, width: c.width, height: c.height, pages: t.build(), kind: c.kind, extra: { templateId: t.id } })
   if (!d) return

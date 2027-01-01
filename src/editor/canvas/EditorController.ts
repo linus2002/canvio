@@ -16,26 +16,28 @@ import { clearDraft, readDraft, writeDraft } from '@/services/draft'
 import { ensureFonts, fontInfo } from '@/services/fonts'
 import { saveFailed, saveWorked, stopTrying } from '@/services/saving'
 import { blankPage, loadContent, logActivity, patchDesign, saveContent, useLibrary } from '@/stores/library'
-import { EDITOR_DEFAULTS, VIEW_DEFAULTS, currentPage, useEditor, type Paint, type SaveStatus, type SelectionInfo, type Tool, type ViewPrefs } from '@/stores/editor'
+import { EDITOR_DEFAULTS, VIEW_DEFAULTS, currentPage, useEditor, type Base, type Paint, type SaveStatus, type SelectionInfo, type Tool, type ViewPrefs } from '@/stores/editor'
 import { useProfile } from '@/stores/profile'
 import { toast } from '@/stores/ui'
 import type {
-  Asset, Background, CardSpec, ChartSpec, CollageSpec, ConnectorSpec, DesignMeta, ElementAnimation, ImageAdjustments, LineSpec, ObjectKind, PageDoc, SerializedObject,
+  Asset, Background, CardSpec, ChartSpec, CollageSpec, ConnectorSpec, DesignMeta, ElementAnimation, ImageAdjustments, LineSpec, ObjectKind, PageDoc, PrintSpec, SerializedObject,
 } from '@/types'
 import { canvasToBlob, clamp, debounce, uid } from '@/utils'
 import { normalizeHex, toHex, parseColor, withAlpha } from '@/utils/color'
 import { CUSTOM_PROPS, kindOf, makeGradient, maskPath, objectName, prepareObject, readGradient, walk, type CObject } from './fabric'
 import { marginInset, safeInset } from './areas'
+import { linesOf } from '@/features/print/geometry'
+import { bleedPx, toPx } from '@/features/print/units'
 import { History } from './history'
 import { Motion } from './motion'
 import { backgroundObject, boardPage, boundsOf, needsMaterialize, renderPage, reviveObjects, toStored } from './render'
 import { collectLines, snapMove, snapResize } from './snapping'
-import { StageCanvas } from './StageCanvas'
+import { StageCanvas, type PrintView } from './StageCanvas'
 import { PageView } from './pageView'
 import { pageName, pageTitle, sizeOf, type Size } from '@/editor/pages/layout'
 
 /** `width` and `height` are the size of the design. */
-interface Snapshot { pages: PageDoc[]; pageId: string; width: number; height: number }
+interface Snapshot extends Base { pages: PageDoc[]; pageId: string }
 type TextboxC = Textbox & CObject
 type ImageC = FabricImage & CObject
 
@@ -45,7 +47,7 @@ const CLIP_MARK = 'canvio/objects:'
 let pageClip: { pages: PageDoc[]; base: Size } | null = null
 export const hasPageClip = (): boolean => !!pageClip
 
-type Draft = Pick<DesignMeta, 'title' | 'width' | 'height'> & { pages: PageDoc[] }
+type Draft = Pick<DesignMeta, 'title' | 'width' | 'height'> & { pages: PageDoc[]; print?: PrintSpec | null }
 
 export interface TextProps {
   fontFamily?: string; fontSize?: number; fontWeight?: number; italic?: boolean; underline?: boolean; strike?: boolean
@@ -80,7 +82,7 @@ export class EditorController {
   private observer: ResizeObserver
   private fitted = true
   private space = false
-  private shown: { pageId: string; width: number; height: number; background: Background; items: Map<FabricObject, Shown> } | null = null
+  private shown: { pageId: string; width: number; height: number; bleed: number; background: Background; items: Map<FabricObject, Shown> } | null = null
   private missed = false
   /** The page whose elements are on the canvas. */
   private onCanvas = ''
@@ -104,7 +106,7 @@ export class EditorController {
       fireRightClick: true, fireMiddleClick: true, selectionColor: 'rgba(113,0,214,0.08)', selectionBorderColor: '#7100d6', targetFindTolerance: 6,
       uniformScaling: true,
     })
-    Object.assign(this.canvas, { pageWidth: 1, pageHeight: 1, pageBackground: null, guides: [], gridSize: 0, margins: null, safeArea: null, infinite: false, hot: null, others: null, standIn: null })
+    Object.assign(this.canvas, { pageWidth: 1, pageHeight: 1, pageBackground: null, guides: [], gridSize: 0, margins: null, safeArea: null, print: null, infinite: false, hot: null, others: null, standIn: null })
     this.motion = new Motion(this, bake)
     this.pageView = new PageView(this.canvas, {
       turnTo: (id) => void this.goToPage(id, false),
@@ -131,11 +133,12 @@ export class EditorController {
     const draft = readDraft<Draft>(this.designId)
     const { title, width, height } = draft ?? meta
     const saved = draft?.pages ?? content.pages
+    const print = (draft && 'print' in draft ? draft.print : content.print) ?? undefined
     const pages = saved.length ? saved : [blankPage()]
-    store.setState({ ...EDITOR_DEFAULTS, ...VIEW_DEFAULTS, ...useProfile.getState().view, designId: meta.id, title, ...sizeOf(pages[0], { width, height }), base: { width, height }, pages, pageId: pages[0].id, kind: meta.kind, categoryId: meta.categoryId,
+    store.setState({ ...EDITOR_DEFAULTS, ...VIEW_DEFAULTS, ...useProfile.getState().view, designId: meta.id, title, ...sizeOf(pages[0], { width, height }), base: { width, height, print }, pages, pageId: pages[0].id, kind: meta.kind, categoryId: meta.categoryId,
       panel: innerWidth < 900 || meta.categoryId === 'photo' ? null : meta.kind === 'whiteboard' ? 'board' : meta.categoryId === 'collage' ? 'collage' : meta.categoryId === 'infographic' && pages.some((p) => p.objects.length) ? 'infographic' : 'design', timeline: meta.kind === 'animation' })
     this.canvas.infinite = meta.kind === 'whiteboard'
-    this.history = new History<Snapshot>({ pages, pageId: pages[0].id, width, height })
+    this.history = new History<Snapshot>({ pages, pageId: pages[0].id, width, height, print })
     await this.showPage(pages[0].id)
     this.fit()
     if (meta.categoryId === 'photo' && !draft) this.openPhoto()
@@ -180,8 +183,8 @@ export class EditorController {
   private leave(): void {
     this.commitText()
     if (this.live) { this.live.leave(); this.saveSoon.flush(); return }
-    const { status, pages, title, base: { width, height } } = store.getState()
-    if (status !== 'saved') writeDraft(this.designId, { pages, title, width, height } satisfies Draft)
+    const { status, pages, title, base: { width, height, print } } = store.getState()
+    if (status !== 'saved') writeDraft(this.designId, { pages, title, width, height, print: print ?? null } satisfies Draft)
     this.saveSoon.flush()
   }
 
@@ -189,10 +192,10 @@ export class EditorController {
   private edits = 0
 
   private async save(): Promise<void> {
-    const { pages, title, base: { width, height } } = store.getState(), at = this.edits
+    const { pages, title, base: { width, height, print } } = store.getState(), at = this.edits
     store.setState({ status: 'saving' })
     try {
-      await saveContent(this.designId, { pages }, { title, width, height, pageCount: pages.length })
+      await saveContent(this.designId, { pages, ...(print ? { print } : {}) }, { title, width, height, pageCount: pages.length })
       if (this.live) await this.live.keep()
       else if (at === this.edits) clearDraft(this.designId)
       saveWorked(this.designId)
@@ -200,7 +203,7 @@ export class EditorController {
       void logActivity({ id: this.designId, title }, 'Edited')
     } catch (e) {
       // Kept aside at once, in case the tab closes before the next try works.
-      if (!this.live) writeDraft(this.designId, { pages, title, width, height } satisfies Draft)
+      if (!this.live) writeDraft(this.designId, { pages, title, width, height, print: print ?? null } satisfies Draft)
       if (this.disposed) return
       store.setState({ status: 'error' })
       saveFailed(this.designId, e, () => { if (!this.disposed) void this.save() })
@@ -212,7 +215,7 @@ export class EditorController {
     if (!pages[0] || designId !== this.designId) return
     try {
       const { page, width, height } = await this.pictured(pages[0])
-      const c = this.snapshot(page, 480) ?? await renderPage(page, width, height, Math.min(1, 480 / Math.max(width, height)))
+      const c = this.snapshot(page, 480) ?? await renderPage(page, width, height, Math.min(1, 480 / Math.max(width, height)), false, { bleed: bleedPx(store.getState().base.print) })
       await patchDesign(this.designId, { thumbnail: await canvasToBlob(c, 'image/webp', 0.86) })
     } catch { /* The preview is a convenience; the next edit tries again. */ }
   }
@@ -240,17 +243,17 @@ export class EditorController {
     const token = ++this.loadToken
     const { pages, base } = store.getState()
     const page = pages.find((p) => p.id === id) ?? pages[0]
-    const { width, height } = sizeOf(page, base)
+    const { width, height } = sizeOf(page, base), bleed = bleedPx(base.print)
     if (this.onCanvas !== page.id) this.turnTo(page, width, height)
     const old = this.shown
-    const same = !rebuild && old?.pageId === page.id && old.width === width && old.height === height && !needsMaterialize(page.objects)
+    const same = !rebuild && old?.pageId === page.id && old.width === width && old.height === height && old.bleed === bleed && !needsMaterialize(page.objects)
     const have = new Map(same ? [...old.items].map(([o, s]) => [s.ref, o]) : [])
     this.loading = true
     store.setState({ pageId: page.id, width, height, view: this.pageView.view, loading: true })
     try {
       const wanted = page.objects.filter((o) => !have.has(o))
       const [made, bg] = await Promise.all([
-        reviveObjects(wanted), same && old.background === page.background && this.canvas.pageBackground ? this.canvas.pageBackground : backgroundObject(page.background, width, height),
+        reviveObjects(wanted), same && old.background === page.background && this.canvas.pageBackground ? this.canvas.pageBackground : backgroundObject(page.background, width, height, bleed),
       ])
       if (token !== this.loadToken || this.disposed) return
       made.forEach((o) => prepareObject(o))
@@ -270,7 +273,7 @@ export class EditorController {
       this.applyView()
       ensureIds(next)
       for (const [o, s] of items) if (!s.json) items.set(o, { ref: s.ref, json: JSON.stringify(this.serializeOne(o)) })
-      this.shown = { pageId: page.id, width, height, background: page.background, items }
+      this.shown = { pageId: page.id, width, height, bleed, background: page.background, items }
       this.setTool(store.getState().tool)
       if (reselected && !page.locked) this.select(reselect)
       this.canvas.requestRenderAll()
@@ -293,7 +296,7 @@ export class EditorController {
   /** Clears the canvas for another page. What that page looked like last stands in until its elements are ready. */
   private turnTo(page: PageDoc, width: number, height: number): void {
     const c = this.canvas, { pages, base } = store.getState(), was = pages.find((p) => p.id === this.onCanvas)
-    if (was && !c.infinite) { const k = c.getZoom() * c.getRetinaScaling(), image = this.paint(was, k); if (image) this.pageView.pictures.put(was, sizeOf(was, base), image, k) }
+    if (was && !c.infinite) { const k = c.getZoom() * c.getRetinaScaling(), image = this.paint(was, k); if (image) this.pageView.pictures.put(was, sizeOf(was, base), image, k, bleedPx(base.print)) }
     c.discardActiveObject()
     c.remove(...c.getObjects())
     const bg = page.background
@@ -364,9 +367,9 @@ export class EditorController {
   /** Applies a structural change to the page list as one undo step. */
   private setPages(pages: PageDoc[], pageId: string, size?: { width: number; height: number }): void {
     this.motion.reset()
-    const base = size ?? store.getState().base
+    const { print } = store.getState().base, base: Base = size ? { width: size.width, height: size.height, print } : store.getState().base
     this.history.push({ pages, pageId, ...base })
-    store.setState({ pages, base: { width: base.width, height: base.height } })
+    store.setState({ pages, base })
     this.changed()
     this.onLocalChange?.(pages, pageId)
     void this.showPage(pageId)
@@ -501,7 +504,7 @@ export class EditorController {
     const s = store.getState()
     const pages = s.pages.map((p) => ((allPages || p.id === s.pageId) && !p.locked ? { ...p, background: bg } : p))
     store.setState({ pages })
-    const drawn = await backgroundObject(bg, s.width, s.height)
+    const drawn = await backgroundObject(bg, s.width, s.height, bleedPx(s.base.print))
     if (this.disposed || currentPage()?.background !== bg) return
     this.canvas.pageBackground = drawn
     if (this.shown) this.shown.background = bg
@@ -517,6 +520,20 @@ export class EditorController {
     if (kept.length === now.length && kept.every((p, i) => p === now[i]) && !size) return
     this.setPages(kept, (kept.find((p) => p.id === store.getState().pageId) ?? kept[0]).id, size)
     if (size) requestAnimationFrame(() => { if (!this.disposed) this.fit() })
+  }
+
+  /** Changes how the design is printed, and with it its size or its pages when those are given. One undo step; quick runs of small changes are merged. */
+  setPrint(print: PrintSpec | null, next: { size?: Size; pages?: PageDoc[] } = {}): void {
+    this.commitText()
+    const s = store.getState(), base: Base = { width: next.size?.width ?? s.base.width, height: next.size?.height ?? s.base.height, print: print ?? undefined }, pages = next.pages ?? s.pages
+    const sized = base.width !== s.base.width || base.height !== s.base.height, tag = next.size || next.pages || !print !== !s.base.print ? undefined : 'print'
+    const pageId = pages.some((p) => p.id === s.pageId) ? s.pageId : pages[0].id
+    store.setState({ pages, base })
+    this.history.push({ pages, pageId, ...base }, tag)
+    this.changed()
+    this.onLocalChange?.(pages, pageId, tag)
+    this.pageView.changed()
+    void this.showPage(pageId, s.selection?.ids).then(() => { if (!this.disposed && (sized || !print !== !s.base.print)) this.fit() })
   }
 
   /** Adds copies of the selection to another page, or to every other page, as one undo step. */
@@ -636,7 +653,7 @@ export class EditorController {
     const ids = s.selection?.ids ?? []
     const id = snap.pages.some((p) => p.id === snap.pageId) ? snap.pageId : snap.pages[0].id
     const resized = snap.width !== s.base.width || snap.height !== s.base.height
-    store.setState({ pages: snap.pages, base: { width: snap.width, height: snap.height } })
+    store.setState({ pages: snap.pages, base: { width: snap.width, height: snap.height, print: snap.print } })
     this.changed()
     this.onLocalChange?.(snap.pages, snap.pageId)
     const done = this.showPage(id, ids)
@@ -677,7 +694,7 @@ export class EditorController {
   }
 
   /** Shows pages that were changed elsewhere. `page` turns to the page an undone change was on. */
-  applyRemote(pages: PageDoc[], size: { width: number; height: number }, page?: string): void {
+  applyRemote(pages: PageDoc[], size: Base, page?: string): void {
     const s = store.getState()
     if (page && page !== s.pageId && pages.some((p) => p.id === page)) {
       store.setState({ pages, base: size })
@@ -690,7 +707,8 @@ export class EditorController {
     this.history.replace({ pages, pageId: s.pageId, ...size })
     const after = pages.find((p) => p.id === s.pageId)
     if (!after) { void this.showPage(pages[Math.min(pages.length - 1, Math.max(0, s.pages.indexOf(before!)))].id); this.pageView.reveal(store.getState().pageId) }
-    else if ((after !== before && JSON.stringify(after) !== JSON.stringify(before)) || size.width !== s.base.width || size.height !== s.base.height) void this.showPage(s.pageId, s.selection?.ids)
+    else if ((after !== before && JSON.stringify(after) !== JSON.stringify(before)) || size.width !== s.base.width || size.height !== s.base.height || bleedPx(size.print) !== bleedPx(s.base.print)) void this.showPage(s.pageId, s.selection?.ids)
+    else this.applyView()
   }
 
   /* View */
@@ -757,9 +775,21 @@ export class EditorController {
     const { grid, gridSize, margins, marginSize, safeArea, width, height } = store.getState()
     const categoryId = useLibrary.getState().designs.find((d) => d.id === this.designId)?.categoryId ?? 'custom'
     this.canvas.gridSize = grid ? gridSize : 0
-    this.canvas.margins = margins ? marginInset(width, height, marginSize) : null
-    this.canvas.safeArea = safeArea ? safeInset(categoryId, width, height) : null
+    this.canvas.margins = margins && !store.getState().base.print ? marginInset(width, height, marginSize) : null
+    this.canvas.safeArea = safeArea && !store.getState().base.print ? safeInset(categoryId, width, height) : null
+    this.canvas.print = this.printView(width, height)
     this.canvas.requestRenderAll()
+  }
+
+  /** The production lines of the open page, in design pixels. */
+  private printView(width: number, height: number): PrintView | null {
+    const s = store.getState(), p = s.base.print
+    if (!p) return null
+    const px = (mm: number) => toPx(mm, p), all = (v: number) => ({ left: v, top: v, right: v, bottom: v }), back = s.pages.findIndex((x) => x.id === s.pageId) % 2 === 1
+    return {
+      bleed: px(p.bleed), showBleed: s.printBleed, trim: s.printTrim, safe: s.printSafe && p.safe > 0 ? all(px(p.safe)) : null, margin: s.printMargins && p.margin > 0 ? all(px(p.margin)) : null,
+      folds: s.printFolds ? linesOf(p, width, height, back) : [], marks: s.printMarks ? { crop: p.marks.crop, registration: p.marks.registration, mm: px(1) } : null, guides: s.printGuides ? p.guides.map((g) => ({ axis: g.axis, at: px(g.at) })) : [],
+    }
   }
 
   setView(patch: Partial<ViewPrefs>): void {

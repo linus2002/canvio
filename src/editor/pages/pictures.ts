@@ -2,8 +2,8 @@ import { renderPage } from '@/editor/canvas/render'
 import type { PageDoc } from '@/types'
 import type { Size } from './layout'
 
-interface Entry { objects: PageDoc['objects']; background: PageDoc['background']; w: number; h: number; scale: number; image: HTMLCanvasElement | null; used: number }
-export interface Want { page: PageDoc; size: Size; scale: number }
+interface Entry { bleed: number; objects: PageDoc['objects']; background: PageDoc['background']; w: number; h: number; scale: number; image: HTMLCanvasElement | null; used: number }
+export interface Want { page: PageDoc; size: Size; scale: number; /** How far the background runs past a page that is made for printing. */ bleed?: number }
 
 /** All pictures together stay below this many pixels, about 190 MB. */
 const BUDGET = 48_000_000
@@ -34,13 +34,13 @@ export class PagePictures {
     return e?.image ?? null
   }
 
-  private fresh({ page, size, scale }: Want): boolean {
+  private fresh({ page, size, scale, bleed = 0 }: Want): boolean {
     const e = this.made.get(page.id), need = pictureScale(size, scale)
-    return !!e && e.objects === page.objects && e.background === page.background && e.w === size.width && e.h === size.height && (!e.image || (e.scale >= need * 0.8 && e.scale <= need * 3))
+    return !!e && e.objects === page.objects && e.background === page.background && e.w === size.width && e.h === size.height && e.bleed === bleed && (!e.image || (e.scale >= need * 0.8 && e.scale <= need * 3))
   }
 
-  put(page: PageDoc, size: Size, image: HTMLCanvasElement | null, scale: number): void {
-    this.made.set(page.id, { objects: page.objects, background: page.background, w: size.width, h: size.height, scale, image, used: ++this.clock })
+  put(page: PageDoc, size: Size, image: HTMLCanvasElement | null, scale: number, bleed = 0): void {
+    this.made.set(page.id, { bleed, objects: page.objects, background: page.background, w: size.width, h: size.height, scale, image, used: ++this.clock })
     this.trim()
   }
 
@@ -59,11 +59,11 @@ export class PagePictures {
         while (!this.closed && !this.calm()) await new Promise((r) => setTimeout(r, 120))
         const next = this.wanted.find((w) => !this.fresh(w))
         if (!next || this.closed) return
-        const { page, size } = next, scale = pictureScale(size, next.scale)
+        const { page, size, bleed = 0 } = next, scale = pictureScale(size, next.scale)
         let image: HTMLCanvasElement | null = null
-        try { image = await renderPage(page, size.width, size.height, scale); this.drawn++ } catch { /* Shown as blank paper; the next change tries again. */ }
+        try { image = await renderPage(page, size.width, size.height, scale, false, { bleed }); this.drawn++ } catch { /* Shown as blank paper; the next change tries again. */ }
         if (this.closed) return
-        this.put(page, size, image ?? this.made.get(page.id)?.image ?? null, scale)
+        this.put(page, size, image ?? this.made.get(page.id)?.image ?? null, scale, bleed)
         this.ready()
       }
     } finally { this.working = false }

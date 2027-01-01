@@ -89,10 +89,12 @@ export async function reviveObjects(list: SerializedObject[]): Promise<FabricObj
   return objects
 }
 
-export async function backgroundObject(bg: Background, w: number, h: number): Promise<FabricObject> {
+/** With `bleed` it reaches that far past every edge of the page. */
+export async function backgroundObject(bg: Background, pageW: number, pageH: number, bleed = 0): Promise<FabricObject> {
+  const w = pageW + bleed * 2, h = pageH + bleed * 2
   // Not cached: Fabric shrinks the cache of large objects, which would leave soft, see-through edges.
-  const base = { left: 0, top: 0, width: w, height: h, strokeWidth: 0, originX: 'left', originY: 'top', objectCaching: false } as const
-  const o = await paintBackground(bg, w, h, base)
+  const base = { left: -bleed, top: -bleed, width: w, height: h, strokeWidth: 0, originX: 'left', originY: 'top', objectCaching: false } as const
+  const o = await paintBackground(bg, w, h, bleed, base)
   const opacity = bg.opacity ?? 1
   if (opacity >= 1) return o
   o.set({ opacity })
@@ -111,7 +113,7 @@ function picture(url: string): Promise<HTMLImageElement> {
   return load
 }
 
-async function paintBackground(bg: Background, w: number, h: number, base: object): Promise<FabricObject> {
+async function paintBackground(bg: Background, w: number, h: number, bleed: number, base: object): Promise<FabricObject> {
   switch (bg.type) {
     case 'color': return new Rect({ ...base, fill: bg.color })
     case 'gradient': return new Rect({ ...base, fill: makeGradient(bg.angle, bg.stops) })
@@ -125,7 +127,7 @@ async function paintBackground(bg: Background, w: number, h: number, base: objec
       if (!src) return new Rect({ ...base, fill: '#dfe6e2' })
       const img = new FabricImage(await picture(src))
       const c = coverCrop(img.width, img.height, w, h, bg.zoom, bg.x, bg.y)
-      img.set({ cropX: c.cropX, cropY: c.cropY, width: c.width, height: c.height, scaleX: c.scale, scaleY: c.scale, left: 0, top: 0, strokeWidth: 0 })
+      img.set({ cropX: c.cropX, cropY: c.cropY, width: c.width, height: c.height, scaleX: c.scale, scaleY: c.scale, left: -bleed, top: -bleed, strokeWidth: 0 })
       return img
     }
   }
@@ -151,6 +153,9 @@ export function boundsOf(list: FabricObject[]): { x: number; y: number; w: numbe
   return { x, y, w: Math.max(...rects.map((r) => r.left + r.width)) - x, h: Math.max(...rects.map((r) => r.top + r.height)) - y }
 }
 
+/** For printed pieces: how far the artwork runs past the page, and whether that part is wanted in the picture. */
+export interface Edge { bleed: number; keep?: boolean }
+
 /** An off-screen page that can be drawn once, or at any moment of its animation. */
 export class PageScene {
   private bases: AnimatedBase[]
@@ -158,12 +163,13 @@ export class PageScene {
     this.bases = captureBase(objects)
   }
 
-  static async create(page: Pick<PageDoc, 'objects' | 'background'>, w: number, h: number, scale = 1, transparent = false): Promise<PageScene> {
-    const [objects, bg] = await Promise.all([reviveObjects(page.objects), transparent ? null : backgroundObject(page.background, w, h)])
+  static async create(page: Pick<PageDoc, 'objects' | 'background'>, w: number, h: number, scale = 1, transparent = false, edge: Edge = { bleed: 0 }): Promise<PageScene> {
+    const out = edge.keep ? edge.bleed : 0
+    const [objects, bg] = await Promise.all([reviveObjects(page.objects), transparent ? null : backgroundObject(page.background, w, h, edge.bleed)])
     const canvas = new StaticCanvas(document.createElement('canvas'), {
-      width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)), renderOnAddRemove: false, enableRetinaScaling: false,
+      width: Math.max(1, Math.round((w + out * 2) * scale)), height: Math.max(1, Math.round((h + out * 2) * scale)), renderOnAddRemove: false, enableRetinaScaling: false,
     })
-    canvas.setViewportTransform([scale, 0, 0, scale, 0, 0])
+    canvas.setViewportTransform([scale, 0, 0, scale, out * scale, out * scale])
     if (bg) canvas.add(bg)
     if (objects.length) canvas.add(...objects)
     return new PageScene(canvas, objects, h)
@@ -191,8 +197,8 @@ export function boxesOf(canvas: StaticCanvas): Map<string, { left: number; top: 
   return out
 }
 
-export async function renderPage(page: Pick<PageDoc, 'objects' | 'background'>, w: number, h: number, scale = 1, transparent = false): Promise<HTMLCanvasElement> {
-  const scene = await PageScene.create(page, w, h, scale, transparent)
+export async function renderPage(page: Pick<PageDoc, 'objects' | 'background'>, w: number, h: number, scale = 1, transparent = false, edge?: Edge): Promise<HTMLCanvasElement> {
+  const scene = await PageScene.create(page, w, h, scale, transparent, edge)
   scene.draw()
   // Copied, because disposing a scene also resets its canvas element.
   const out = document.createElement('canvas')
@@ -203,10 +209,12 @@ export async function renderPage(page: Pick<PageDoc, 'objects' | 'background'>, 
   return out
 }
 
-export async function renderPageSvg(page: PageDoc, w: number, h: number, transparent = false): Promise<string> {
-  const scene = await PageScene.create(page, w, h, 1, transparent)
+export async function renderPageSvg(page: PageDoc, w: number, h: number, transparent = false, edge: Edge = { bleed: 0 }, mm?: number): Promise<string> {
+  const scene = await PageScene.create(page, w, h, 1, transparent, edge), b = edge.keep ? edge.bleed : 0, fw = w + b * 2, fh = h + b * 2
+  // The place of the bleed is said by the view box, so the scene itself is not moved.
+  scene.canvas.setViewportTransform([1, 0, 0, 1, 0, 0])
   const css = await embeddedFontCss(collectFonts(page.objects))
-  let svg = scene.canvas.toSVG({ width: String(w), height: String(h), viewBox: { x: 0, y: 0, width: w, height: h } })
+  let svg = scene.canvas.toSVG({ width: mm ? `${+(fw * mm).toFixed(4)}mm` : String(fw), height: mm ? `${+(fh * mm).toFixed(4)}mm` : String(fh), viewBox: { x: -b, y: -b, width: fw, height: fh } })
   scene.dispose()
   for (const url of new Set(svg.match(/blob:[^"')\s]+/g) ?? [])) {
     svg = svg.replaceAll(url, await blobToDataUrl(await (await fetch(url)).blob()))

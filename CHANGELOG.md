@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Print: a page with 25 products in real paper sizes, print settings in the editor (units, bleed, safe area, folds, guides, spine, inks) and a print-ready PDF with text as text, bleed, marks and CMYK colours.
 - A light and a dark theme, or the same as the device. Choose it at the bottom of the sidebar or in an editor's File menu. Designs, documents, cells and emails keep their own colours, and downloads do not change.
 
 ### Changed

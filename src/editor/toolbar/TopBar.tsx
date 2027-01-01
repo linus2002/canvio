@@ -1,4 +1,4 @@
-import { CalendarClock, Check, CircleAlert, Clapperboard, CloudOff, SendToBack, CopyPlus, Download, FileDown, FilePlus2, Grid3x3, History, Keyboard, Layers, LoaderCircle, Magnet, Menu as MenuIcon, MessageSquare, MonitorPlay, Redo2, Ruler, Scaling, Share2, Trash2, Undo2 } from 'lucide-react'
+import { CalendarClock, Check, CircleAlert, Clapperboard, CloudOff, SendToBack, CopyPlus, Download, FileDown, FilePlus2, Grid3x3, History, Keyboard, Layers, LoaderCircle, Magnet, Menu as MenuIcon, MessageSquare, MonitorPlay, Printer, Redo2, Ruler, Scaling, Share2, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useShallow } from 'zustand/react/shallow'
@@ -39,7 +39,9 @@ export function TopBar() {
   const { title, status, canUndo, canRedo, designId, rulers, grid, snap, inspector, peers, kind } = useEditor(useShallow((s) => ({ title: s.title, status: s.status, canUndo: s.canUndo, canRedo: s.canRedo, designId: s.designId, rulers: s.rulers, grid: s.grid, snap: s.snap, inspector: s.inspector, peers: s.peers, kind: s.kind })))
   const createOpen = useUi((s) => s.createOpen), account = useWorkspace((s) => s.phase !== 'off' && s.phase !== 'checking')
   const level = useLibrary((s) => s.designs.find((d) => d.id === designId)?.online?.level)
-  const go = useNavigate(), board = kind === 'whiteboard'
+  const go = useNavigate(), board = kind === 'whiteboard', print = useEditor((s) => !!s.base.print)
+  /** The size of a printed piece is set together with its bleed and folds. */
+  const size = () => (print ? useEditor.setState({ inspector: 'print' }) : open('resize'))
   const rename = (t: string) => { useEditor.setState({ title: t }); if (designId) void patchDesign(designId, { title: t }) }
   const open = (dialog: 'export' | 'resize' | 'share' | 'shortcuts' | 'transfer' | 'history') => useEditor.setState({ dialog })
   const savePackage = () => {
@@ -63,7 +65,8 @@ export function TopBar() {
         <MenuItem icon={MessageSquare} onSelect={() => toggleInspector('comments')}>Comments</MenuItem>
         {account && <MenuItem icon={History} onSelect={() => { editor().flush(); open('history') }}>History</MenuItem>}
         <MenuDivider />
-        {!board && <MenuItem icon={Scaling} onSelect={() => open('resize')}>Resize</MenuItem>}
+        {!board && <MenuItem icon={Scaling} onSelect={size}>Resize</MenuItem>}
+        {kind === 'design' && <MenuItem icon={Printer} onSelect={() => useEditor.setState({ inspector: 'print' })}>{print ? 'Print settings' : 'Set up for print'}</MenuItem>}
         <MenuItem icon={Ruler} hint={rulers ? 'On' : 'Off'} onSelect={() => editor().setView({ rulers: !rulers })}>Rulers</MenuItem>
         <MenuItem icon={Grid3x3} hint={grid ? 'On' : 'Off'} onSelect={() => editor().setView({ grid: !grid })}>Grid and snap to grid</MenuItem>
         <MenuItem icon={Magnet} hint={snap ? 'On' : 'Off'} onSelect={() => editor().setView({ snap: !snap })}>Alignment guides</MenuItem>
@@ -80,7 +83,8 @@ export function TopBar() {
         {peers.length > 0 && <PeersBar peers={peers} pages={useEditor.getState().pages} onGo={(p) => editor().goToPage(p)} />}
         <IconButton icon={Layers} label="Layers" active={inspector === 'layers'} onClick={() => toggleInspector('layers')} />
         <IconButton icon={MessageSquare} label="Comments" className="hidden sm:inline-flex" active={inspector === 'comments'} onClick={() => toggleInspector('comments')} />
-        {!board && <Button variant="ghost" size="sm" icon={Scaling} className="hidden h-9 lg:inline-flex" onClick={() => open('resize')}>Resize</Button>}
+        {!board && <Button variant="ghost" size="sm" icon={Scaling} className="hidden h-9 lg:inline-flex" onClick={size}>Resize</Button>}
+        {print && <Button variant="ghost" size="sm" icon={Printer} aria-pressed={inspector === 'print'} className="hidden h-9 sm:inline-flex" onClick={() => toggleInspector('print')}>Print</Button>}
         <Button variant="ghost" size="sm" icon={MonitorPlay} className="hidden h-9 md:inline-flex" onClick={() => { editor().flush(); useEditor.setState({ presenting: true }) }}>Present</Button>
         <Button size="sm" icon={Share2} className="hidden h-9 sm:inline-flex" onClick={() => open('share')}>Share</Button>
         <Button size="sm" variant="primary" className="h-9" aria-label="Download" onClick={() => { editor().flush(); open('export') }}><Download size={15} /><span className="hidden sm:inline">Download</span></Button>

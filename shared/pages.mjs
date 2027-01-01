@@ -1,12 +1,13 @@
 /**
  * How the pages of a project live in a shared document. The browser and the server both use this file.
  *
- *   meta   title, width, height
+ *   meta   title, width, height, print (settings for a printed piece, as text)
  *   pages  page id -> { z, name, background, ..., objects: element id -> { z, left, top, fill, ... } }
  *
  * Every property is its own entry, so two people changing different things on one element both keep
  * their change. `z` holds the order as a sortable string, so moving one thing never rewrites the rest.
  */
+import { cleanPrint } from './print.mjs'
 import * as Y from 'yjs'
 
 const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
@@ -193,16 +194,19 @@ export function equal(a, b) {
 
 export function readMeta(doc) {
   const m = doc.getMap('meta')
-  return { title: String(m.get('title') ?? 'Untitled'), width: Number(m.get('width')) || 1080, height: Number(m.get('height')) || 1080 }
+  const print = readPrint(m.get('print'))
+  return { title: String(m.get('title') ?? 'Untitled'), width: Number(m.get('width')) || 1080, height: Number(m.get('height')) || 1080, ...(print ? { print } : {}) }
 }
+/** Print settings are one value, kept as text. What is not valid counts as none. */
+function readPrint(text) { try { return text ? cleanPrint(JSON.parse(text)) : null } catch { return null } }
 export function writeMeta(doc, patch, origin) {
-  doc.transact(() => { const m = doc.getMap('meta'); for (const [k, v] of Object.entries(patch)) if (v !== undefined && m.get(k) !== v) m.set(k, v) }, origin)
+  doc.transact(() => { const m = doc.getMap('meta'); for (const [k, x] of Object.entries(patch)) { const v = k === 'print' && x !== undefined ? (x ? JSON.stringify(cleanPrint(x)) : '') : x; if (v !== undefined && (m.get(k) ?? (k === 'print' ? '' : undefined)) !== v) m.set(k, v) } }, origin)
 }
 
 /** A new shared document holding these pages. */
 export function seed(content) {
   const doc = new Y.Doc()
-  writeMeta(doc, { title: content.title, width: content.width, height: content.height })
+  writeMeta(doc, { title: content.title, width: content.width, height: content.height, print: content.print })
   writePages(doc, [], content.pages)
   return doc
 }

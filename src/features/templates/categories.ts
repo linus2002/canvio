@@ -1,3 +1,5 @@
+import { PRODUCTS, pixelsOf } from '@/features/print/products'
+import { sizeText } from '@/features/print/units'
 import type { ProjectKind } from '@/types'
 
 export interface Category {
@@ -58,6 +60,12 @@ export const SOCIAL_CATEGORIES: Category[] = [
   { id: 'tiktok-cover', name: 'TikTok covers', singular: 'TikTok cover', width: 1080, height: 1920, size: PX(1080, 1920), tint: '#DCC8FF', art: 'st-bolt', hint: 'The still picture people see before they tap' },
 ]
 
+/** Everything else that is printed. These are started from the Print page. */
+export const PRINT_CATEGORIES: Category[] = PRODUCTS.filter((p) => !p.shelf).map((p) => {
+  const s = p.sizes[0], { width, height } = pixelsOf(p, s)
+  return { id: p.id, name: p.name, singular: p.singular, width, height, size: sizeText(s.w, s.h, s.unit ?? 'mm'), tint: p.tint, art: p.art, hint: p.hint }
+})
+
 export const VIDEO_SIZES = [
   { id: 'tiktok', name: 'Vertical video', width: 1080, height: 1920 },
   { id: 'video-wide', name: 'Landscape video', width: 1920, height: 1080 },
@@ -65,7 +73,7 @@ export const VIDEO_SIZES = [
 ]
 
 export const category = (id: string): Category =>
-  CATEGORIES.find((c) => c.id === id) ?? STUDIO_CATEGORIES.find((c) => c.id === id) ?? SOCIAL_CATEGORIES.find((c) => c.id === id) ?? (id.startsWith('video') ? CATEGORIES.find((c) => c.id === 'tiktok')! : CATEGORIES[CATEGORIES.length - 1])
+  CATEGORIES.find((c) => c.id === id) ?? STUDIO_CATEGORIES.find((c) => c.id === id) ?? SOCIAL_CATEGORIES.find((c) => c.id === id) ?? PRINT_CATEGORIES.find((c) => c.id === id) ?? (id.startsWith('video') ? CATEGORIES.find((c) => c.id === 'tiktok')! : CATEGORIES[CATEGORIES.length - 1])
 
 export const MIN_SIZE = 40
 export const MAX_SIZE = 5000

@@ -1,9 +1,24 @@
 import { Canvas, type FabricObject } from 'fabric'
+import { cropMarks, targets, type PageLine } from '@/features/print/geometry'
 import { inDark } from '@/services/theme'
 import type { Inset } from './areas'
 
 /** `gaps` marks equal spaces: measured along the axis and drawn at `at` on the other one. */
 export interface Guide { axis: 'x' | 'y'; at: number; gaps?: [number, number][] }
+
+/** What is shown on a printed piece while it is made, in design pixels. None of it is part of the design. */
+export interface PrintView {
+  bleed: number
+  showBleed: boolean
+  trim: boolean
+  safe: Inset | null
+  margin: Inset | null
+  folds: PageLine[]
+  /** `mm` is the length of a millimetre. */
+  marks: { crop: boolean; registration: boolean; mm: number } | null
+  guides: { axis: 'x' | 'y'; at: number }[]
+}
+export const LINE_COLORS = { bleed: '#d22f27', trim: '#16211d', safe: '#1b7f52', margin: '#2f6f9f', fold: '#a000e8', spine: '#b45309', guide: '#0b87a3' }
 
 /** A page that is not being edited, where it is on screen. */
 export interface Sheet { x: number; y: number; w: number; h: number; image: HTMLCanvasElement | null; paper: string; dim: boolean }
@@ -23,6 +38,7 @@ export class StageCanvas extends Canvas {
   declare gridSize: number
   declare margins: Inset | null
   declare safeArea: Inset | null
+  declare print: PrintView | null
   /** A whiteboard has no page edges: the paper goes on in every direction. */
   declare infinite: boolean
   /** The element a connector would hold on to if it were let go now. */
@@ -39,8 +55,16 @@ export class StageCanvas extends Canvas {
     return [x, y, this.pageWidth * zoom, this.pageHeight * zoom]
   }
 
+  /** The page with its bleed, which the background is drawn for. */
+  private paperRect(): [number, number, number, number] {
+    const [x, y, w, h] = this.pageRect(), b = (this.print?.bleed ?? 0) * this.getZoom()
+    return [x - b, y - b, w + b * 2, h + b * 2]
+  }
+  /** The part that is not veiled. */
+  private openRect(): [number, number, number, number] { return this.print?.showBleed ? this.paperRect() : this.pageRect() }
+
   private drawBackdrop(ctx: CanvasRenderingContext2D, bg: FabricObject): void {
-    const [x, y, w, h] = this.pageRect()
+    const [x, y, w, h] = this.paperRect(), bleed = this.print?.bleed ?? 0
     const dpr = this.getRetinaScaling()
     const pw = Math.round(w * dpr), ph = Math.round(h * dpr)
     if (pw * ph > MAX_BACKDROP || pw < 1 || ph < 1) {
@@ -56,7 +80,8 @@ export class StageCanvas extends Canvas {
       image.width = pw
       image.height = ph
       const g = image.getContext('2d')!
-      g.scale(pw / this.pageWidth, ph / this.pageHeight)
+      g.scale(pw / (this.pageWidth + bleed * 2), ph / (this.pageHeight + bleed * 2))
+      g.translate(bleed, bleed)
       bg.render(g)
       this.backdrop = { of: bg, w: pw, h: ph, image }
     }
@@ -80,7 +105,7 @@ export class StageCanvas extends Canvas {
 
   _renderBackground(ctx: CanvasRenderingContext2D): void {
     if (this.infinite) return this.drawBoard(ctx)
-    const [x, y, w, h] = this.pageRect()
+    const [x, y, w, h] = this.openRect()
     ctx.save()
     ctx.shadowColor = 'rgba(22,33,29,0.16)'
     ctx.shadowBlur = 18 * this.getRetinaScaling()
@@ -89,7 +114,7 @@ export class StageCanvas extends Canvas {
     ctx.fillRect(x, y, w, h)
     ctx.restore()
     if (this.pageBackground) this.drawBackdrop(ctx, this.pageBackground)
-    if (this.standIn) ctx.drawImage(this.standIn, x, y, w, h)
+    if (this.standIn) ctx.drawImage(this.standIn, ...this.pageRect())
   }
 
   private drawOthers(ctx: CanvasRenderingContext2D): void {
@@ -129,7 +154,7 @@ export class StageCanvas extends Canvas {
     if (this.infinite) { ctx.lineWidth = 1; this.drawGuides(ctx, x, y, zoom); ctx.restore(); return }
     ctx.beginPath()
     ctx.rect(0, 0, this.width, this.height)
-    ctx.rect(x, y, w, h)
+    ctx.rect(...this.openRect())
     ctx.fillStyle = veil(0.93)
     ctx.fill('evenodd')
     this.drawOthers(ctx)
@@ -155,6 +180,7 @@ export class StageCanvas extends Canvas {
       this.dashed(ctx, r, '#c93a52', [6, 4])
     }
     if (this.margins) this.dashed(ctx, inner(this.margins), '#2f6f9f', [3, 3])
+    if (this.print) this.drawPrint(ctx, this.print, inner)
     this.drawGuides(ctx, x, y, zoom)
     ctx.restore()
   }
@@ -164,6 +190,41 @@ export class StageCanvas extends Canvas {
     ctx.setLineDash(dash)
     ctx.strokeStyle = color
     ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h))
+    ctx.restore()
+  }
+
+  private drawPrint(ctx: CanvasRenderingContext2D, p: PrintView, inner: (i: Inset) => [number, number, number, number]): void {
+    const [x, y, w, h] = this.pageRect(), zoom = this.getZoom()
+    const line = (axis: 'x' | 'y', at: number, color: string, dash: number[], from: number, to: number) => {
+      const s = Math.round((axis === 'x' ? x : y) + at * zoom) + 0.5
+      ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.beginPath()
+      if (axis === 'x') { ctx.moveTo(s, from); ctx.lineTo(s, to) } else { ctx.moveTo(from, s); ctx.lineTo(to, s) }
+      ctx.stroke()
+    }
+    ctx.save()
+    const b = p.bleed * zoom
+    for (const f of p.folds) line(f.axis, f.at, LINE_COLORS[f.kind], f.kind === 'fold' ? [8, 4] : [2, 3], (f.axis === 'x' ? y : x) - b, (f.axis === 'x' ? y + h : x + w) + b)
+    ctx.restore()
+    if (p.margin) this.dashed(ctx, inner(p.margin), LINE_COLORS.margin, [3, 3])
+    if (p.safe) this.dashed(ctx, inner(p.safe), LINE_COLORS.safe, [6, 4])
+    if (p.trim) this.dashed(ctx, [x, y, w, h], LINE_COLORS.trim, [])
+    if (p.showBleed && p.bleed > 0) this.dashed(ctx, this.paperRect(), LINE_COLORS.bleed, [])
+    if (p.marks) {
+      const k = p.marks.mm * zoom, W = w / k, H = h / k, bleed = p.bleed / p.marks.mm
+      ctx.save()
+      ctx.strokeStyle = LINE_COLORS.trim
+      ctx.beginPath()
+      if (p.marks.crop) for (const [x1, y1, x2, y2] of cropMarks(W, H, bleed)) { ctx.moveTo(x + x1 * k, y + y1 * k); ctx.lineTo(x + x2 * k, y + y2 * k) }
+      if (p.marks.registration) for (const [cx, cy] of targets(W, H, bleed)) {
+        const px = x + cx * k, py = y + cy * k
+        ctx.moveTo(px + 1.5 * k, py); ctx.arc(px, py, 1.5 * k, 0, Math.PI * 2)
+        ctx.moveTo(px - 2.5 * k, py); ctx.lineTo(px + 2.5 * k, py); ctx.moveTo(px, py - 2.5 * k); ctx.lineTo(px, py + 2.5 * k)
+      }
+      ctx.stroke()
+      ctx.restore()
+    }
+    ctx.save()
+    for (const g of p.guides) line(g.axis, g.at, LINE_COLORS.guide, [], 0, g.axis === 'x' ? this.height : this.width)
     ctx.restore()
   }
 

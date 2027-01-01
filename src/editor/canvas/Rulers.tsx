@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useEditor } from '@/stores/editor'
 import { useTheme } from '@/services/theme'
 import { niceStep } from '@/editor/elements/charts'
+import { perMm } from '@/features/print/units'
 
 const SIZE = 22
 
@@ -9,7 +10,9 @@ export function Rulers() {
   const top = useRef<HTMLCanvasElement>(null)
   const left = useRef<HTMLCanvasElement>(null)
   const view = useEditor((s) => s.view)
-  const selection = useEditor((s) => s.selection), dark = useTheme((s) => s.dark)
+  const selection = useEditor((s) => s.selection), dark = useTheme((s) => s.dark), print = useEditor((s) => s.base.print)
+  // How many design pixels one step of the shown unit is.
+  const unit = !print || print.unit === 'px' ? 1 : print.unit === 'mm' ? perMm(print) : print.unit === 'cm' ? perMm(print) * 10 : print.ppi
   useEffect(() => {
     const draw = (el: HTMLCanvasElement | null, axis: 'x' | 'y') => {
       if (!el) return
@@ -26,18 +29,20 @@ export function Rulers() {
         g.fillStyle = dark ? 'rgba(185,138,255,0.28)' : 'rgba(113,0,214,0.16)'
         g.fillRect(origin + s * view.zoom, 0, w * view.zoom, SIZE)
       }
-      const step = niceStep((90 / view.zoom) * 4)
+      const scale = view.zoom * unit, step = niceStep((90 / scale) * 4)
       g.fillStyle = dark ? '#b6aac6' : '#55635d'
       g.strokeStyle = dark ? '#6d5f83' : '#a3afa9'
       g.font = '10px Poppins'
       g.beginPath()
-      for (let v = Math.floor(-origin / view.zoom / step) * step; v * view.zoom + origin < len; v += step) {
-        const p = Math.round(v * view.zoom + origin) + 0.5
+      const from = Math.floor(-origin / scale / step)
+      for (let n = from, v = n * step; v * scale + origin < len; v = ++n * step) {
+        const p = Math.round(v * scale + origin) + 0.5
         g.moveTo(p, 8)
         g.lineTo(p, SIZE)
-        for (let i = 1; i < 5; i++) { const q = p + (i * step * view.zoom) / 5; g.moveTo(q, SIZE - 5); g.lineTo(q, SIZE) }
-        if (axis === 'x') g.fillText(String(Math.round(v)), p + 3, 12)
-        else { g.save(); g.translate(p + 3, 5); g.scale(1, -1); g.fillText(String(Math.round(v)), 0, 0); g.restore() }
+        for (let i = 1; i < 5; i++) { const q = p + (i * step * scale) / 5; g.moveTo(q, SIZE - 5); g.lineTo(q, SIZE) }
+        const name = String(Math.round(v * 1000) / 1000)
+        if (axis === 'x') g.fillText(name, p + 3, 12)
+        else { g.save(); g.translate(p + 3, 5); g.scale(1, -1); g.fillText(name, 0, 0); g.restore() }
       }
       g.stroke()
     }
@@ -47,7 +52,7 @@ export function Rulers() {
     if (top.current) ro.observe(top.current)
     if (left.current) ro.observe(left.current)
     return () => ro.disconnect()
-  }, [view, selection, dark])
+  }, [view, selection, dark, unit])
   return (
     <div aria-hidden className="pointer-events-none">
       <canvas ref={top} className="absolute inset-x-0 top-0 w-full border-b border-line bg-card" style={{ height: SIZE }} />

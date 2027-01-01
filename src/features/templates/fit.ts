@@ -17,11 +17,11 @@ function scaleStyles(list: unknown, k: number): unknown {
 
 /**
  * Moves finished pages onto a new page size. Everything is scaled together and centred. Objects that
- * filled the old page edge to edge are stretched, so backgrounds still reach the edges.
+ * filled the old page edge to edge are stretched, so backgrounds still reach the edges. `k` keeps
+ * elements at a size of their own, for when only the page changes.
  */
-export async function fitPages(pages: PageDoc[], from: Size, to: Size): Promise<PageDoc[]> {
-  if (from.width === to.width && from.height === to.height) return pages
-  const k = Math.min(to.width / from.width, to.height / from.height)
+export async function fitPages(pages: PageDoc[], from: Size, to: Size, k = Math.min(to.width / from.width, to.height / from.height)): Promise<PageDoc[]> {
+  if (from.width === to.width && from.height === to.height && k === 1) return pages
   const dx = (to.width - from.width * k) / 2, dy = (to.height - from.height * k) / 2
   const place = (o: SerializedObject): SerializedObject => {
     const w = n(o.width) * n(o.scaleX, 1), h = n(o.height) * n(o.scaleY, 1), l = n(o.left), t = n(o.top)
