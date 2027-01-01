@@ -9,7 +9,8 @@ import { askConfirm, toast } from '@/stores/ui'
 import { useRight, useWork } from '@/stores/work'
 import { errorMessage, formatBytes, timeAgo } from '@/utils'
 import { finishRecording } from './finish'
-import { LAYOUTS } from './layouts'
+import { LAYOUTS, type LayoutId } from './layouts'
+import { PickDeck } from './PickDeck'
 import { dropDraft, holdDraft, interrupted, type Draft } from './pieces'
 import { Scheme } from './Scheme'
 import { clock } from './support'
@@ -39,16 +40,25 @@ function Unfinished() {
   )
 }
 
+const DECKS: { layout: LayoutId; name: string; hint: string }[] = [
+  { layout: 'bubble', name: 'Presentation with camera', hint: 'Your slides, with you in the corner' },
+  { layout: 'screen', name: 'Presentation with voice', hint: 'Your slides and what you say about them' },
+  { layout: 'side', name: 'Presentation side by side', hint: 'You next to your slides' },
+]
+
 export default function RecordingsPage() {
   useTitle('Recordings')
-  const { designs, folders } = useWork(), may = useRight('create'), [q, setQ] = useState(''), [folder, setFolder] = useState(''), [starred, setStarred] = useState(false)
+  const { designs, folders } = useWork(), may = useRight('create'), [q, setQ] = useState(''), [folder, setFolder] = useState(''), [starred, setStarred] = useState(false), [deck, setDeck] = useState<LayoutId | null>(null)
   const mine = useMemo(() => designs.filter((d) => d.trashedAt === null && d.categoryId === 'recording').sort((a, b) => b.updatedAt - a.updatedAt), [designs]), shown = mine.filter((d) => (!starred || d.starred) && (!folder || d.folderId === folder) && d.title.toLowerCase().includes(q.trim().toLowerCase()))
   return (
     <div>
       <header><h1 className="text-xl font-semibold">Recordings</h1><p className="mt-0.5 text-[13px] text-soft">Record your screen, your camera and your voice, then edit it like any other video</p></header>
       {may && <section aria-label="Start a recording" className="mt-6"><h2 className="mb-3 text-base font-semibold">New recording</h2>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{LAYOUTS.map((l) => <li key={l.id}><Link to={`/record?layout=${l.id}`} className="group flex h-full items-center gap-3.5 rounded-2xl bg-ground p-3.5 transition-colors hover:bg-brand-tint"><Scheme layout={l.id} className="w-20 shrink-0 transition-transform group-hover:scale-105" /><span><span className="block text-sm font-semibold">{l.name}</span><span className="mt-0.5 block text-xs text-soft">{l.hint}</span></span></Link></li>)}</ul>
+        <h2 className="mb-1 mt-7 text-base font-semibold">Record a presentation</h2><p className="mb-3 text-[13px] text-soft">Present your slides here. Each slide becomes a part of its own, so one that went wrong can be recorded again.</p>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{DECKS.map((l) => <li key={l.layout}><button type="button" onClick={() => setDeck(l.layout)} className="group flex h-full w-full items-center gap-3.5 rounded-2xl bg-ground p-3.5 text-left transition-colors hover:bg-brand-tint"><Scheme layout={l.layout} className="w-20 shrink-0 transition-transform group-hover:scale-105" /><span><span className="block text-sm font-semibold">{l.name}</span><span className="mt-0.5 block text-xs text-soft">{l.hint}</span></span></button></li>)}</ul>
       </section>}
+      {deck && <PickDeck layout={deck} onClose={() => setDeck(null)} />}
       {may && <Unfinished />}
       <section className="mt-9">
         <div className="mb-4 flex flex-wrap items-center gap-2"><h2 className="mr-auto text-base font-semibold">Your recordings</h2>

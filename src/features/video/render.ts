@@ -5,10 +5,11 @@ import { Compositor, context, surface, type FrameSource, type Picture, type Stil
 import { openMix } from './mixer'
 import { duration, overlaySource, placeClips, sounds, sourceTime } from './timeline'
 import { stack } from './rows'
+import { encodeSound, isSound, type SoundFormat } from './soundOnly'
 
 /* Makes the file. Runs in a worker; only the fallback for old browsers calls it from the page. */
 
-export type Format = 'mp4' | 'webm' | 'gif'
+export type Format = 'mp4' | 'webm' | 'gif' | SoundFormat
 export interface RenderJob {
   doc: VideoDoc
   width: number
@@ -42,6 +43,14 @@ export async function renderMovie(job: RenderJob, onProgress: Progress, signal: 
       inputs.set(id, input)
     }
     return input
+  }
+
+  if (isSound(job.format)) {
+    const mix = await openMix(sounds(doc, placed), open)
+    try {
+      if (!mix) throw new Error('Nothing in this video makes a sound')
+      return await encodeSound(mix, seconds, job.format, job.quality, onProgress, signal)
+    } finally { await mix?.close(); inputs.forEach((i) => i.dispose()) }
   }
 
   const films = [

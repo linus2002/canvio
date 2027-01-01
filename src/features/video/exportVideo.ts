@@ -4,6 +4,7 @@ import type { VideoDoc } from '@/types'
 import type { Stills } from './compositor'
 import type { WorkerReply } from './exportWorker'
 import { renderMovie, type Format, type FrameReader, type RenderJob } from './render'
+import { isSound } from './soundOnly'
 import { bitmaps, fontFaces, loadStills } from './stills'
 import { duration } from './timeline'
 
@@ -33,7 +34,7 @@ export async function exportVideo(o: ExportVideo): Promise<Blob> {
   if (duration(doc) <= 0) throw new Error('Add a clip, text or audio before you download')
   o.onProgress(0, 'Loading media')
   const stills: Stills = new Map()
-  await loadStills(doc, stills)
+  if (!isSound(format)) await loadStills(doc, stills)
   const files = new Map<string, Blob>()
   for (const x of [...doc.clips, ...doc.overlays, ...doc.audio]) {
     if (!x.assetId || files.has(x.assetId) || ('kind' in x && x.kind !== 'video')) continue

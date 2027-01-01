@@ -1,3 +1,5 @@
+import type { VideoDoc } from '@/types'
+
 export interface Cue { start: number; end: number; text: string }
 
 const stamp = (s: string): number => {
@@ -18,4 +20,18 @@ export function parseSubtitles(file: string): Cue[] {
     if (text && end > start) cues.push({ start, end, text })
   }
   return cues.sort((a, b) => a.start - b.start)
+}
+
+const time = (t: number, dot: string) => { const ms = Math.round(t * 1000), two = (v: number) => String(Math.floor(v)).padStart(2, '0'); return `${two(ms / 3_600_000)}:${two((ms / 60_000) % 60)}:${two((ms / 1000) % 60)}${dot}${String(ms % 1000).padStart(3, '0')}` }
+/** Every subtitle that can be seen, in order. */
+export function cuesOf(doc: VideoDoc): Cue[] {
+  const hidden = new Set(doc.tracks?.filter((t) => t.hidden).map((t) => t.id))
+  return doc.overlays.filter((o) => o.role === 'subtitle' && o.text?.trim() && !hidden.has(o.track ?? '')).map((o) => ({ start: o.start, end: o.end, text: o.text!.trim() })).sort((a, b) => a.start - b.start)
+}
+export type SubtitleFormat = 'srt' | 'vtt'
+export function writeSubtitles(cues: Cue[], format: SubtitleFormat): string {
+  const vtt = format === 'vtt', dot = vtt ? '.' : ','
+  // An empty line ends a subtitle, so the ones inside a text go.
+  const safe = (s: string) => { const t = s.replace(/\r\n?/g, '\n').replace(/\n{2,}/g, '\n').replace(/-->/g, '->'); return vtt ? t.replace(/&/g, '&amp;').replace(/</g, '&lt;') : t }
+  return (vtt ? 'WEBVTT\n\n' : '') + cues.map((c, i) => `${vtt ? '' : `${i + 1}\n`}${time(c.start, dot)} --> ${time(c.end, dot)}\n${safe(c.text)}\n`).join('\n')
 }

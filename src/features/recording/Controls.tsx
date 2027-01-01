@@ -5,6 +5,7 @@ import { IconButton } from '@/components/ui'
 import { askConfirm } from '@/stores/ui'
 import { cx, formatBytes } from '@/utils'
 import { cancel, pause, resume, setQuiet, stop, useSession } from './session'
+import { Turn } from './Slides'
 import { clock, support } from './support'
 
 async function throwAway(ask: boolean) {
@@ -24,6 +25,7 @@ export function Controls({ small }: { small?: boolean }) {
       {!small && phase !== 'countdown' && <span className="ml-1 min-w-16 text-xs text-white/70 max-sm:hidden">{paused ? 'Paused' : left !== null && left < 1200 ? `Room for about ${Math.max(1, Math.round(left / 60))} min` : bytes ? formatBytes(bytes) : null}</span>}
       <span className="w-2" />
       {phase !== 'countdown' && <>
+        <Turn dark />
         <IconButton icon={paused ? Play : Pause} label={paused ? 'Resume' : 'Pause'} className={dark} onClick={() => (paused ? resume() : pause())} />
         {mic && <IconButton icon={quiet ? MicOff : Mic} label={quiet ? 'Turn microphone on' : 'Mute microphone'} className={cx(dark, quiet && 'bg-white/20')} onClick={() => setQuiet(!quiet)} />}
       </>}
@@ -40,7 +42,7 @@ export function Floating() {
   if (!support().floating) return null
   const open = async () => {
     const pip = (window as unknown as { documentPictureInPicture: { requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture
-    const w = await pip.requestWindow({ width: 290, height: 56 }).catch(() => null)
+    const w = await pip.requestWindow({ width: useSession.getState().deck ? 420 : 290, height: 56 }).catch(() => null)
     if (!w) return
     for (const el of document.querySelectorAll('style, link[rel=stylesheet]')) w.document.head.append(el.cloneNode(true))
     w.document.documentElement.className = document.documentElement.className

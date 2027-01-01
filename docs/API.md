@@ -94,7 +94,7 @@ A finished upload is handed in by calling the first route with `x-upload: <id>` 
 | `PUT`, `DELETE /teams/:id/items/:item` | Depends on the kind: folder, file folder, brand kit or collection |
 | `GET /invitations/:key` *guest*, `POST .../accept`, `.../decline` | The key |
 | `GET /notifications`, `POST /notifications/read`, `GET /me/activity` | An account |
-| `GET /ai`, `POST /ai/text`, `/ai/image`, `/ai/cutout` | An account |
+| `GET /ai`, `POST /ai/text`, `/ai/image`, `/ai/cutout`, `/ai/captions` | An account |
 | `GET /health` *guest* | `{ "ok": true, "uptime": 123 }`, or an error when the database cannot be read |
 | `POST /problems` *guest* | Error reports from browsers |
 
@@ -226,7 +226,8 @@ CANVIO has no AI of its own. Set `CANVIO_AI_URL` to a service that follows this 
 | `/text` | `{ "task": "write" \| "rewrite" \| "shorten" \| "outline", "prompt": "..." }` | `{ "text": "..." }` |
 | `/image` | `{ "prompt": "...", "width": 1080, "height": 1080 }` | `{ "image": "data:image/png;base64,..." }` |
 | `/cutout` | `{ "image": "data:image/png;base64,..." }` | `{ "image": "data:image/png;base64,..." }` |
+| `/captions` | `{ "audio": "data:audio/wav;base64,..." }` | `{ "cues": [{ "start": 0.4, "end": 2.1, "text": "..." }] }` |
 
-For `outline`, return plain lines as slide titles, and lines that start with `- ` as points. Pictures may be PNG, JPG or WebP.
+For `outline`, return plain lines as slide titles, and lines that start with `- ` as points. Pictures may be PNG, JPG or WebP. Sound for `/captions` is one channel at 16,000 samples a second, at most four minutes for each request, and times are in seconds from its start. A longer video is sent in several requests, and each counts towards the daily number.
 
 The server checks requests and answers. It tries again up to twice when the service cannot be reached or answers 429, 502, 503 or 504. A request that ran out of time is not repeated. **Cancel** in the app ends the request to the service too.

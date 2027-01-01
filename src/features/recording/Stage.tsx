@@ -8,10 +8,10 @@ import { openCamera, openScreen, setLook, useSession } from './session'
 
 /** The picture as it will come out. The camera can be dragged until the recording starts, and in Video Studio afterwards. */
 export function Stage({ children }: { children?: ReactNode }) {
-  const { look, screen, camera, phase } = useSession(), [ratio, setRatio] = useState(0.5625), [held, setHeld] = useState(false)
+  const { look, screen, camera, phase, deck, into } = useSession(), [free, setRatio] = useState(0.5625), ratio = deck ? deck.height / deck.width : free, [held, setHeld] = useState(false)
   const l = layoutOf(look.layout), { width: W, height: H } = look, setup = phase === 'setup', at = arrange(look, l.screen ? ratio : null, l.camera && (setup || !!camera))
   const box = (r: Rect) => ({ left: `${(r.x / W) * 100}%`, top: `${(r.y / H) * 100}%`, width: `${(r.w / W) * 100}%`, height: `${(r.h / H) * 100}%`, borderRadius: `${((Math.min(r.w, r.h) * r.round) / W) * 100}cqw` })
-  const usual = usualPlace(look), movable = setup && !!usual && l.camera
+  const usual = usualPlace(look), movable = setup && !!usual && l.camera && !into
   const grab = (e: PointerEvent<HTMLDivElement>) => {
     if (!movable || e.button || (e.target as HTMLElement).closest('button')) return
     const frame = e.currentTarget.parentElement!.getBoundingClientRect(), from = look.camera.place ?? usual!, sx = e.clientX, sy = e.clientY, el = e.currentTarget
@@ -33,7 +33,7 @@ export function Stage({ children }: { children?: ReactNode }) {
       <div data-testid="stage" className="relative overflow-hidden rounded-lg shadow-lg [container-type:inline-size]" style={{ width: `min(100cqw, ${(100 * W) / H}cqh)`, aspectRatio: `${W} / ${H}`, background: look.background }}>
         {at.screen && <div className={cx('absolute overflow-hidden', at.framed && 'shadow-xl')} style={box(at.screen)}>
           {screen
-            ? <LiveVideo stream={screen} label="What is being shared" onRatio={setRatio} className="size-full object-contain" />
+            ? <LiveVideo stream={screen} label={deck ? 'The slide' : 'What is being shared'} onRatio={deck ? undefined : setRatio} className="size-full object-contain" />
             : <div className="grid size-full place-items-center bg-shade text-white"><div className="flex flex-col items-center gap-3 p-3 text-center"><MonitorUp size={26} className="max-sm:hidden" /><p className="max-w-64 text-[13px] text-white/85 max-sm:hidden">Pick a browser tab, a window or your whole screen. Nothing is recorded yet.</p>{setup && <Button variant="primary" icon={MonitorUp} onClick={() => void openScreen()}>Choose what to record</Button>}</div></div>}
         </div>}
         {at.camera && <div

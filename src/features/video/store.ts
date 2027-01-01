@@ -5,13 +5,15 @@ import { saveFailed, saveWorked, stopTrying } from '@/services/saving'
 import { emptyVideo, loadContent, logActivity, saveContent, useLibrary } from '@/stores/library'
 import { toast } from '@/stores/ui'
 import type { SaveStatus } from '@/stores/editor'
-import type { Asset, TrackKind, VideoAudio, VideoClip, VideoDoc, VideoOverlay, VideoTrack } from '@/types'
+import type { Asset, BrandKit, TrackKind, VideoAudio, VideoClip, VideoDoc, VideoOverlay, VideoTrack } from '@/types'
 import { canvasToBlob, clamp, debounce, uid } from '@/utils'
 import { SUBTITLE, addSubtitles, audioFrom, clipFrom, colorClip, isPicture, overlayFrom } from './make'
 import { usePlayback, type Player } from './player'
-import { parseSubtitles } from './subtitles'
+import { endCard } from './ends'
+import { parseSubtitles, type Cue } from './subtitles'
 import { audioEnd, clipLength, duration, moveClip, placeClips, splitAt, type Selected } from './timeline'
 import { addTrack, clipToOverlay, isLocked, normalize, overlayToClip, patchTrack, removeTrack, settle, shiftTrack, trackOf, tracksOf } from './rows'
+import { cutOut, insertPart } from './ripple'
 
 interface VideoState {
   id: string
@@ -216,6 +218,14 @@ export function splitSelected(): void {
   if (next) change(next)
   else toast('Move the playhead inside a clip to split it')
 }
+/** Takes some time out of every row that is not locked. */
+export function cutPart(from: number, to: number): void {
+  const { doc } = get(), next = cutOut(doc, from, to)
+  if (next === doc) return
+  change(next, null)
+  getPlayer()?.seek(Math.min(from, duration(next)))
+  toast(`${(to - from).toFixed(1)} seconds cut out`, undefined, { label: 'Undo', run: undo })
+}
 export function shiftClip(id: string, by: number): void {
   const { doc } = get()
   change({ ...doc, clips: moveClip(doc.clips, id, doc.clips.findIndex((c) => c.id === id) + by) })
@@ -246,6 +256,15 @@ export function lowerOverlay(id: string, index?: number): void {
   change({ ...doc, overlays: doc.overlays.filter((x) => x.id !== id), clips: [...doc.clips.slice(0, at), clip, ...doc.clips.slice(at)] }, { type: 'clip', id })
 }
 
+/** A small picture in the corner for as long as the video lasts. */
+export function watermark(id: string): void {
+  const { doc, width, height } = get(), o = doc.overlays.find((x) => x.id === id), long = duration({ ...doc, overlays: doc.overlays.filter((x) => x.id !== id) })
+  if (!o || blocked()) return
+  const w = Math.min(0.14, o.width), gap = Math.min(width, height) * 0.04, tall = w * (o.ratio ?? 1) * (width / height)
+  change(settle({ ...doc, overlays: doc.overlays.map((x) => (x.id === id ? { ...x, start: 0, end: Math.max(long, 1), width: w, x: 1 - w / 2 - gap / width, y: tall / 2 + gap / height, opacity: 0.75, effect: 'none', exit: undefined, loop: undefined } : x)) }, id))
+  toast('It is in the top right corner for the whole video', undefined, { label: 'Undo', run: undo })
+}
+
 /* Tracks */
 
 export const newRow = (kind: TrackKind): void => { change(addTrack(get().doc, kind).doc) }
@@ -260,7 +279,23 @@ export function deleteRow(id: string): void {
 }
 export function muteMain(muted: boolean): void { const { doc } = get(); change({ ...doc, clips: doc.clips.map((c) => (c.kind === 'video' ? { ...c, muted } : c)) }) }
 
+/** A card in front of everything or behind it, which moves the rest along. */
+export function addEnd(kind: 'intro' | 'outro', kit?: BrandKit): void {
+  const { doc, title, width, height } = get(), long = duration(doc), logo = useLibrary.getState().assets.find((a) => a.id === kit?.files.logo[0] && !a.trashedAt)
+  const next = insertPart(doc, endCard(kind, title, kit, logo, { width, height }), kind === 'intro' ? 0 : long), card = next.clips[kind === 'intro' ? 0 : next.clips.length - 1]
+  change(next, { type: 'clip', id: card.id })
+  getPlayer()?.seek((kind === 'intro' ? 0 : long) + 1)
+  toast(kind === 'intro' ? 'An intro was put in front' : 'An outro was added at the end', undefined, { label: 'Undo', run: undo })
+}
+
 /* Subtitles */
+
+/** Puts subtitles in that were made from speech. */
+export function addHeard(cues: Cue[]): number {
+  const { doc } = get(), next = addSubtitles(doc, cues), added = next.overlays.length - doc.overlays.length
+  if (added) change(next, { type: 'overlay', id: next.overlays[doc.overlays.length].id })
+  return added
+}
 
 export async function importSubtitles(file: File): Promise<void> {
   const cues = parseSubtitles(await file.text())

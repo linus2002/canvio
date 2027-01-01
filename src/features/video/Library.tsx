@@ -1,6 +1,6 @@
 import { FinderButton } from '@/features/discover/Finder'
 import { useWork } from '@/stores/work'
-import { ArrowLeft, Captions, FileText, LayoutTemplate } from 'lucide-react'
+import { ArrowLeft, AudioLines, Captions, FileText, LayoutTemplate, PanelBottom, PanelTop } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button, EmptyState, Modal, Segmented, Spinner } from '@/components/ui'
 import { ART, artUrl, type ArtDef } from '@/editor/elements/art'
@@ -10,6 +10,7 @@ import { LibraryButton } from '@/features/assets/Host'
 import { assetDrag } from '@/features/assets/workspace'
 import { brandVideo } from '@/features/brand-kit/apply'
 import { KitColors, KitFiles, KitPicker, NoKit, Styles } from '@/features/brand-kit/parts'
+import { useAiProvider } from '@/features/ai/provider'
 import { DropZone, UploadButton } from '@/features/uploads/DropZone'
 import { MediaTile } from '@/features/uploads/MediaGrid'
 import { sizeOf } from '@/editor/pages/layout'
@@ -20,7 +21,7 @@ import { toast } from '@/stores/ui'
 import type { DesignMeta, PageDoc } from '@/types'
 import { canvasToBlob, errorMessage, safeFileName } from '@/utils'
 import { TEXTS, type TextPreset } from './presets'
-import { addAssetOverlay, addColorClip, addMedia, addOverlay, addSubtitle, change, importSubtitles, patchClip, patchOverlay, undo, useVideo } from './store'
+import { addAssetOverlay, addColorClip, addEnd, addHeard, addMedia, addOverlay, addSubtitle, change, importSubtitles, patchClip, patchOverlay, undo, useVideo } from './store'
 
 export const VIDEO_ACCEPT = '.mp4,.webm,.png,.jpg,.jpeg,.svg,.gif,.webp,.mp3,.wav,.m4a'
 type Where = 'clip' | 'overlay'
@@ -92,14 +93,35 @@ function TextTile({ t }: { t: TextPreset }) {
   )
 }
 
+/** Only offered when a speech service is connected to the server. */
+function FromSpeech() {
+  const ai = useAiProvider(), [busy, setBusy] = useState<{ share: number; stop: AbortController } | null>(null), id = useVideo((s) => s.id)
+  const stop = useRef<AbortController | null>(null)
+  useEffect(() => () => stop.current?.abort(), [])
+  if (!ai) return <p className="text-xs text-soft">Subtitles from speech need a speech service, which is not connected to this server. You can type them or import a file.</p>
+  const run = async () => {
+    const c = (stop.current = new AbortController())
+    setBusy({ share: 0, stop: c })
+    try {
+      const { hear } = await import('./speech'), cues = await hear(useVideo.getState().doc, ai, c.signal, (share) => setBusy({ share, stop: c }))
+      if (c.signal.aborted || useVideo.getState().id !== id) return
+      const n = addHeard(cues)
+      toast(n ? `${n} ${n === 1 ? 'subtitle' : 'subtitles'} added. Read them through, a service can mishear.` : 'The service heard no speech', n ? 'success' : 'info')
+    } catch (e) { if (!c.signal.aborted) toast(errorMessage(e), 'error') } finally { setBusy(null) }
+  }
+  return busy ? <div className="flex items-center gap-2"><Spinner label={`Listening, ${Math.round(busy.share * 100)}%`} /><Button size="sm" onClick={() => busy.stop.abort()}>Cancel</Button></div>
+    : <><Button icon={AudioLines} onClick={() => void run()}>Make from speech</Button><p className="text-xs text-soft">Sends the sound of this video to the speech service of this server.</p></>
+}
+
 function Texts() {
-  const file = useRef<HTMLInputElement>(null)
+  const file = useRef<HTMLInputElement>(null), kit = useActiveBrandKit()
   return (
     <div className="space-y-5">
+      <section><h3 className="mb-2 text-[13px] font-medium">Start and end</h3><div className="grid grid-cols-2 gap-2"><Button icon={PanelTop} onClick={() => addEnd('intro', kit)}>Add intro</Button><Button icon={PanelBottom} onClick={() => addEnd('outro', kit)}>Add outro</Button></div>{kit && <p className="mt-1.5 text-xs text-soft">With the colour, font and logo of {kit.name}.</p>}</section>
       {(['Titles', 'Lower thirds', 'Animated text'] as const).map((g) => <section key={g}><h3 className="mb-2 text-[13px] font-medium">{g}</h3><div className="grid grid-cols-2 gap-2">{TEXTS.filter((t) => t.group === g).map((t) => <TextTile key={t.name} t={t} />)}</div></section>)}
       <section>
         <h3 className="mb-2 text-[13px] font-medium">Subtitles</h3>
-        <div className="grid gap-2"><Button icon={Captions} onClick={addSubtitle}>Add subtitle</Button><Button icon={FileText} onClick={() => file.current?.click()}>Import .srt or .vtt</Button></div>
+        <div className="grid gap-2"><Button icon={Captions} onClick={addSubtitle}>Add subtitle</Button><Button icon={FileText} onClick={() => file.current?.click()}>Import .srt or .vtt</Button><FromSpeech /></div>
         <input ref={file} type="file" hidden accept=".srt,.vtt" data-testid="subtitle-input" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importSubtitles(f) }} />
       </section>
     </div>

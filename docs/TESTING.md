@@ -30,7 +30,7 @@ The journey runs in `chrome`, `edge`, `firefox` and `webkit`. The last two need 
 | `email*.test.ts` | The HTML of emails, fields for each service, checks, templates, unsafe text, downloads, sending services, link check, review and rights |
 | `print*.test.ts` | Sizes, units, colours, the PDF writer, the check, templates, and orders at a stand-in for a print company |
 | `interactive.test.ts`, `play*.test.ts` | Actions, questions and points, templates, what a published page may hold, answers, privacy, counts and rights |
-| `tests/e2e/specs` | 51 files that use the app like a person. They export real files and check what is in them |
+| `tests/e2e/specs` | 53 files that use the app like a person. They export real files and check what is in them |
 | `tests/e2e/journey.mjs` | The built app on the real server: register, create, edit, upload, refresh, reopen, export, team, invite, edit together, comment, publish a form and get an answer, AI, sign out |
 
 The Sanity, AI, sign-in, picture, social and email services are stand-ins that run on your computer. No test uses the internet.

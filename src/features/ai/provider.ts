@@ -14,6 +14,8 @@ export interface AiProvider {
   generateText(request: { task: TextTask; prompt: string }, signal?: AbortSignal): Promise<string>
   generateImage(request: { prompt: string; width: number; height: number }, signal?: AbortSignal): Promise<Blob>
   removeBackground(image: Blob, signal?: AbortSignal): Promise<Blob>
+  /** What is said in a WAV file, with times in seconds. */
+  transcribe(audio: Blob, signal?: AbortSignal): Promise<{ start: number; end: number; text: string }[]>
 }
 
 /** Large photos are made smaller first, so the request stays within what services accept. */
@@ -29,7 +31,7 @@ async function sendable(image: Blob): Promise<string> {
   } finally { URL.revokeObjectURL(url) }
 }
 
-async function ask<T>(task: 'text' | 'image' | 'cutout', body: object, signal?: AbortSignal): Promise<T> {
+async function ask<T>(task: 'text' | 'image' | 'cutout' | 'captions', body: object, signal?: AbortSignal): Promise<T> {
   try { return await api<T>('POST', `/ai/${task}`, body, { signal }) } finally { void refreshAi() }
 }
 const picture = async (r: Promise<{ image: string }>) => {
@@ -39,6 +41,7 @@ const picture = async (r: Promise<{ image: string }>) => {
 const server: AiProvider = {
   generateText: async (b, signal) => (await ask<{ text: string }>('text', b, signal)).text,
   generateImage: (b, signal) => picture(ask('image', b, signal)),
+  transcribe: async (audio, signal) => (await ask<{ cues: { start: number; end: number; text: string }[] }>('captions', { audio: await blobToDataUrl(audio) }, signal)).cues,
   removeBackground: async (image, signal) => picture(ask('cutout', { image: await sendable(image) }, signal)),
 }
 

@@ -5,8 +5,9 @@ import { uid } from './secrets.mjs'
  * The only door to the AI service. Its address and key stay here: the browser asks this server, and
  * this server asks the service. Nothing in the editor waits for it, so a failure costs one answer.
  */
-const TASKS = ['text', 'image', 'cutout'], DAY = 86_400_000
+const TASKS = ['text', 'image', 'cutout', 'captions'], DAY = 86_400_000
 const PICTURE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=\s]+$/
+const SOUND = /^data:audio\/wav;base64,UklGR[A-Za-z0-9+/]+={0,2}$/
 const BIG = 20 * 1024 * 1024
 const wait = (ms, signal) => new Promise((ok) => { const t = setTimeout(ok, ms); signal.addEventListener('abort', () => { clearTimeout(t); ok() }, { once: true }) })
 
@@ -18,13 +19,15 @@ export function ai({ db, routes, limit, log, env, options }) {
   function request(task, b) {
     if (task === 'text') return { task: oneOf(b.task, ['write', 'rewrite', 'shorten', 'outline'], 'Task'), prompt: text(b.prompt, 'Request', { min: 1, max: 8000, multiline: true }) }
     if (task === 'image') return { prompt: text(b.prompt, 'Request', { min: 1, max: 2000, multiline: true }), width: Math.round(num(b.width, 'Width', 1, 50_000)), height: Math.round(num(b.height, 'Height', 1, 50_000)) }
+    if (task === 'captions') { if (typeof b.audio !== 'string' || !SOUND.test(b.audio)) throw new Refused(400, 'The sound could not be read.'); return { audio: b.audio } }
     if (typeof b.image !== 'string' || !PICTURE.test(b.image)) throw new Refused(400, 'The picture could not be read.')
     return { image: b.image }
   }
   /** What comes back is checked too. A service that answers nonsense is the same as one that fails. */
   function answer(task, r) {
     if (task === 'text' && typeof r?.text === 'string' && r.text.trim()) return { text: r.text.slice(0, 50_000) }
-    if (task !== 'text' && typeof r?.image === 'string' && r.image.length < 40 * 1024 * 1024 && PICTURE.test(r.image)) return { image: r.image }
+    if (task === 'captions' && Array.isArray(r?.cues) && r.cues.length <= 5000 && r.cues.every((c) => Number.isFinite(c?.start) && Number.isFinite(c?.end) && c.start >= 0 && typeof c.text === 'string')) return { cues: r.cues.filter((c) => c.end > c.start && c.text.trim()).map((c) => ({ start: c.start, end: c.end, text: c.text.trim().slice(0, 500) })) }
+    if ((task === 'image' || task === 'cutout') && typeof r?.image === 'string' && r.image.length < 40 * 1024 * 1024 && PICTURE.test(r.image)) return { image: r.image }
     throw Object.assign(new Error('unusable answer'), { say: 'The AI service sent back something CANVIO cannot use.' })
   }
   async function call(task, body, signal) {

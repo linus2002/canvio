@@ -1,4 +1,5 @@
-import { ArrowLeft, ArrowRight, ArrowDownToLine, ArrowUpToLine, AlignCenter, AlignLeft, AlignRight, ChevronDown, FlipHorizontal2, FlipVertical2, Italic, RotateCw, Trash2 } from 'lucide-react'
+import { Circle, Stamp, ArrowLeft, ArrowRight, ArrowDownToLine, ArrowUpToLine, AlignCenter, AlignLeft, AlignRight, ChevronDown, FlipHorizontal2, FlipVertical2, Italic, RotateCw, Trash2 } from 'lucide-react'
+import { Link } from 'react-router'
 import { Button, IconButton, NumberField, Segmented, Slider, Toggle } from '@/components/ui'
 import { PaintButton } from '@/components/ui/ColorPicker'
 import { FontPicker } from '@/editor/text/FontPicker'
@@ -9,7 +10,7 @@ import type { AnimationEffect, LoopEffect, TransitionKind, VideoAudio, VideoClip
 import { clamp, cx } from '@/utils'
 import { ENTRANCES, JOINS } from './presets'
 import { accepts, canBeClip, isLocked, trackOf, tracksOf } from './rows'
-import { liftClip, lowerOverlay, patchAudio, patchClip, patchOverlay, removeSelected, setRow, setSize, shiftClip, styleSubtitles, tweak, useVideo } from './store'
+import { liftClip, lowerOverlay, patchAudio, patchClip, patchOverlay, removeSelected, setRow, setSize, shiftClip, styleSubtitles, tweak, useVideo, watermark } from './store'
 import { MIN_LENGTH, SPEEDS, STILL_MAX, clipLength } from './timeline'
 
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="flex items-center justify-between gap-4 text-[13px]">{label}{children}</div>
@@ -68,12 +69,13 @@ const Speed = ({ value, onChange }: { value: number; onChange: (v: number) => vo
 )
 
 function ClipProps({ c, index }: { c: VideoClip; index: number }) {
-  const { doc } = useVideo()
+  const { doc, id } = useVideo()
   const set = (p: Partial<VideoClip>) => patchClip(c.id, p)
   const film = c.kind === 'video', min = MIN_LENGTH * (c.speed ?? 1)
   return (
     <>
       <p className="truncate text-[13px] text-soft">{c.name}</p>
+      {c.slide && doc.deck && <Link to={`/record?design=${doc.deck.id}&into=${id}&clip=${c.id}`} className="flex h-9 items-center justify-center gap-2 rounded-lg border border-line text-[13px] font-medium hover:bg-ground"><Circle size={12} fill="currentColor" />Record this slide again</Link>}
       {film ? <div className="grid grid-cols-2 gap-2.5"><NumberField label="Starts at" suffix="s" value={c.in} min={0} max={c.out - min} onCommit={(v) => set({ in: v })} /><NumberField label="Ends at" suffix="s" value={c.out} min={c.in + min} max={c.sourceDuration} onCommit={(v) => set({ out: v })} /></div>
         : <NumberField label="Time on screen" suffix="s" value={clipLength(c)} min={MIN_LENGTH} max={STILL_MAX} onCommit={(v) => set({ in: 0, out: v })} />}
       {film && <>
@@ -144,6 +146,7 @@ function OverlayProps({ o }: { o: VideoOverlay }) {
       <Section title="Opacity and fades"><Slider label="Opacity" min={0.05} max={1} step={0.01} value={o.opacity} format={pct} onChange={(opacity) => set({ opacity })} /><Fading f={o} length={o.end - o.start} onChange={set} /></Section>
       <div className="space-y-3 border-t border-line pt-3 empty:hidden">
         <OnTrack x={o} set={(track) => set({ track })} />
+        {o.kind === 'image' && <Button icon={Stamp} className="w-full" onClick={() => watermark(o.id)}>Use as a watermark</Button>}
         {canBeClip(o) && <Button icon={ArrowDownToLine} className="w-full" onClick={() => lowerOverlay(o.id)}>Move to the main track</Button>}
       </div>
     </>

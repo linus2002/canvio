@@ -1,4 +1,4 @@
-import { CalendarClock, ChartColumn, Check, CircleAlert, Clapperboard, ClipboardCheck, CloudOff, SendToBack, CopyPlus, Download, FileDown, FilePlus2, Globe, Grid3x3, History, Keyboard, Layers, LoaderCircle, Magnet, Menu as MenuIcon, MessageSquare, MonitorPlay, MousePointerClick, Printer, Redo2, Ruler, Scaling, Share2, Trash2, Undo2 } from 'lucide-react'
+import { CalendarClock, ChartColumn, Circle, Check, CircleAlert, Clapperboard, ClipboardCheck, CloudOff, SendToBack, CopyPlus, Download, FileDown, FilePlus2, Globe, Grid3x3, History, Keyboard, Layers, LoaderCircle, Magnet, Menu as MenuIcon, MessageSquare, MonitorPlay, MousePointerClick, Printer, Redo2, Ruler, Scaling, Share2, Trash2, Undo2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useShallow } from 'zustand/react/shallow'
@@ -68,6 +68,7 @@ export function TopBar() {
         <MenuItem icon={Share2} onSelect={() => open('share')}>Share</MenuItem>
         {designId && <MenuItem icon={CalendarClock} onSelect={() => { editor().flush(); void go(`/social/new?design=${designId}`) }}>Post to social media</MenuItem>}
         <MenuItem icon={MonitorPlay} onSelect={present}>{plays ? 'Preview' : 'Present'}</MenuItem>
+        {designId && !board && !plays && <MenuItem icon={Circle} onSelect={() => { editor().flush(); void go(`/record?design=${designId}&layout=bubble`) }}>Record while presenting</MenuItem>}
         {plays && designId && <MenuItem icon={Globe} onSelect={publish}>Publish</MenuItem>}
         {plays && online && <MenuItem icon={ChartColumn} onSelect={() => { editor().flush(); void go(`/interactive/${designId}/results`) }}>Answers and visits</MenuItem>}
         {kind === 'design' && online && <MenuItem icon={ClipboardCheck} onSelect={() => useEditor.setState({ dialog: 'review' })}>Review</MenuItem>}

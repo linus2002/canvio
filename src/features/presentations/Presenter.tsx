@@ -2,30 +2,13 @@ import { ChevronLeft, ChevronRight, Expand, NotebookText, Pause, Play, Shrink, X
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { IconButton } from '@/components/ui'
-import { PageScene } from '@/editor/canvas/render'
-import { TRANSITION_SECONDS, drawTransition } from '@/features/animation/engine'
 import { onOneSize } from '@/features/templates/fit'
 import { usePageThumb } from '@/hooks'
 import type { PageDoc } from '@/types'
 import { cx, formatTime } from '@/utils'
+import { show, Slides, visible } from './slides'
 
 const Preview = ({ page, w, h }: { page: PageDoc; w: number; h: number }) => { const url = usePageThumb(page, w, h, 0); return url ? <img src={url} alt="" className="max-h-40 w-full rounded object-contain" /> : null }
-
-/** Keeps the slides near the current one rendered and ready; the rest are thrown away. */
-class Slides {
-  private scenes = new Map<number, Promise<PageScene>>()
-  constructor(private pages: PageDoc[], private w: number, private h: number, private scale: number) {}
-  get(i: number): Promise<PageScene> {
-    let s = this.scenes.get(i)
-    if (!s) { s = PageScene.create(this.pages[i], this.w, this.h, this.scale); this.scenes.set(i, s) }
-    return s
-  }
-  keep(i: number): void {
-    for (const [k, s] of this.scenes) if (Math.abs(k - i) > 1) { this.scenes.delete(k); void s.then((x) => x.dispose()) }
-    for (const n of [i, i + 1, i - 1]) if (n >= 0 && n < this.pages.length) void this.get(n)
-  }
-  dispose(): void { for (const s of this.scenes.values()) void s.then((x) => x.dispose()); this.scenes.clear() }
-}
 
 interface Props { pages: PageDoc[]; width: number; height: number; start: number; onClose: () => void }
 
@@ -38,7 +21,7 @@ export default function Presenter(props: Props) {
 
 function Deck({ pages, width, height, start, onClose }: Props) {
   // The deck is fixed when presenting starts, so background saves cannot restart a slide.
-  const [deck] = useState(() => { const seen = pages.filter((p) => !p.hidden); return seen.length ? seen : pages })
+  const [deck] = useState(() => visible(pages))
   const [i, setI] = useState(() => { const first = pages.slice(start).find((p) => deck.includes(p)); return first ? deck.indexOf(first) : deck.length - 1 })
   const [auto, setAuto] = useState(false)
   const [notes, setNotes] = useState(false)
@@ -85,37 +68,12 @@ function Deck({ pages, width, height, start, onClose }: Props) {
   }, [deck, width, height])
 
   useEffect(() => {
-    const set = slides.current!, c = canvas.current!
-    let raf = 0, live = true, hold = 0
-    const from = shown.current
-    void (async () => {
-      const scene = await set.get(i)
-      const prev = from !== null && from !== i ? await set.get(from).catch(() => null) : null
-      if (!live) return
-      shown.current = i
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-      const ctx = c.getContext('2d')!
-      const first = scene.draw(still ? Infinity : 0)
-      const last = document.createElement('canvas')
-      if (prev) { last.width = c.width; last.height = c.height; if (c.width) last.getContext('2d')!.drawImage(c, 0, 0) }
-      c.width = first.width
-      c.height = first.height
-      const kind = deck[i].transition
-      const join = prev && kind !== 'none' && !still ? deck[i].transitionDuration ?? TRANSITION_SECONDS : 0
-      const began = performance.now()
-      const frame = () => {
-        if (!live) return
-        const t = (performance.now() - began) / 1000
-        const page = scene.draw(still ? Infinity : Math.max(0, t - join), auto)
-        if (t < join) drawTransition(ctx, c.width, c.height, last, page, kind, t / join)
-        else { ctx.clearRect(0, 0, c.width, c.height); ctx.drawImage(page, 0, 0) }
-        if (t < join + (still ? 0 : scene.settle) + 0.05) raf = requestAnimationFrame(frame)
-      }
-      frame()
-      set.keep(i)
-      if (auto) hold = window.setTimeout(() => (i < deck.length - 1 ? go(1) : setAuto(false)), (deck[i].duration + join) * 1000)
-    })()
-    return () => { live = false; cancelAnimationFrame(raf); clearTimeout(hold) }
+    let hold = 0
+    const stop = show({
+      set: slides.current!, canvas: canvas.current!, pages: deck, from: shown.current, to: i, auto, still: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      onShow: (join) => { shown.current = i; if (auto) hold = window.setTimeout(() => (i < deck.length - 1 ? go(1) : setAuto(false)), (deck[i].duration + join) * 1000) },
+    })
+    return () => { stop(); clearTimeout(hold) }
   }, [i, auto, deck, go])
 
   useEffect(() => {

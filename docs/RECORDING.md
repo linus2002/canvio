@@ -11,6 +11,30 @@ Record a browser tab, a window, a whole screen, a camera and a microphone. The r
 
 Stopping the sharing from the browser's own bar also ends the recording and saves it.
 
+## Recording a presentation
+
+Pick **Record a presentation** on the Recordings page, or **File menu > Record while presenting** in a presentation.
+
+- The slides are drawn by CANVIO itself, with their transitions and animations. No window is shared, so nothing else can get into the picture. Hidden slides are left out.
+- Your notes and the next slide are shown beside the picture and are not recorded.
+- Change slides with the arrow keys, the space bar, Page up and Page down, or a presenter remote.
+- Every slide becomes a clip of its own. Under the finished recording each slide can be played by itself, or recorded again with **Record again**. The new take goes in its place, what comes after it moves along, and music keeps playing. **Use the old take** brings the earlier one back until you leave the page.
+- The sound of a slide, such as a video or an audio player, is not recorded. Record the presentation as a browser tab when you need it.
+- For an interactive project with working buttons, open its preview in another tab and record that tab.
+
+## Editing
+
+A recording opens in Video Studio. These tools were made for recordings:
+
+| Tool | What it does |
+| --- | --- |
+| **Cut out a part** | Removes a stretch from every row and closes the gap. A locked row plays on. |
+| **Add intro**, **Add outro** | A card of three seconds in the colour, font and logo of your brand kit |
+| **Use as a watermark** | Puts a picture small in the corner for the whole video |
+| **Sound only** in the download window | M4A or WAV |
+| **Subtitles** in the download window | SRT or VTT |
+| **Make from speech** | Sends the sound to the speech service of the server and adds its answer as subtitles. It is only there when a service is connected. See `/captions` in [API.md](API.md). |
+
 ## What is stored
 
 | Part | Where |
@@ -48,6 +72,8 @@ Less background noise, no echo and even loudness are done by the browser while r
 
 ## Code
 
-`src/features/recording/`: `session.ts` holds the streams, the recorders and the clock. `pieces.ts` stores what was recorded so far. `finish.ts` makes the files and the project. `layouts.ts` works out where everything goes, for the live picture and for the project. `support.ts` knows what a browser can do.
+`src/features/recording/`: `session.ts` holds the streams, the recorders and the clock. `pieces.ts` stores what was recorded so far. `finish.ts` makes the files and the project. `layouts.ts` works out where everything goes, for the live picture and for the project. `support.ts` knows what a browser can do. `deck.ts` draws the slides that are recorded, and notes when each one came on screen. `finish.ts` moves those moments to the exact picture in the file, so that no slide opens with a glimpse of the one before.
 
-Tests: `tests/unit/recording.test.ts`, `tests/e2e/specs/recording.mjs` and `recording-safe.mjs`. They share a real tab and compare when it flashes and beeps with a made-up camera and microphone. The whole screen is never recorded in a test.
+In `src/features/video/`: `ripple.ts` cuts parts out, puts parts in and swaps one for another. `ends.ts` makes the intro and outro. `soundOnly.ts` writes sound files, and `speech.ts` sends the sound to a speech service.
+
+Tests: `recording.test.ts`, `ripple.test.ts` and `video-ends.test.ts` in `tests/unit/`, and `recording.mjs`, `recording-safe.mjs`, `recording-slides.mjs` and `video-tools.mjs` in `tests/e2e/specs/`. They share a real tab and compare when it flashes and beeps with a made-up camera and microphone. The whole screen is never recorded in a test.

@@ -7,9 +7,14 @@
 - Screen, camera and voice are kept apart, so the camera can still be moved and a volume changed in Video Studio.
 - Every three seconds are stored at once. A recording that was cut off by a crash or a closed tab can be saved afterwards.
 - Rounded corners, a border and a shadow for clips, pictures and videos in Video Studio.
+- Record while presenting: your slides with your camera and voice, and your notes beside them. Each slide is a clip of its own and can be recorded again.
+- Video Studio: cut a part out of all rows at once, intros and outros from the brand kit, and a watermark for the whole video.
+- Downloads of only the sound (M4A, WAV) and of subtitles (SRT, VTT).
+- Subtitles from speech, for servers with a speech service behind `/captions`.
 
 ### Changed
 - Covers of videos show footage that was recorded in CANVIO.
+- The browser tab says Canvio.
 - The server allows the camera, the microphone and screen sharing for CANVIO itself. Published pages still cannot use them.
 
 ## 0.14.0: Interactive

@@ -1,19 +1,20 @@
 import type { VideoClip, VideoDoc, VideoOverlay } from '@/types'
 import { clamp, uid } from '@/utils'
+import type { Mark } from './deck'
 
 /* Where the screen and the camera go. The preview while recording and the finished project use the same sums. */
 
 export type LayoutId = 'screen' | 'bubble' | 'corner' | 'side' | 'camera' | 'tutorial' | 'demo'
 export type CameraShape = 'circle' | 'rounded' | 'square'
-export interface Layout { id: LayoutId; name: string; hint: string; screen: boolean; camera: boolean; /** Seconds of title at the start. */ title?: number }
+export interface Layout { id: LayoutId; name: string; hint: string; /** Its name when slides take the place of the screen. */ slides?: string; screen: boolean; camera: boolean; /** Seconds of title at the start. */ title?: number }
 export const LAYOUTS: Layout[] = [
-  { id: 'screen', name: 'Screen only', hint: 'Your screen fills the picture', screen: true, camera: false },
-  { id: 'bubble', name: 'Screen with camera', hint: 'You in a circle in the corner', screen: true, camera: true },
-  { id: 'corner', name: 'Picture in picture', hint: 'You in a larger box on top', screen: true, camera: true },
-  { id: 'side', name: 'Side by side', hint: 'Screen and camera next to each other', screen: true, camera: true },
+  { id: 'screen', name: 'Screen only', hint: 'Your screen fills the picture', slides: 'Slides with voice', screen: true, camera: false },
+  { id: 'bubble', name: 'Screen with camera', hint: 'You in a circle in the corner', slides: 'Slides with camera', screen: true, camera: true },
+  { id: 'corner', name: 'Picture in picture', hint: 'You in a larger box on top', slides: 'Larger camera', screen: true, camera: true },
+  { id: 'side', name: 'Side by side', hint: 'Screen and camera next to each other', slides: 'Side by side', screen: true, camera: true },
   { id: 'camera', name: 'Camera only', hint: 'Just you, filling the picture', screen: false, camera: true },
-  { id: 'tutorial', name: 'Tutorial', hint: 'A title first, then your screen in a frame', screen: true, camera: true, title: 4 },
-  { id: 'demo', name: 'Product demo', hint: 'Your screen in a frame on a colour', screen: true, camera: false },
+  { id: 'tutorial', name: 'Tutorial', hint: 'A title first, then your screen in a frame', slides: 'Title first', screen: true, camera: true, title: 4 },
+  { id: 'demo', name: 'Product demo', hint: 'Your screen in a frame on a colour', slides: 'In a frame', screen: true, camera: false },
 ]
 export const layoutOf = (id: string | null | undefined): Layout => LAYOUTS.find((l) => l.id === id) ?? LAYOUTS[1]
 
@@ -82,14 +83,35 @@ function cropTo(from: number, to: number): VideoOverlay['crop'] {
 }
 const tidy = (v: number) => Math.round(v * 1e5) / 1e5
 
+/** Cuts the recording of a presentation where the slides changed, so each slide is a clip of its own. `from` is the clock when the clip's file began. */
+export function bySlide(clip: VideoClip, marks: Mark[], from: number): VideoClip[] {
+  const shortest = 0.3, cuts: { at: number; mark: Mark }[] = []
+  for (const mark of marks) {
+    const at = Math.max(clip.in, mark.at - from), last = cuts.at(-1)
+    if (clip.out - at < shortest && last) continue
+    // Slides that were only passed by go to the one that was stopped at.
+    if (last && at - last.at < shortest) last.mark = mark; else if (last?.mark.page !== mark.page) cuts.push({ at: cuts.length ? at : clip.in, mark })
+  }
+  if (!cuts.length) return [clip]
+  return cuts.map(({ at, mark }, i) => ({ ...clip, id: uid(), name: mark.name, in: tidy(at), out: i + 1 < cuts.length ? tidy(cuts[i + 1].at) : clip.out, slide: { page: mark.page } }))
+}
+
+/** Moves each mark to the picture it belongs to. `times` are the moments of the pictures in the file, which started `from` into the recording. Otherwise a slide could open with a last glimpse of the one before. */
+export function onPictures(marks: Mark[], times: number[], from: number): Mark[] {
+  return marks.map((m) => {
+    const t = m.at - from, near = times.find((x) => x >= t - 0.005)
+    return near !== undefined && near - t < 0.3 && t > 0 ? { ...m, at: near + from + 0.0001 } : m
+  })
+}
+
 /** The project a recording becomes. Screen, camera and microphone stay apart, so each can still be moved, cut or left out. */
-export function buildVideo(l: Look, takes: Take[], title?: string): VideoDoc {
+export function buildVideo(l: Look, takes: Take[], title?: string, deck?: { id: string; marks: Mark[] }): VideoDoc {
   const screen = takes.find((t) => t.kind === 'screen'), camera = takes.find((t) => t.kind === 'camera'), mic = takes.find((t) => t.kind === 'mic')
-  const main = screen ?? camera, doc: VideoDoc = { background: l.background, clips: [], overlays: [], audio: [], tracks: [] }
+  const main = screen ?? camera, doc: VideoDoc = { background: l.background, clips: [], overlays: [], audio: [], tracks: [], ...(deck ? { deck: { id: deck.id, look: l } } : {}) }
   // They begin a moment apart. Everything before the last one started is left out, so picture and sound stay together.
   const begin = Math.max(...takes.map((t) => t.start)), skip = (t: Take) => tidy(Math.min(begin - t.start, Math.max(0, t.duration - 0.2)))
   if (!main) {
-    if (mic) { doc.tracks!.push({ id: uid(), kind: 'audio', name: 'Microphone' }); doc.audio.push({ id: uid(), track: doc.tracks![0].id, assetId: mic.assetId, name: mic.name, start: 0, in: 0, out: mic.duration, sourceDuration: mic.duration, volume: 1 }) }
+    if (mic) { doc.tracks!.push({ id: uid(), kind: 'audio', name: 'Microphone', take: 'mic' }); doc.audio.push({ id: uid(), track: doc.tracks![0].id, assetId: mic.assetId, name: mic.name, start: 0, in: 0, out: mic.duration, sourceDuration: mic.duration, volume: 1 }) }
     return doc
   }
   const W = l.width, H = l.height, ratio = (t: Take) => (t.height ?? 9) / (t.width ?? 16)
@@ -99,9 +121,9 @@ export function buildVideo(l: Look, takes: Take[], title?: string): VideoDoc {
     const r = at.screen!, usual = Math.min(W, H / ratio(screen)), zoom = tidy(r.w / usual), x = tidy((r.x + r.w / 2) / W - 0.5), y = tidy((r.y + r.h / 2) / H - 0.5)
     Object.assign(clip, { ...(zoom !== 1 ? { zoom } : {}), ...(x ? { offsetX: x } : {}), ...(y ? { offsetY: y } : {}), ...(r.round ? { round: r.round } : {}), ...(at.framed ? { shade: 0.35 } : {}) })
   } else Object.assign(clip, { fit: 'cover', ...(l.camera.mirror ? { flipX: true } : {}) })
-  doc.clips.push(clip)
+  doc.clips.push(...(deck && screen ? bySlide(clip, deck.marks, screen.start) : [clip]))
   if (screen && camera && at.camera) {
-    const r = at.camera, track = { id: uid(), kind: 'overlay' as const, name: 'Camera' }, crop = cropTo(ratio(camera), r.h / r.w)
+    const r = at.camera, track = { id: uid(), kind: 'overlay' as const, name: 'Camera', take: 'camera' as const }, crop = cropTo(ratio(camera), r.h / r.w)
     doc.tracks!.push(track)
     doc.overlays.push({
       id: uid(), kind: 'video', track: track.id, assetId: camera.assetId, name: camera.name, start: 0, end: tidy(Math.min(length, camera.duration - skip(camera))), in: skip(camera), sourceDuration: camera.duration,
@@ -112,7 +134,7 @@ export function buildVideo(l: Look, takes: Take[], title?: string): VideoDoc {
   // Your voice gets a row of its own, also when it is in the camera's file, so it can be changed by itself.
   const voice = screen ? takes.find((t) => t.sound === 'mic') : mic
   if (voice) {
-    const track = { id: uid(), kind: 'audio' as const, name: 'Microphone' }, from = skip(voice)
+    const track = { id: uid(), kind: 'audio' as const, name: 'Microphone', take: 'mic' as const }, from = skip(voice)
     doc.tracks!.push(track)
     doc.audio.push({ id: uid(), track: track.id, assetId: voice.assetId, name: 'Microphone', start: 0, in: from, out: tidy(Math.min(voice.duration, from + length)), sourceDuration: voice.duration, volume: 1 })
   }

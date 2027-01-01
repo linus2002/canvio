@@ -643,6 +643,8 @@ export interface VideoClip extends VideoLook, VideoFade, VideoFrame {
   fit: 'cover' | 'contain'
   /** Plays over the join with the previous clip. */
   transition: { kind: TransitionKind; duration: number }
+  /** The page of a presentation that was shown while this was recorded. */
+  slide?: { page: string }
 }
 
 export type VideoEffect = AnimationEffect | 'typewriter'
@@ -713,6 +715,8 @@ export interface VideoTrack {
   hidden?: boolean
   muted?: boolean
   locked?: boolean
+  /** Filled by a recording. A new take of one slide replaces what is here, and leaves other rows alone. */
+  take?: 'camera' | 'mic'
 }
 
 export interface VideoDoc {
@@ -721,6 +725,8 @@ export interface VideoDoc {
   overlays: VideoOverlay[]
   audio: VideoAudio[]
   tracks?: VideoTrack[]
+  /** The presentation this was recorded from, and how it was laid out, for recording one slide again. */
+  deck?: { id: string; look: import('@/features/recording/layouts').Look }
 }
 
 /* Emails */

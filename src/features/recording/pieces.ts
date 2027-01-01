@@ -1,11 +1,14 @@
 import { files, local } from '@/services/storage'
+import type { Mark } from './deck'
 import type { Look } from './layouts'
 
 /* While recording, every few seconds of it are stored right away. So a crash or a closed tab costs seconds, not the recording. */
 
 export type TrackKey = 'screen' | 'camera' | 'mic'
 export interface PieceTrack { key: TrackKey; mime: string; /** Seconds after the recording began. */ start: number; sound: 'mic' | 'computer' | null }
-export interface Draft { id: string; at: number; title: string; look: Look; tracks: PieceTrack[]; seconds: number; bytes: number }
+/** A new take goes into an existing recording, in the place of the slide that holds this clip. */
+export interface Into { id: string; clip: string }
+export interface Draft { id: string; at: number; title: string; look: Look; tracks: PieceTrack[]; seconds: number; bytes: number; deck?: { id: string; marks: Mark[] }; into?: Into }
 
 const KEY = 'recording:', PIECE = 'rec-'
 const refOf = (id: string, key: TrackKey, n: number) => `${PIECE}${id}-${key}-${n}`

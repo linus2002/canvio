@@ -1,6 +1,6 @@
-import { ArrowDown, ArrowUp, Copy, Ellipsis, Eye, EyeOff, Film, Image as ImageIcon, Lock, LockOpen, Magnet, Maximize2, Music, Pencil, Plus, Scissors, Shapes, Trash2, Type, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, Ellipsis, Eye, EyeOff, Film, Image as ImageIcon, Lock, LockOpen, Magnet, Maximize2, Music, Pencil, Plus, Scissors, ScissorsLineDashed, Shapes, Trash2, Type, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { IconButton, Menu, MenuDivider, MenuItem, type IconType } from '@/components/ui'
+import { Button, IconButton, Menu, MenuDivider, MenuItem, type IconType } from '@/components/ui'
 import { useThumb } from '@/hooks'
 import { useLibrary } from '@/stores/library'
 import { askText } from '@/stores/ui'
@@ -9,7 +9,7 @@ import { clamp, cx, formatTime } from '@/utils'
 import { Transport } from './Preview'
 import { usePlayback } from './player'
 import { TRACK_KINDS, accepts, canBeClip, clipToOverlay, isAudio, isLocked, itemEnd, roomAround, tracksOf } from './rows'
-import { commit, deleteRow, drop, duplicateSelected, getPlayer, liftClip, lowerOverlay, moveRow, muteMain, newRow, preview, removeSelected, setRow, splitSelected, useVideo } from './store'
+import { commit, cutPart, deleteRow, drop, duplicateSelected, getPlayer, liftClip, lowerOverlay, moveRow, muteMain, newRow, preview, removeSelected, setRow, splitSelected, useVideo } from './store'
 import { clipLength, duration, moveClip, placeClips, snapPoints, snapShift, trimAudio, trimClip, trimOverlay, type ItemType, type PlacedClip } from './timeline'
 
 const LEFT = 16
@@ -44,8 +44,24 @@ const Fades = ({ f, px }: { f: VideoFade; px: number }) => <>
 </>
 
 const FACES: Record<VideoOverlay['kind'], { icon: IconType; tint: string; name: string }> = {
-  text: { icon: Type, tint: 'bg-lilac text-[#1b1226]', name: 'Text' }, image: { icon: ImageIcon, tint: 'bg-sky text-[#1b1226]', name: 'Image' }, video: { icon: Film, tint: 'bg-tangerine/60 text-[#1b1226]', name: 'Video' }, shape: { icon: Shapes, tint: 'bg-lemon text-[#1b1226]', name: 'Shape' },
+  text: { icon: Type, tint: 'bg-lilac text-[#1b1226]', name: 'Text' }, image: { icon: ImageIcon, tint: 'bg-sky text-[#1b1226]', name: 'Image' }, video: { icon: Film, tint: 'bg-[color-mix(in_srgb,var(--color-tangerine)_60%,white)] text-[#1b1226]', name: 'Video' }, shape: { icon: Shapes, tint: 'bg-lemon text-[#1b1226]', name: 'Shape' },
 }
+interface Part { from: number; to: number }
+
+/** Says what is about to go, next to the strip on the timeline. */
+function CutBar({ part, total, set }: { part: Part; total: number; set: (p: Part | null) => void }) {
+  const here = () => usePlayback.getState().time
+  const from = (t: number) => set({ from: clamp(t, 0, total - 0.1), to: clamp(Math.max(part.to, t + 0.1), 0, total) }), to = (t: number) => set({ from: clamp(Math.min(part.from, t - 0.1), 0, total), to: clamp(t, 0.1, total) })
+  return (
+    <div role="group" aria-label="Cut out a part" className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-line bg-brand-tint px-3 py-1.5 text-[13px]">
+      <span className="font-medium">Cut out <span data-testid="cut-from" className="tabular-nums">{formatTime(part.from)}</span> to <span data-testid="cut-to" className="tabular-nums">{formatTime(part.to)}</span></span>
+      <Button size="sm" onClick={() => from(here())}>Start at playhead</Button><Button size="sm" onClick={() => to(here())}>End at playhead</Button>
+      <span className="text-xs text-soft max-lg:hidden">Every row is cut, and the gap is closed. Lock a row to let it play on.</span>
+      <span className="ml-auto flex gap-1.5"><Button size="sm" variant="ghost" onClick={() => set(null)}>Cancel</Button><Button size="sm" variant="primary" onClick={() => { cutPart(part.from, part.to); set(null) }}>Cut out</Button></span>
+    </div>
+  )
+}
+
 export const overlayName = (o: VideoOverlay): string => (o.kind === 'text' ? o.text ?? '' : o.name ?? FACES[o.kind].name)
 
 interface Drag { id: string; dx: number; dy: number; over: string | null }
@@ -217,6 +233,20 @@ export function Timeline() {
   }
   const nudge = (type: ItemType, id: string) => (sec: number) => { preview(trimmed(useVideo.getState().doc, type, id, 'end', sec)); commit() }
 
+  const [part, setPart] = useState<Part | null>(null)
+  const startCut = () => { const at = clamp(usePlayback.getState().time, 0, Math.max(0, total - 0.2)), p = selected?.type === 'clip' ? placed.find((x) => x.clip.id === selected.id) : undefined; setPart(part ? null : p && p.end - p.start < total ? { from: p.start, to: p.end } : { from: at, to: Math.min(total, at + Math.max(0.5, Math.min(3, total / 5))) }) }
+  const pull = (edge: 'from' | 'to') => (e: React.PointerEvent) => {
+    const was = part!, points = snapPoints(doc, '', usePlayback.getState().time)
+    track(e, (dx) => { const t = was[edge] + dx / px, s = snap ? snapShift([t], points, 8 / px) : null, v = t + (s?.by ?? 0); setPart(edge === 'from' ? { ...was, from: clamp(v, 0, was.to - 0.1) } : { ...was, to: clamp(v, was.from + 0.1, total) }) }, () => undefined)
+  }
+  const press = (edge: 'from' | 'to') => (e: React.KeyboardEvent) => {
+    const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+    if (!by || !part) return
+    e.preventDefault(); e.stopPropagation()
+    const v = part[edge] + by * (e.shiftKey ? 1 : 0.1)
+    setPart(edge === 'from' ? { ...part, from: clamp(v, 0, part.to - 0.1) } : { ...part, to: clamp(v, part.from + 0.1, total) })
+  }
+
   const lane = (e: React.PointerEvent) => { if ((e.target as HTMLElement).dataset.empty) { useVideo.setState({ selected: null }); seekFrom(e) } }
   const row = (key: string, label: React.ReactNode, tall: string, children: React.ReactNode) => (
     <div key={key} data-track={key} className="flex">
@@ -234,6 +264,7 @@ export function Timeline() {
         <Transport player={getPlayer()} length={total} full />
         <span className="mx-1.5 h-6 w-px shrink-0 bg-line" />
         <IconButton icon={Scissors} label="Split at playhead" tip="top" onClick={splitSelected} />
+        <IconButton icon={ScissorsLineDashed} label="Cut out a part" tip="top" active={!!part} aria-pressed={!!part} disabled={!total} onClick={startCut} />
         <IconButton icon={Copy} label="Duplicate" tip="top" disabled={!selected} onClick={duplicateSelected} />
         <IconButton icon={Trash2} label="Delete" tip="top" disabled={!selected} onClick={removeSelected} />
         <Menu width={248} trigger={({ open, toggle }) => <button type="button" aria-expanded={open} onClick={toggle} className="ml-1 flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] hover:bg-ground"><Plus size={16} />Track</button>}>
@@ -246,6 +277,7 @@ export function Timeline() {
           <IconButton icon={Maximize2} label="Fit timeline" tip="top" disabled={!total} onClick={fit} />
         </div>
       </div>
+      {part && <CutBar part={part} total={total} set={setPart} />}
       <div ref={scroller} className="thin-scroll relative min-h-0 flex-1 overflow-auto bg-ground" onPointerDown={lane} onPointerDownCapture={() => { holding.current = true; addEventListener('pointerup', () => { holding.current = false }, { once: true }) }}>
         <div className="relative min-h-full overflow-x-clip" data-empty="1" style={{ width, minWidth: '100%' }}>
           <div className="sticky top-0 z-30 flex h-6 border-b border-line bg-card">
@@ -255,6 +287,9 @@ export function Timeline() {
             </div>
           </div>
           <Playhead px={px} head={head} scroller={scroller} />
+          {part && <div data-testid="cut" className="pointer-events-none absolute inset-y-0 z-20 border-x-2 border-danger bg-danger/15" style={{ left: head + LEFT + part.from * px, width: (part.to - part.from) * px }}>
+            {(['from', 'to'] as const).map((edge) => <span key={edge} role="slider" tabIndex={0} aria-label={edge === 'from' ? 'Start of the part' : 'End of the part'} aria-valuemin={0} aria-valuemax={Math.round(total * 10) / 10} aria-valuenow={Math.round(part[edge] * 10) / 10} aria-valuetext={formatTime(part[edge])} onPointerDown={pull(edge)} onKeyDown={press(edge)}
+              className={cx('pointer-events-auto absolute inset-y-0 w-3 cursor-ew-resize touch-none focus-visible:bg-danger/40', edge === 'from' ? '-left-1.5' : '-right-1.5')} />)}</div>}
           {line !== null && <div className="pointer-events-none absolute inset-y-0 z-20 w-px bg-brand" style={{ left: head + LEFT + line * px }} />}
           {pictures.map((t, i) => row(t.id, <RowHead t={t} first={i === 0} last={i === pictures.length - 1} />, 'h-9', doc.overlays.filter((o) => o.track === t.id).map((o) => {
             const f = FACES[o.kind]

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { measure } from '@/features/assets/storageUse'
+import type { Mark } from '@/features/recording/deck'
 import { Parts } from '@/features/recording/finish'
-import { arrange, buildVideo, cornerPlace, LAYOUTS, newLook, SHAPES, type Take } from '@/features/recording/layouts'
+import { arrange, buildVideo, cornerPlace, LAYOUTS, newLook, onPictures, SHAPES, type Take } from '@/features/recording/layouts'
 import { pieceOf } from '@/features/recording/pieces'
 import { clock, pickMime, timeLeft, whyNot } from '@/features/recording/support'
 
@@ -82,5 +83,30 @@ describe('what the browser can do', () => {
     expect([clock(0), clock(65.9), clock(3725)]).toEqual(['0:00', '1:05', '1:02:05'])
     const MB = 1024 * 1024
     expect(timeLeft(1100 * MB, 0, MB)).toBe(500); expect(timeLeft(50 * MB, 0, MB)).toBe(0); expect(timeLeft(MB, 0, 0)).toBe(Infinity)
+  })
+})
+
+describe('the recording of a presentation', () => {
+  const marks = (...m: [number, string][]): Mark[] => m.map(([at, page]) => ({ at, page, name: page.toUpperCase() })), look = newLook('bubble')
+  const made = (m: Mark[], takes: Take[] = [take({ kind: 'screen', start: 0.1, duration: 20 }), take({ kind: 'camera', start: 0.3, duration: 19.6, sound: 'mic' })]) => buildVideo(look, takes, undefined, { id: 'deck', marks: m })
+  it('is cut where the slides changed, without losing a moment', () => {
+    const v = made(marks([0, 'a'], [5, 'b'], [12, 'c']))
+    expect(v.clips.map((c) => [c.name, c.slide!.page, c.in, c.out])).toEqual([['A', 'a', 0.2, 4.9], ['B', 'b', 4.9, 11.9], ['C', 'c', 11.9, 20]])
+    expect(new Set(v.clips.map((c) => c.id)).size).toBe(3)
+    expect([v.overlays.length, v.audio.length, v.deck]).toEqual([1, 1, { id: 'deck', look }])
+    expect(v.tracks!.map((t) => t.take)).toEqual(['camera', 'mic'])
+  })
+  it('leaves out slides that were only passed by, and a change in the last moment', () => {
+    expect(made(marks([0, 'a'], [5, 'b'], [5.1, 'c'], [5.2, 'd'], [19.95, 'e'])).clips.map((c) => [c.name, c.in])).toEqual([['A', 0.2], ['D', 4.9]])
+    expect(made(marks([0, 'a'], [0.1, 'b'])).clips.map((c) => [c.name, c.in])).toEqual([['B', 0.2]])
+  })
+  it('goes back to a slide as a part of its own', () => { expect(made(marks([0, 'a'], [5, 'b'], [9, 'a'])).clips.map((c) => c.name)).toEqual(['A', 'B', 'A']) })
+  it('can have no marks at all', () => { expect(made([]).clips).toHaveLength(1) })
+  it('starts a slide at its own picture, not just before it', () => {
+    const at = (list: [number, string][], times: number[], from = 0) => onPictures(marks(...list), times, from).map((m) => Math.round(m.at * 1e4) / 1e4)
+    expect(at([[0, 'a'], [3.0435, 'b'], [7.297, 'c']], [0.01, 2.917, 3.046, 3.3, 7.297, 7.5])).toEqual([0, 3.0461, 7.2971])
+    expect(at([[5, 'b']], [4.3, 4.52], 0.5)).toEqual([5.0201])
+    // Without a picture close by, the mark stays where it was.
+    expect(at([[5, 'b']], [4, 6])).toEqual([5]); expect(at([[5, 'b']], [])).toEqual([5])
   })
 })

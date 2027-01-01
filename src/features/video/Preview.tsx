@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Maximize, Pause, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { IconButton } from '@/components/ui'
 import type { VideoClip, VideoDoc, VideoOverlay } from '@/types'
@@ -175,13 +175,17 @@ export function EditorPreview() {
 }
 
 /** Plays a shared video without any editing. */
-export function VideoViewer({ doc, width, height }: { doc: VideoDoc; width: number; height: number }) {
+export function VideoViewer({ doc, width, height, onPlayer }: { doc: VideoDoc; width: number; height: number; onPlayer?: (p: Player | null) => void }) {
   const [player, setP] = useState<Player | null>(null)
   const time = usePlayback((s) => s.time)
   const length = duration(doc)
+  // The same function every time: a new one would build the player again.
+  const tell = useRef(onPlayer)
+  tell.current = onPlayer
+  const ready = useCallback((p: Player | null) => { setP(p); tell.current?.(p) }, [])
   return (
     <div className="flex w-full flex-col items-center gap-4">
-      <div className="grid h-[66dvh] w-full"><VideoCanvas doc={doc} width={width} height={height} onPlayer={setP} /></div>
+      <div className="grid h-[66dvh] w-full"><VideoCanvas doc={doc} width={width} height={height} onPlayer={ready} /></div>
       <div className="flex w-full max-w-xl items-center gap-3 rounded-xl bg-card p-2 shadow-sm"><Transport player={player} length={length} /><input type="range" aria-label="Position" min={0} max={length} step={0.01} value={time} style={{ '--fill': `${length ? (time / length) * 100 : 0}%` } as React.CSSProperties} onChange={(e) => player?.seek(Number(e.target.value))} /><MuteButton player={player} /></div>
     </div>
   )

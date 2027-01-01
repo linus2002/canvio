@@ -118,6 +118,18 @@ describe('the AI service', () => {
     expect(JSON.stringify(w.work.db.all('SELECT * FROM ai_usage'))).not.toContain('Hello')
     await w.stop(); service.server.closeAllConnections(); service.server.close()
   })
+  it('turns speech into captions, and only accepts sound and usable lines', async () => {
+    let answer: Any = { cues: [{ start: 0.5, end: 2, text: 'Hello there' }, { start: 2, end: 3, text: '   ' }] }, got = ''
+    const service = await listen((q, s) => { got = ''; q.on('data', (d) => { got += d }); q.on('end', () => s.end(q.url === '/captions' ? JSON.stringify(answer) : '{}')) })
+    const w = await run({ env: { CANVIO_AI_URL: service.url }, options: { aiPause: 10 } }), a = await Person.join(w, 'Fay')
+    const audio = `data:audio/wav;base64,${Buffer.from('RIFF0000WAVEfmt ').toString('base64')}`
+    expect((await a.post('/ai/captions', { audio })).body).toEqual({ cues: [{ start: 0.5, end: 2, text: 'Hello there' }] })
+    expect(JSON.parse(got)).toEqual({ audio })
+    for (const bad of [undefined, 'hello', 'data:text/html;base64,UklGRg==', 'https://example.com/a.wav', 'data:audio/wav;base64,AAAA']) expect((await a.post('/ai/captions', { audio: bad })).status).toBe(400)
+    for (const odd of [{ cues: 'no' }, { cues: [{ start: 'a', end: 1, text: 'x' }] }, { cues: [{ start: -1, end: 1, text: 'x' }] }, {}]) { answer = odd; expect((await a.post('/ai/captions', { audio })).status).toBe(502) }
+    expect((await new Person(w).post('/ai/captions', { audio })).status).toBe(401)
+    await w.stop(); service.server.closeAllConnections(); service.server.close()
+  })
   it('is simply off when there is none', async () => {
     const a = await Person.join(at, 'Eli')
     expect((await a.get('/ai')).body.on).toBe(false); expect((await a.post('/ai/text', { task: 'write', prompt: 'x' })).status).toBe(409)
