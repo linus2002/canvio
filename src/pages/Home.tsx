@@ -30,27 +30,8 @@ function Section({ title, to, link, children }: { title: string; to?: string; li
   )
 }
 
-/** Each opens a studio's start page, with blank sizes, templates, earlier projects and import. */
-function StudioGrid() {
-  return (
-    <nav aria-label="Studios" className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 xl:grid-cols-6">
-      {STUDIOS.map((s) => (
-        <Link key={s.id} to={`/studio/${s.id}`} className="group flex flex-col rounded-2xl bg-ground px-3.5 pb-4 pt-4 transition-shadow duration-200 hover:shadow-lift">
-          <img src={studioPicture(s)} alt="" width={88} height={88} loading="lazy" decoding="async" className="mx-auto size-20 transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:transform-none sm:size-22" />
-          <span className="mt-3 text-[11px] font-medium" style={{ color: s.ink }}>{s.name}</span>
-          <span className="mt-0.5 text-balance text-[13px] font-semibold leading-snug">{s.title}</span>
-          <span className="mt-1 text-[11px] leading-normal text-soft">{s.line}</span>
-        </Link>
-      ))}
-    </nav>
-  )
-}
-
-/** Each opens a blank page of that size. The objects have the shape of the format they stand for. */
-function SizeShelf() {
-  const go = useNavigate()
-  const setCreateOpen = useUi((s) => s.setCreateOpen)
-  // The row has no scrollbar, so the arrows are the way along it for a plain mouse.
+/** A row that runs off the screen. It has no scrollbar, so the arrows are the way along it for a plain mouse. */
+function Shelf({ title, what, className, children }: { title: string; what: string; className: string; children: ReactNode }) {
   const row = useRef<HTMLUListElement>(null)
   const [ends, setEnds] = useState({ start: true, end: false })
   const look = () => {
@@ -62,25 +43,60 @@ function SizeShelf() {
   useEffect(() => { look(); window.addEventListener('resize', look); return () => window.removeEventListener('resize', look) }, [])
   const slide = (way: 1 | -1) => row.current?.scrollBy({ left: way * row.current.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   return (
-    <div className="-mx-4 mt-10 border-b border-line sm:-mx-8">
+    <>
       <div className="mb-3 flex items-center justify-between px-4 sm:px-8">
-        <h2 className="text-base font-semibold">Start from a size</h2>
+        <h2 className="text-base font-semibold">{title}</h2>
         <div className="flex gap-1">
-          <IconButton icon={ChevronLeft} label="Earlier sizes" disabled={ends.start} onClick={() => slide(-1)} />
-          <IconButton icon={ChevronRight} label="More sizes" disabled={ends.end} onClick={() => slide(1)} />
+          <IconButton icon={ChevronLeft} label={`Earlier ${what}`} disabled={ends.start} onClick={() => slide(-1)} />
+          <IconButton icon={ChevronRight} label={`More ${what}`} disabled={ends.end} onClick={() => slide(1)} />
         </div>
       </div>
-      <ul ref={row} onScroll={look} className="flex gap-2.5 overflow-x-auto px-4 pb-5 [scrollbar-width:none] sm:gap-3 sm:px-8 [&::-webkit-scrollbar]:hidden">
+      <ul ref={row} onScroll={look} className={`gap-2.5 overflow-x-auto px-4 pb-5 [scrollbar-width:none] sm:gap-3 sm:px-8 [&::-webkit-scrollbar]:hidden ${className}`}>{children}</ul>
+    </>
+  )
+}
+
+const LIFT = 'transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:transform-none'
+
+/** Two rows of wide cards. Part of the next column always shows, so it is clear that there is more. */
+function StudioShelf() {
+  const half = Math.ceil(STUDIOS.length / 2)
+  return (
+    <nav aria-label="Studios" className="-mx-4 mt-6 sm:-mx-8">
+      <Shelf title="Choose a studio" what="studios" className="grid auto-cols-[calc(100%/1.15)] grid-flow-col grid-rows-2 sm:auto-cols-[calc(100%/1.9)] lg:auto-cols-[calc(100%/2.5)] xl:auto-cols-[calc(100%/3.5)]">
+        {STUDIOS.map((s, i) => (
+          <li key={s.id} className="flex min-w-0" style={{ gridRow: i < half ? 1 : 2, gridColumn: (i % half) + 1 }}>
+            <Link to={`/studio/${s.id}`} className="group flex w-full items-center gap-4 rounded-2xl bg-ground px-5 py-4 transition-shadow duration-200 hover:shadow-lift">
+              <img src={studioPicture(s)} alt="" width={72} height={72} loading="lazy" decoding="async" className={`size-18 shrink-0 ${LIFT}`} />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold leading-snug" style={{ color: s.ink }}>{s.name}</span>
+                <span className="mt-1 block text-[11px] leading-normal text-soft">{s.line}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </Shelf>
+    </nav>
+  )
+}
+
+/** Each opens a blank page of that size. The objects have the shape of the format they stand for. */
+function SizeShelf() {
+  const go = useNavigate()
+  const setCreateOpen = useUi((s) => s.setCreateOpen)
+  return (
+    <div className="-mx-4 mt-5 border-b border-line sm:-mx-8">
+      <Shelf title="Start from a size" what="sizes" className="flex">
         {CATEGORIES.map((c) => (
           <li key={c.id} className="flex shrink-0">
             <button type="button" title={c.hint} onClick={() => (c.id === 'custom' ? setCreateOpen(true) : void startBlank(go, c.id))} className="group flex w-32 flex-col items-center rounded-2xl bg-ground px-2.5 pb-3.5 pt-3.5 text-center transition-shadow duration-200 hover:shadow-lift">
-              <img src={`/brand/sizes/${c.id}.webp`} alt="" width={80} height={80} loading="lazy" decoding="async" className="size-20 transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:transform-none" />
+              <img src={`/brand/sizes/${c.id}.webp`} alt="" width={80} height={80} loading="lazy" decoding="async" className={`size-20 ${LIFT}`} />
               <span className="mt-2.5 text-balance text-[13px] font-semibold leading-snug">{c.name}</span>
               <span className="mt-0.5 text-[11px] text-soft">{c.size}</span>
             </button>
           </li>
         ))}
-      </ul>
+      </Shelf>
     </div>
   )
 }
@@ -121,7 +137,7 @@ export function Home() {
         </form>
       </div>
 
-      <StudioGrid />
+      <StudioShelf />
       <SizeShelf />
 
       {live.length > 0 ? (
