@@ -1,10 +1,10 @@
 import { useWork } from '@/stores/work'
 import { useTeam } from '@/stores/workspace'
 import { ActivityList } from '@/features/online/happenings'
-import { ArrowRight, Search } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { ArrowRight, ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Button } from '@/components/ui'
+import { Button, IconButton } from '@/components/ui'
 import { brandArtUrl } from '@/editor/elements/art'
 import { startBlank } from '@/features/projects/actions'
 import { DesignGrid } from '@/features/projects/DesignCard'
@@ -50,10 +50,27 @@ function StudioGrid() {
 function SizeShelf() {
   const go = useNavigate()
   const setCreateOpen = useUi((s) => s.setCreateOpen)
+  // The row has no scrollbar, so the arrows are the way along it for a plain mouse.
+  const row = useRef<HTMLUListElement>(null)
+  const [ends, setEnds] = useState({ start: true, end: false })
+  const look = () => {
+    const el = row.current
+    if (!el) return
+    const start = el.scrollLeft < 2, end = el.scrollLeft + el.clientWidth > el.scrollWidth - 2
+    setEnds((was) => (was.start === start && was.end === end ? was : { start, end }))
+  }
+  useEffect(() => { look(); window.addEventListener('resize', look); return () => window.removeEventListener('resize', look) }, [])
+  const slide = (way: 1 | -1) => row.current?.scrollBy({ left: way * row.current.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   return (
     <div className="-mx-4 mt-10 border-b border-line sm:-mx-8">
-      <h2 className="mb-3 px-4 text-base font-semibold sm:px-8">Start from a size</h2>
-      <ul className="thin-scroll flex gap-2.5 overflow-x-auto px-4 pb-5 sm:gap-3 sm:px-8">
+      <div className="mb-3 flex items-center justify-between px-4 sm:px-8">
+        <h2 className="text-base font-semibold">Start from a size</h2>
+        <div className="flex gap-1">
+          <IconButton icon={ChevronLeft} label="Earlier sizes" disabled={ends.start} onClick={() => slide(-1)} />
+          <IconButton icon={ChevronRight} label="More sizes" disabled={ends.end} onClick={() => slide(1)} />
+        </div>
+      </div>
+      <ul ref={row} onScroll={look} className="flex gap-2.5 overflow-x-auto px-4 pb-5 [scrollbar-width:none] sm:gap-3 sm:px-8 [&::-webkit-scrollbar]:hidden">
         {CATEGORIES.map((c) => (
           <li key={c.id} className="flex shrink-0">
             <button type="button" title={c.hint} onClick={() => (c.id === 'custom' ? setCreateOpen(true) : void startBlank(go, c.id))} className="group flex w-32 flex-col items-center rounded-2xl bg-ground px-2.5 pb-3.5 pt-3.5 text-center transition-shadow duration-200 hover:shadow-lift">
