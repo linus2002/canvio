@@ -10,6 +10,7 @@ The code is in `src/features/interactive`. The player, `shared/player.mjs`, has 
 | --- | --- |
 | `src/types/play.ts`, `shared/play.mjs` | The shape of everything below, and the settings of a project |
 | `starts.ts`, `kits.ts`, `pieces.ts` | Starting a project, and ready-made pieces |
+| `templates.ts`, `TemplateShelf.tsx` | Ready-made projects, and finding, trying and using them |
 | `deeds.ts`, `InteractInspector.tsx` | What an element does, and choosing it |
 | `ask.ts`, `AskInspector.tsx` | Questions and the other blocks, and their settings |
 | `block.ts`, `sheet.ts` | Draws a block on the canvas, in pictures and in PDFs |
@@ -20,6 +21,12 @@ The code is in `src/features/interactive`. The player, `shared/player.mjs`, has 
 | `server/play` | The published page, the answers and the counts |
 
 **Storage.** Actions (`act`), `startHidden` and blocks (`block`) are part of an element. A popup is a page with `popup`. Sections are a name on a page. Settings of the whole project are in `play`. So saving, undo, versions, copies and live editing treat them like everything else.
+
+## Templates
+
+There are 13 templates, one for each kind: business presentations, quizzes, product demonstrations, infographics, company profiles, training, online learning, events, product catalogs, portfolios, surveys, assessments and marketing. Each is a whole project whose buttons, paths, popups, questions and results work. The play button tries one without making a project, and the heart keeps it under **Your favorites**.
+
+A template is a function in `templates.ts` that builds its pages, with new ids each time. `tests/unit/play-templates.test.ts` refuses one with a button that leads nowhere, a page nobody can reach or a drawing that does not exist.
 
 ## Actions
 

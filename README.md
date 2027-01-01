@@ -13,6 +13,7 @@ A creative suite that runs in the browser. Projects and files are saved in the b
 | Spreadsheet | `/sheet/:id`, all of them at `/sheets` | XLSX, CSV, PDF, PNG, web table |
 | Email | `/email/:id`, all of them at `/emails` | HTML, ZIP with pictures, test message (EML), pictures |
 | Print | `/design/:id`, all products at `/print` | Print-ready PDF in inks, PNG, JPG, SVG, package for the print shop |
+| Interactive | `/design/:id`, all of them at `/interactive` | A page with its own address, a web page (HTML), a ZIP for a website, and the formats of a design without the interaction |
 
 Every project can also be saved as a `.canvio` file that includes its media and fonts.
 
@@ -59,6 +60,7 @@ On phones and tablets you can open, view, comment and make simple edits. Use a c
 | [SHEETS.md](docs/SHEETS.md) | How spreadsheets work, functions, Excel files, limits |
 | [EMAIL.md](docs/EMAIL.md) | How emails are made, fields, sending services, what mailboxes do with them |
 | [PRINT.md](docs/PRINT.md) | Print products, colours, the check, print files and their limits |
+| [INTERACTIVE.md](docs/INTERACTIVE.md) | Actions, questions, publishing, answers, privacy and limits |
 | [SOCIAL.md](docs/SOCIAL.md) | Connecting social platforms, what works where, how posts are sent |
 | [STORAGE.md](docs/STORAGE.md) | Where files are kept, uploads, clean-up |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Installing, updating, going back, watching |
@@ -175,6 +177,7 @@ src/features/documents/      Document Studio
 src/features/sheets/         Sheets: engine, grid, charts, files, templates
 src/features/email/          Email Studio: blocks, templates, checks, downloads
 src/features/print/          Print: products, colours, check, previews, PDF
+src/features/interactive/    Interactive: actions, questions, templates, preview, publishing, results
 src/features/transfer/       sending elements and pages to another project
 src/features/discover/       Elements library: search, suggestions, sources, saved lists, credits
 src/features/library-admin/  looking after the shared collection

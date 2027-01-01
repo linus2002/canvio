@@ -41,6 +41,8 @@ files/incoming/    uploads that are still arriving
 | File details | Database, `assets` | Until deleted |
 | File bytes and thumbnails | `files/` | Until nothing points to them |
 | Shared elements | Facts in the database, `library_items`. Files in `files/` | Until an administrator deletes them |
+| Published interactive projects | Pages in the database, `plays`. Pictures, sound and video in `files/` | Until the page or its project is deleted |
+| Files sent with an answer | `files/`, listed in `play_uploads` | As long as the answer, which the owner of the project decides |
 | Unfinished uploads | `files/incoming/` | One day |
 | Exports | Not stored on the server. They are made in the browser, and can be kept in the media library | |
 

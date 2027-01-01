@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { play, type PlayHandle, type Show } from '@shared/player.mjs'
 import { Button, IconButton, Menu, MenuItem, Spinner } from '@/components/ui'
 import { useEditor } from '@/stores/editor'
+import type { PageDoc, PlaySpec } from '@/types'
 import { toast } from '@/stores/ui'
 import { cx, downloadBlob, errorMessage, formatBytes } from '@/utils'
 import { compile, type Compiled } from './compile'
@@ -37,8 +38,11 @@ function Player({ show, files, screen, start, turn }: { show: Show; files: Recor
   </div>
 }
 
-export default function PlayDialog({ onClose }: { onClose: () => void }) {
-  const [{ title, pages, pageId, base }] = useState(() => useEditor.getState()), [screen, setScreen] = useState<Screen>('desktop'), [busy, setBusy] = useState(''), [done, setDone] = useState(0), [bad, setBad] = useState<string | null>(null)
+/** Something to try that is not open in the editor. */
+export interface Sample { title: string; pages: PageDoc[]; base: { width: number; height: number; play?: PlaySpec }; onUse: () => void }
+
+export default function PlayDialog({ onClose, sample }: { onClose: () => void; sample?: Sample }) {
+  const [{ title, pages, pageId, base }] = useState(() => (sample ? { ...sample, pageId: null } : useEditor.getState())), [screen, setScreen] = useState<Screen>('desktop'), [busy, setBusy] = useState(''), [done, setDone] = useState(0), [bad, setBad] = useState<string | null>(null)
   const [work, setWork] = useState<(Compiled & { missing: string[] }) | null>(null), [from, setFrom] = useState<{ start?: string; turn: number }>({ turn: 0 }), dialog = useRef<HTMLDivElement>(null)
   const open = useMemo(() => openEnds(pages).length, [pages])
   useEffect(() => {
@@ -77,11 +81,13 @@ export default function PlayDialog({ onClose }: { onClose: () => void }) {
         <IconButton icon={RotateCcw} label="Start again" disabled={!work} onClick={() => setFrom((f) => ({ start: undefined, turn: f.turn + 1 }))} />
         {here && !here.popup && <IconButton icon={MapPin} label="Start from the page you are on" disabled={!work} className="hidden sm:inline-grid" onClick={() => setFrom((f) => ({ start: pageId!, turn: f.turn + 1 }))} />}
         <IconButton icon={Expand} label="Full screen" className="hidden sm:inline-grid" onClick={() => void dialog.current!.requestFullscreen?.().catch(() => toast('This browser cannot fill the screen', 'error'))} />
+        {sample ? <Button size="sm" variant="primary" className="h-9" onClick={sample.onUse}>Use<span className="-ml-0.5 hidden sm:inline">this template</span></Button> : <>
         <Menu width={270} trigger={({ open: o, toggle }) => <Button size="sm" className="h-9" icon={Download} aria-label="Download" aria-expanded={o} disabled={!work || !!busy} onClick={toggle}><span className="hidden sm:inline">Download</span></Button>}>
           <MenuItem icon={Download} onSelect={() => void save('html')}>{`One web page (.html${work ? `, ${formatBytes(Math.round(weight * 1.34))}` : ''})`}</MenuItem>
           <MenuItem icon={Link} onSelect={() => void save('zip')}>{`For a website (.zip${work ? `, ${formatBytes(weight)}` : ''})`}</MenuItem>
         </Menu>
         <Button size="sm" variant="primary" className="h-9" icon={Globe} aria-label="Publish" onClick={() => useEditor.setState({ dialog: 'publish' })}><span className="hidden sm:inline">Publish</span></Button>
+        </>}
         <IconButton icon={X} label="Close preview" onClick={onClose} />
       </header>
       {(open > 0 || !!work?.missing.length || weight > BIG) && <p role="status" className="flex items-center gap-2 bg-[#3a2300] px-4 py-2 text-[13px] text-[#ffdf9e]"><TriangleAlert size={15} className="shrink-0" />{[open > 0 && `${open} ${open === 1 ? 'interaction is' : 'interactions are'} not finished and will do nothing.`, work?.missing.length && `Missing from your library: ${work.missing.join(', ')}.`, weight > BIG && 'This is a lot to load on a phone. Shorter videos or fewer pages help.'].filter(Boolean).join(' ')}</p>}

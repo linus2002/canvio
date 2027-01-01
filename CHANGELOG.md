@@ -13,6 +13,8 @@
 - Collected answers: marked on the server, stored encrypted, deleted after the time you choose, with an optional tick box for agreement and a last day. People get a reference to have their answers deleted with.
 - Results for each project: visits, how many reached the end, scores, what was opened and pressed, a summary per question, every single answer, and a table to download. Visits are counted without cookies, names or internet addresses.
 - A question that asks for files, and a ready-made start for a form in steps.
+- 13 interactive templates, one for each kind from business presentations to marketing. Try one before using it, search them, and keep favourites.
+- Pictures of their own for the quiz, form and lesson starts.
 
 ### Changed
 - The database gains the tables for published pages and their answers (step 9). Make a backup before updating, as always.

@@ -45,7 +45,7 @@ React 19, TypeScript, Vite, Tailwind CSS, Zustand, React Router and Fabric.js.
 | `video` | Video Studio | By one person at a time |
 | `email` | Email Studio, see [EMAIL.md](EMAIL.md) | By one person at a time |
 
-**Print** is not a kind of its own. It is a design with print settings, see [PRINT.md](PRINT.md).
+**Print** is not a kind of its own. It is a design with print settings, see [PRINT.md](PRINT.md). **Interactive** is a design with actions, questions and settings for the player, see [INTERACTIVE.md](INTERACTIVE.md).
 
 **Themes.** Screens use named colours such as `bg-card` and `text-ink`, which `src/index.css` sets for light and dark. `src/services/theme.ts` keeps the choice in this browser. What people make keeps its own colours, so pages, documents, cells and emails never use those names.
 
@@ -82,6 +82,12 @@ Plain Node: no framework, and `ws` and `yjs` as its only packages.
 | --- | --- |
 | `index.mjs` | Prices and orders, and their rules, see [PRINT.md](PRINT.md#print-companies) |
 | `providers.mjs` | One object per print company. There is none yet |
+
+| File in `server/play` | Does |
+| --- | --- |
+| `index.mjs` | Publishing, answers, counts, results and their rules, see [INTERACTIVE.md](INTERACTIVE.md#publishing) |
+| `page.mjs` | The published page at `/p/…`, with its own strict security headers |
+| `visitor.js` | The only script of that page, next to the player |
 
 `npm run dev` and `npm run preview` run the same workspace code inside Vite.
 
