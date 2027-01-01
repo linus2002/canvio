@@ -1,6 +1,6 @@
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, CaseSensitive, CopyPlus, Crop, FlipHorizontal2, FlipVertical2, Group, Italic, List, ListOrdered, Lock, LockOpen, Minus, Move,
-  CornerDownRight, PaintBucket, PenLine, StickyNote, Type, Plus, Spline, Scissors, SlidersHorizontal, Sparkles, Strikethrough, Trash2, Underline, Ungroup, WandSparkles, Zap, Blend, ArrowRightFromLine, ArrowLeftFromLine, SquareRoundCorner, ChartColumn, Shapes, Replace, RotateCcw, RotateCw, Settings2,
+  CornerDownRight, MousePointerClick, PaintBucket, PenLine, StickyNote, Type, Plus, Spline, Scissors, SlidersHorizontal, Sparkles, Strikethrough, Trash2, Underline, Ungroup, WandSparkles, Zap, Blend, ArrowRightFromLine, ArrowLeftFromLine, SquareRoundCorner, ChartColumn, Shapes, Replace, RotateCcw, RotateCw, Settings2,
 } from 'lucide-react'
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Button, IconButton, Menu, MenuItem, NumberField, Popover, Segmented, Slider, type IconType } from '@/components/ui'
@@ -179,7 +179,7 @@ const Tools = ({ children, roomy }: { children: ReactNode; roomy?: boolean }) =>
 
 export function ContextBar() {
   const s = useEditor((x) => x.selection)
-  const tool = useEditor((x) => x.tool), board = useEditor((x) => x.kind === 'whiteboard')
+  const tool = useEditor((x) => x.tool), board = useEditor((x) => x.kind === 'whiteboard'), plays = useEditor((x) => !!x.base.play)
   useEffect(() => { trail = null }, [s?.ids.join()])
   if (!s) return <Tools roomy>{tool === 'select' ? (board ? <BoardTools /> : <PageTools />) : <><span className="text-[13px] text-soft">{tool === 'background' ? 'Editing the background. Elements stay put until you are done.' : tool === 'eraser' ? 'Drag over strokes to erase them.' : tool === 'hand' ? 'Drag to move around the page.' : tool === 'connector' ? 'Drag from one element to another to connect them.' : 'Draw on the page. Press Escape when you are done.'}</span><Button size="sm" className="ml-3" onClick={() => { editor().setTool('select'); if (useEditor.getState().inspector === 'background') useEditor.setState({ inspector: null }) }}>Done</Button></>}</Tools>
   const ed = editor()
@@ -202,6 +202,7 @@ export function ContextBar() {
         </Popover>
         {s.kind !== 'text' && <Tool icon={WandSparkles} label="Shadow" onClick={() => toggleInspector('effects')} />}
         {!board && <Tool icon={Zap} label="Animate" onClick={() => toggleInspector('animate')} />}
+        {plays && <Tool icon={MousePointerClick} label="Interact" onClick={() => toggleInspector('interact')} />}
         <Tool icon={Move} label="Position" onClick={() => toggleInspector('position')} />
         {s.kind !== 'text' && !s.connector && !s.inCell && <Menu width={200} trigger={({ open, toggle }) => <Tool icon={RotateCw} label="Flip and rotate" aria-expanded={open} onClick={toggle} />}>
           <MenuItem icon={FlipVertical2} onSelect={() => ed.flip('x')}>Flip horizontally</MenuItem>

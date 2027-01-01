@@ -180,7 +180,7 @@ export async function putOnline(id: string, teamId: string | null = null, onProg
   const ready: DesignContent = isLiveKind(d.kind) && !content.sheet ? { ...content, pages: await plainPages(content) } : content
   const comments = (await storage.list<CommentThread>('comments')).filter((c) => c.designId === id)
   const card = await api<ProjectCard>('POST', '/projects', {
-    id, title: d.title, kind: d.kind, categoryId: d.categoryId, width: d.width, height: d.height, pageCount: d.pageCount, createdAt: d.createdAt, isTemplate: !!d.isBrandTemplate, teamId, content: { pages: ready.pages, video: ready.video, document: ready.document, sheet: ready.sheet, email: ready.email, print: ready.print }, comments,
+    id, title: d.title, kind: d.kind, categoryId: d.categoryId, width: d.width, height: d.height, pageCount: d.pageCount, createdAt: d.createdAt, isTemplate: !!d.isBrandTemplate, teamId, content: { pages: ready.pages, video: ready.video, document: ready.document, sheet: ready.sheet, email: ready.email, print: ready.print, play: ready.play }, comments,
   })
   const next = await takeCard({ ...card, media: d.media ?? [] })
   for (const c of comments) await storage.remove('comments', c.id)
@@ -220,7 +220,7 @@ setOnline({
     if (here && waiting?.dirty) { if (waiting.rev !== undefined) revs.set(d.id, waiting.rev); return here }
     try {
       const { rev, content } = await api<{ rev: number; content: Omit<DesignContent, 'id'> }>('GET', `/projects/${d.id}/content`)
-      const fresh: DesignContent = { pages: content.pages ?? [], ...(content.video ? { video: content.video } : {}), ...(content.document ? { document: content.document } : {}), ...(content.sheet ? { sheet: content.sheet } : {}), ...(content.email ? { email: content.email } : {}), ...(content.print ? { print: content.print } : {}), id: d.id, rev }
+      const fresh: DesignContent = { pages: content.pages ?? [], ...(content.video ? { video: content.video } : {}), ...(content.document ? { document: content.document } : {}), ...(content.sheet ? { sheet: content.sheet } : {}), ...(content.email ? { email: content.email } : {}), ...(content.print ? { print: content.print } : {}), ...(content.play ? { play: content.play } : {}), id: d.id, rev }
       await getFiles(d.id).catch(() => undefined)
       await storage.put('contents', fresh)
       revs.set(d.id, rev)

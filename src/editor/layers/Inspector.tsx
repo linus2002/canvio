@@ -22,6 +22,7 @@ import { toast } from '@/stores/ui'
 import type { ChartSpec, Easing, ElementAnimation, ImageAdjustments, Keyframe, LoopAnimation, PageDoc } from '@/types'
 import { cx } from '@/utils'
 import { normalizeHex, parseColor, withAlpha } from '@/utils/color'
+import InteractInspector from '@/features/interactive/InteractInspector'
 import { PrintPanel } from '@/features/print/PrintPanel'
 import { DECIMALS, STEPS, pageToUnit, unitToPage } from '@/features/print/units'
 import { LayersPanel } from './LayersPanel'
@@ -232,7 +233,7 @@ function Notes() {
   return <><p className="mb-2 text-[13px] text-soft">Notes for {pageName(page, useEditor.getState().pages.indexOf(page))}. You see them while presenting; the audience does not.</p><textarea aria-label="Speaker notes" className="field min-h-64 resize-y" placeholder="What do you want to say here?" value={page.notes} onChange={(e) => editor().patchPage(page.id, { notes: e.target.value })} /></>
 }
 
-const TITLES: Record<InspectorId, string> = { layers: 'Layers', position: 'Position', effects: 'Effects', adjust: 'Edit photo', animate: 'Animate', chart: 'Chart', comments: 'Comments', notes: 'Speaker notes', background: 'Background', print: 'Print', page: 'Page settings' }
+const TITLES: Record<InspectorId, string> = { layers: 'Layers', position: 'Position', effects: 'Effects', adjust: 'Edit photo', animate: 'Animate', chart: 'Chart', comments: 'Comments', notes: 'Speaker notes', background: 'Background', interact: 'Interact', print: 'Print', page: 'Page settings' }
 
 export function Inspector() {
   const { inspector: id, selection: s, designId, pages, pageId, loading } = useEditor(useShallow((x) => ({ inspector: x.inspector, selection: x.selection, designId: x.designId, pages: x.pages, pageId: x.pageId, loading: x.loading })))
@@ -244,6 +245,7 @@ export function Inspector() {
       case 'background': return <BackgroundPanel />
       case 'page': return <PageSettings page={page} />
       case 'print': return <PrintPanel />
+      case 'interact': return <InteractInspector />
       case 'position': return s ? <Position s={s} /> : <Hint>Select an element to place it precisely</Hint>
       case 'effects': return s ? <Effects s={s} /> : <Hint>Select an element to add an effect</Hint>
       case 'adjust': return s?.image ? <Adjust s={s} /> : <Hint>Select a photo to edit it</Hint>

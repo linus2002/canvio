@@ -1,6 +1,7 @@
 /** Core document model. Everything here is plain JSON, except the Blobs held by assets and thumbnails. */
 
 import type { SourceInfo } from '@/features/discover/types'
+import type { BlockSpec, Interaction, PlaySpec, PopupSpec } from './play'
 import type { PrintSpec } from './print'
 
 export interface GradientStop {
@@ -98,7 +99,7 @@ export interface ImageAdjustments {
 }
 
 export type ObjectKind =
-  | 'text' | 'shape' | 'line' | 'image' | 'frame' | 'chart' | 'graphic' | 'drawing' | 'group'
+  | 'text' | 'shape' | 'line' | 'image' | 'frame' | 'chart' | 'graphic' | 'drawing' | 'group' | 'block'
 
 export type LineCap = 'none' | 'arrow' | 'dot'
 
@@ -117,6 +118,8 @@ export interface CardSpec {
   /** Space around the words, and the least height, in page units. */
   pad: number
   height: number
+  /** Keeps the corners round at any width, in page units. Without it the shape is stretched to fit. */
+  corner?: number
 }
 
 export type ConnectorRoute = 'straight' | 'elbow' | 'curved'
@@ -162,6 +165,11 @@ export interface CustomProps {
   cell?: [number, number, number, number]
   /** The outside library it came from, for credits. */
   source?: SourceInfo
+  /** What it does in an interactive project. */
+  act?: Interaction[]
+  /** Out of sight until something shows it. The editor always shows it. */
+  startHidden?: boolean
+  block?: BlockSpec
 }
 
 /** How the photos of a collage page are laid out. */
@@ -198,6 +206,10 @@ export interface PageDoc {
   locked?: boolean
   /** Only for a page that differs from the rest of the design. */
   size?: { width: number; height: number }
+  /** Opens on top of other pages, and is not one of the pages people go through. */
+  popup?: PopupSpec
+  /** The lesson or chapter it belongs to. */
+  section?: string
 }
 
 /** Which editor a project opens in. Presentations, collages and other page designs are all `design`. */
@@ -280,6 +292,8 @@ export interface DesignContent {
   email?: EmailDoc
   /** Set for designs that are made to be printed. */
   print?: PrintSpec
+  /** Set for interactive projects. */
+  play?: PlaySpec
   /** Which version of an online project this copy is. */
   rev?: number
   /** Changes with every save, so one tab notices what another one stored. */
@@ -742,4 +756,5 @@ export interface EmailDoc {
   people?: { id: string; sheet: string; match: Record<string, string> }
 }
 
+export type * from './play'
 export type * from './print'

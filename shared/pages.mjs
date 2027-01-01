@@ -7,6 +7,7 @@
  * Every property is its own entry, so two people changing different things on one element both keep
  * their change. `z` holds the order as a sortable string, so moving one thing never rewrites the rest.
  */
+import { cleanPlay } from './play.mjs'
 import { cleanPrint } from './print.mjs'
 import * as Y from 'yjs'
 
@@ -194,19 +195,20 @@ export function equal(a, b) {
 
 export function readMeta(doc) {
   const m = doc.getMap('meta')
-  const print = readPrint(m.get('print'))
-  return { title: String(m.get('title') ?? 'Untitled'), width: Number(m.get('width')) || 1080, height: Number(m.get('height')) || 1080, ...(print ? { print } : {}) }
+  const print = readSpec(m.get('print'), cleanPrint), play = readSpec(m.get('play'), cleanPlay)
+  return { title: String(m.get('title') ?? 'Untitled'), width: Number(m.get('width')) || 1080, height: Number(m.get('height')) || 1080, ...(print ? { print } : {}), ...(play ? { play } : {}) }
 }
-/** Print settings are one value, kept as text. What is not valid counts as none. */
-function readPrint(text) { try { return text ? cleanPrint(JSON.parse(text)) : null } catch { return null } }
+/** Print and interactive settings are one value each, kept as text. What is not valid counts as none. */
+const SPECS = { print: cleanPrint, play: cleanPlay }
+function readSpec(text, clean) { try { return text ? clean(JSON.parse(text)) : null } catch { return null } }
 export function writeMeta(doc, patch, origin) {
-  doc.transact(() => { const m = doc.getMap('meta'); for (const [k, x] of Object.entries(patch)) { const v = k === 'print' && x !== undefined ? (x ? JSON.stringify(cleanPrint(x)) : '') : x; if (v !== undefined && (m.get(k) ?? (k === 'print' ? '' : undefined)) !== v) m.set(k, v) } }, origin)
+  doc.transact(() => { const m = doc.getMap('meta'); for (const [k, x] of Object.entries(patch)) { const clean = SPECS[k], v = clean && x !== undefined ? (x ? JSON.stringify(clean(x)) : '') : x; if (v !== undefined && (m.get(k) ?? (clean ? '' : undefined)) !== v) m.set(k, v) } }, origin)
 }
 
 /** A new shared document holding these pages. */
 export function seed(content) {
   const doc = new Y.Doc()
-  writeMeta(doc, { title: content.title, width: content.width, height: content.height, print: content.print })
+  writeMeta(doc, { title: content.title, width: content.width, height: content.height, print: content.print, play: content.play })
   writePages(doc, [], content.pages)
   return doc
 }

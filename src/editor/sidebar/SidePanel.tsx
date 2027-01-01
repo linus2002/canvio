@@ -1,5 +1,5 @@
 import { Guard } from '@/components/ui/Guard'
-import { Blocks, ChartPie, ChevronLeft, ChevronRight, FolderOpen, LayoutGrid, StickyNote, LayoutTemplate, Palette, PenLine, Shapes, Type, Upload, X } from 'lucide-react'
+import { Blocks, ChartPie, ChevronLeft, ChevronRight, FolderOpen, LayoutGrid, StickyNote, LayoutTemplate, MousePointerClick, Palette, PenLine, Shapes, Type, Upload, X } from 'lucide-react'
 import { Suspense, lazy, useRef } from 'react'
 import { IconButton, Spinner, type IconType } from '@/components/ui'
 import { editorOrNull } from '@/editor/canvas/EditorController'
@@ -11,6 +11,7 @@ const PANELS: { id: PanelId; label: string; icon: IconType; view: React.LazyExot
   { id: 'board', label: 'Board', icon: StickyNote, view: lazy(() => import('./BoardPanel')) },
   { id: 'collage', label: 'Collage', icon: LayoutGrid, view: lazy(() => import('./CollagePanel')) },
   { id: 'infographic', label: 'Blocks', icon: ChartPie, view: lazy(() => import('./InfographicPanel')) },
+  { id: 'interact', label: 'Interact', icon: MousePointerClick, view: lazy(() => import('./InteractPanel')) },
   { id: 'design', label: 'Design', icon: LayoutTemplate, view: lazy(() => import('./DesignPanel')) },
   { id: 'elements', label: 'Elements', icon: Shapes, view: lazy(() => import('./ElementsPanel')) },
   { id: 'text', label: 'Text', icon: Type, view: lazy(() => import('./TextPanel')) },
@@ -22,7 +23,8 @@ const PANELS: { id: PanelId; label: string; icon: IconType; view: React.LazyExot
 ]
 
 /** Each studio opens with its own tools first, on top of the shared ones. */
-const OWN: Partial<Record<PanelId, (kind: string, category: string) => boolean>> = {
+const OWN: Partial<Record<PanelId, (kind: string, category: string, plays: boolean) => boolean>> = {
+  interact: (_, __, plays) => plays,
   board: (kind) => kind === 'whiteboard',
   collage: (_, category) => category === 'collage',
   infographic: (kind, category) => category === 'infographic' || category === 'presentation' || kind === 'whiteboard',
@@ -47,10 +49,10 @@ function Edge() {
 
 export function SidePanel() {
   const width = useMemory((s) => s.width), last = useRef<PanelId>('elements')
-  const panel = useEditor((s) => s.panel), covered = useEditor((s) => s.inspector !== null), kind = useEditor((s) => s.kind), category = useEditor((s) => s.categoryId)
-  const shown = PANELS.filter((p) => OWN[p.id]?.(kind, category) ?? true)
+  const panel = useEditor((s) => s.panel), covered = useEditor((s) => s.inspector !== null), kind = useEditor((s) => s.kind), category = useEditor((s) => s.categoryId), plays = useEditor((s) => !!s.base.play)
+  const shown = PANELS.filter((p) => OWN[p.id]?.(kind, category, plays) ?? true)
   if (category === 'presentation' || kind === 'whiteboard') shown.sort((a, b) => Number(a.id === 'infographic') - Number(b.id === 'infographic'))
-  const current = PANELS.find((p) => p.id === panel)
+  const current = PANELS.find((p) => p.id === panel && (p.id !== 'interact' || plays))
   if (panel) last.current = panel
   const pick = (id: PanelId) => {
     if (panel === 'draw' && id !== 'draw') editorOrNull()?.setTool('select')

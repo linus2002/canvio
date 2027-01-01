@@ -3,12 +3,12 @@ import { uid } from '@/utils'
 
 export const NOTE_COLORS = ['#FFE88A', '#FFC9EC', '#DCC8FF', '#BFE3FF', '#C4F0D3', '#FFD2AE']
 
-interface CardLook { shape?: string; fill?: string; stroke?: string; strokeWidth?: number; color?: string; size?: number; weight?: number; width?: number; height?: number; pad?: number; name?: string }
+interface CardLook { shape?: string; fill?: string; stroke?: string; strokeWidth?: number; color?: string; size?: number; weight?: number; width?: number; height?: number; pad?: number; corner?: number; name?: string }
 
 /** Words on a shape. The shape grows with them. */
 export function card(id: string, words: string, x: number, y: number, k: CardLook = {}): SerializedObject {
-  const { shape = 'rounded', fill = '#F2E6FF', stroke, strokeWidth, color = '#1B1226', size = 22, weight = 500, width = 220, height = 80, pad = 18, name } = k
-  const spec: CardSpec = { shape, fill, ...(stroke ? { stroke, strokeWidth: strokeWidth ?? 2 } : {}), pad, height }
+  const { shape = 'rounded', fill = '#F2E6FF', stroke, strokeWidth, color = '#1B1226', size = 22, weight = 500, width = 220, height = 80, pad = 18, corner, name } = k
+  const spec: CardSpec = { shape, fill, ...(stroke ? { stroke, strokeWidth: strokeWidth ?? 2 } : {}), pad, height, ...(corner ? { corner } : {}) }
   return { type: 'Textbox', kind: 'text', id, left: x, top: y, width, originX: 'left', originY: 'top', text: words, fontSize: size, fontFamily: 'Poppins', fontWeight: weight, fontStyle: 'normal', fill: color, textAlign: 'center', lineHeight: 1.2, charSpacing: 0, strokeWidth: 0, styles: [], card: spec, ...(name ? { name } : {}) }
 }
 

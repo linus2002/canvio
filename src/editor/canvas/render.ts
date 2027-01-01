@@ -7,7 +7,7 @@ import { applyAnimations, captureBase, settleTime, type AnimatedBase } from '@/f
 import { assetUrl } from '@/services/assets'
 import { blobToDataUrl } from '@/utils'
 import { collectFonts, embeddedFontCss, ensureFonts } from '@/services/fonts'
-import type { Background, ChartSpec, PageDoc, SerializedObject } from '@/types'
+import type { Background, BlockSpec, ChartSpec, PageDoc, SerializedObject } from '@/types'
 import { CUSTOM_PROPS, makeGradient } from './fabric'
 
 const MISSING = (w: number, h: number) =>
@@ -51,7 +51,7 @@ export async function svgToObject(svg: string, width: number, props: Record<stri
 }
 
 /** Node types that exist only in templates. Each becomes an ordinary editable object before use. */
-const TEMPLATE_TYPES = new Set(['Art', 'Shape', 'Slot', 'Graph', 'Link'])
+const TEMPLATE_TYPES = new Set(['Art', 'Shape', 'Slot', 'Graph', 'Link', 'Block'])
 export const needsMaterialize = (list: SerializedObject[]): boolean => list.some((o) => TEMPLATE_TYPES.has(o.type))
 
 async function materializeOne(o: SerializedObject): Promise<SerializedObject> {
@@ -68,13 +68,17 @@ async function materializeOne(o: SerializedObject): Promise<SerializedObject> {
   } else if (o.type === 'Slot') {
     const { frameObject } = await import('@/editor/elements/insert')
     out = frameObject(String(o.shape), Number(o.width), Number(o.height), String(o.tint), Number(o.radius ?? 0))
+  } else if (o.type === 'Block') {
+    const { drawBlock, prepareBlock } = await import('@/features/interactive/block')
+    await prepareBlock(o.spec as BlockSpec)
+    out = drawBlock(o.spec as BlockSpec)
   } else if (o.type === 'Graph') {
     const { chartObject } = await import('@/editor/elements/charts')
     out = await chartObject(o.spec as ChartSpec)
   } else {
     out = await svgToObject(artSvg(String(o.art), o.colors as string[] | undefined), Number(o.width), { kind: 'graphic' })
   }
-  out.set({ id: o.id, left: Number(o.left), top: Number(o.top), opacity: Number(o.opacity ?? 1), flipX: !!o.flipX, animation: o.animation, exit: o.exit, loop: o.loop, keys: o.keys, cell: o.cell, ...(o.name ? { name: o.name } : {}) } as object)
+  out.set({ id: o.id, left: Number(o.left), top: Number(o.top), opacity: Number(o.opacity ?? 1), flipX: !!o.flipX, animation: o.animation, exit: o.exit, loop: o.loop, keys: o.keys, cell: o.cell, act: o.act, startHidden: o.startHidden, ...(o.name ? { name: o.name } : {}) } as object)
   if (o.angle) out.rotate(Number(o.angle))
   return out.toObject(CUSTOM_PROPS) as SerializedObject
 }

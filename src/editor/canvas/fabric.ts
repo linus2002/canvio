@@ -35,7 +35,7 @@ export type CObject = FabricObject & Partial<CustomProps>
 export const CUSTOM_PROPS: (keyof CustomProps)[] = [
   'id', 'name', 'kind', 'locked', 'assetId', 'adjust', 'filterPreset', 'maskShape', 'frameShape', 'chart',
   'list', 'textCase', 'plainText', 'textEffect', 'animation', 'line', 'paragraphSpacing', 'curve',
-  'exit', 'loop', 'keys', 'card', 'connector', 'cell', 'source',
+  'exit', 'loop', 'keys', 'card', 'connector', 'cell', 'source', 'act', 'startHidden', 'block',
 ]
 
 export const kindOf = (o: CObject): ObjectKind =>
@@ -43,7 +43,7 @@ export const kindOf = (o: CObject): ObjectKind =>
 
 const KIND_NAMES: Record<ObjectKind, string> = {
   text: 'Text', shape: 'Shape', line: 'Line', image: 'Image', frame: 'Frame', chart: 'Chart',
-  graphic: 'Graphic', drawing: 'Drawing', group: 'Group',
+  graphic: 'Graphic', drawing: 'Drawing', group: 'Group', block: 'Interactive block',
 }
 
 export const objectName = (o: CObject): string =>

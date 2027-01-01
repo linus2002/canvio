@@ -75,7 +75,8 @@ export class DesignText extends Textbox {
   cardPath(): Path | null {
     const c = this.card
     if (!c || !this.width || !this.height) return null
-    const p = new Path(shapePath(c.shape), { originX: 'center', originY: 'center', fill: c.fill, stroke: c.stroke ?? null, strokeWidth: c.stroke ? c.strokeWidth ?? 2 : 0, strokeUniform: true, strokeLineJoin: 'round', objectCaching: false })
+    const w = this.width, h = this.height, r = c.shape === 'rounded' ? Math.min(c.corner ?? 0, w / 2, h / 2) : 0
+    const p = new Path(r ? `M${r} 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V${h - r}A${r} ${r} 0 0 1 ${w - r} ${h}H${r}A${r} ${r} 0 0 1 0 ${h - r}V${r}A${r} ${r} 0 0 1 ${r} 0Z` : shapePath(c.shape), { originX: 'center', originY: 'center', fill: c.fill, stroke: c.stroke ?? null, strokeWidth: c.stroke ? c.strokeWidth ?? 2 : 0, strokeUniform: true, strokeLineJoin: 'round', objectCaching: false })
     const line = c.stroke ? c.strokeWidth ?? 2 : 0
     p.set({ left: 0, top: 0, scaleX: (this.width - line) / p.width, scaleY: (this.height - line) / p.height })
     return p

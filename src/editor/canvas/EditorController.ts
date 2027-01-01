@@ -6,6 +6,8 @@ import { highlight, makeWire, routeAll, targetAt } from '@/editor/board/route'
 import { arrangeCells, cellsOf, fitPhoto, freeCells, photoView, photosOn, placeCell, scatter } from '@/features/collage/collage'
 import { COLLAGE_DEFAULTS, collageLayout, layoutFor } from '@/features/collage/layouts'
 import { chartObject } from '@/editor/elements/charts'
+import { drawBlock, prepareBlock } from '@/features/interactive/block'
+import { relinkObjects } from '@/features/interactive/links'
 import { SHAPES, linePath, shapePath } from '@/editor/elements/shapes'
 import { DesignImage } from '@/editor/images/DesignImage'
 import { dragCrop } from '@/editor/background/place'
@@ -22,6 +24,7 @@ import { toast } from '@/stores/ui'
 import type {
   Asset, Background, CardSpec, ChartSpec, CollageSpec, ConnectorSpec, DesignMeta, ElementAnimation, ImageAdjustments, LineSpec, ObjectKind, PageDoc, PrintSpec, SerializedObject,
 } from '@/types'
+import type { BlockSpec, CustomProps, PlaySpec } from '@/types'
 import { canvasToBlob, clamp, debounce, uid } from '@/utils'
 import { normalizeHex, toHex, parseColor, withAlpha } from '@/utils/color'
 import { CUSTOM_PROPS, kindOf, makeGradient, maskPath, objectName, prepareObject, readGradient, walk, type CObject } from './fabric'
@@ -47,7 +50,7 @@ const CLIP_MARK = 'canvio/objects:'
 let pageClip: { pages: PageDoc[]; base: Size } | null = null
 export const hasPageClip = (): boolean => !!pageClip
 
-type Draft = Pick<DesignMeta, 'title' | 'width' | 'height'> & { pages: PageDoc[]; print?: PrintSpec | null }
+type Draft = Pick<DesignMeta, 'title' | 'width' | 'height'> & { pages: PageDoc[]; print?: PrintSpec | null; play?: PlaySpec | null }
 
 export interface TextProps {
   fontFamily?: string; fontSize?: number; fontWeight?: number; italic?: boolean; underline?: boolean; strike?: boolean
@@ -133,12 +136,12 @@ export class EditorController {
     const draft = readDraft<Draft>(this.designId)
     const { title, width, height } = draft ?? meta
     const saved = draft?.pages ?? content.pages
-    const print = (draft && 'print' in draft ? draft.print : content.print) ?? undefined
+    const print = (draft && 'print' in draft ? draft.print : content.print) ?? undefined, play = (draft && 'play' in draft ? draft.play : content.play) ?? undefined
     const pages = saved.length ? saved : [blankPage()]
-    store.setState({ ...EDITOR_DEFAULTS, ...VIEW_DEFAULTS, ...useProfile.getState().view, designId: meta.id, title, ...sizeOf(pages[0], { width, height }), base: { width, height, print }, pages, pageId: pages[0].id, kind: meta.kind, categoryId: meta.categoryId,
-      panel: innerWidth < 900 || meta.categoryId === 'photo' ? null : meta.kind === 'whiteboard' ? 'board' : meta.categoryId === 'collage' ? 'collage' : meta.categoryId === 'infographic' && pages.some((p) => p.objects.length) ? 'infographic' : 'design', timeline: meta.kind === 'animation' })
+    store.setState({ ...EDITOR_DEFAULTS, ...VIEW_DEFAULTS, ...useProfile.getState().view, designId: meta.id, title, ...sizeOf(pages[0], { width, height }), base: { width, height, print, play }, pages, pageId: pages[0].id, kind: meta.kind, categoryId: meta.categoryId,
+      panel: innerWidth < 900 || meta.categoryId === 'photo' ? null : meta.kind === 'whiteboard' ? 'board' : play ? 'interact' : meta.categoryId === 'collage' ? 'collage' : meta.categoryId === 'infographic' && pages.some((p) => p.objects.length) ? 'infographic' : 'design', timeline: meta.kind === 'animation' })
     this.canvas.infinite = meta.kind === 'whiteboard'
-    this.history = new History<Snapshot>({ pages, pageId: pages[0].id, width, height, print })
+    this.history = new History<Snapshot>({ pages, pageId: pages[0].id, width, height, print, play })
     await this.showPage(pages[0].id)
     this.fit()
     if (meta.categoryId === 'photo' && !draft) this.openPhoto()
@@ -183,8 +186,8 @@ export class EditorController {
   private leave(): void {
     this.commitText()
     if (this.live) { this.live.leave(); this.saveSoon.flush(); return }
-    const { status, pages, title, base: { width, height, print } } = store.getState()
-    if (status !== 'saved') writeDraft(this.designId, { pages, title, width, height, print: print ?? null } satisfies Draft)
+    const { status, pages, title, base: { width, height, print, play } } = store.getState()
+    if (status !== 'saved') writeDraft(this.designId, { pages, title, width, height, print: print ?? null, play: play ?? null } satisfies Draft)
     this.saveSoon.flush()
   }
 
@@ -192,10 +195,10 @@ export class EditorController {
   private edits = 0
 
   private async save(): Promise<void> {
-    const { pages, title, base: { width, height, print } } = store.getState(), at = this.edits
+    const { pages, title, base: { width, height, print, play } } = store.getState(), at = this.edits
     store.setState({ status: 'saving' })
     try {
-      await saveContent(this.designId, { pages, ...(print ? { print } : {}) }, { title, width, height, pageCount: pages.length })
+      await saveContent(this.designId, { pages, ...(print ? { print } : {}), ...(play ? { play } : {}) }, { title, width, height, pageCount: pages.length })
       if (this.live) await this.live.keep()
       else if (at === this.edits) clearDraft(this.designId)
       saveWorked(this.designId)
@@ -203,7 +206,7 @@ export class EditorController {
       void logActivity({ id: this.designId, title }, 'Edited')
     } catch (e) {
       // Kept aside at once, in case the tab closes before the next try works.
-      if (!this.live) writeDraft(this.designId, { pages, title, width, height, print: print ?? null } satisfies Draft)
+      if (!this.live) writeDraft(this.designId, { pages, title, width, height, print: print ?? null, play: play ?? null } satisfies Draft)
       if (this.disposed) return
       store.setState({ status: 'error' })
       saveFailed(this.designId, e, () => { if (!this.disposed) void this.save() })
@@ -370,7 +373,7 @@ export class EditorController {
   /** Applies a structural change to the page list as one undo step. */
   private setPages(pages: PageDoc[], pageId: string, size?: { width: number; height: number }): void {
     this.motion.reset()
-    const { print } = store.getState().base, base: Base = size ? { width: size.width, height: size.height, print } : store.getState().base
+    const now = store.getState().base, base: Base = size ? { ...now, width: size.width, height: size.height } : now
     this.history.push({ pages, pageId, ...base })
     store.setState({ pages, base })
     this.changed()
@@ -472,7 +475,7 @@ export class EditorController {
   }
 
   /** Page settings that do not touch the canvas. Quick runs of the same change are one undo step. */
-  patchPage(id: string | 'all', patch: Partial<Pick<PageDoc, 'name' | 'notes' | 'transition' | 'transitionDuration' | 'duration' | 'hidden' | 'collage' | 'locked'>>): void {
+  patchPage(id: string | 'all', patch: Partial<Pick<PageDoc, 'name' | 'notes' | 'transition' | 'transitionDuration' | 'duration' | 'hidden' | 'collage' | 'locked' | 'popup' | 'section'>>): void {
     this.commitSoon.flush()
     const s = store.getState()
     const pages = s.pages.map((p) => (id === 'all' || p.id === id ? { ...p, ...patch } : p))
@@ -528,7 +531,7 @@ export class EditorController {
   /** Changes how the design is printed, and with it its size or its pages when those are given. One undo step; quick runs of small changes are merged. */
   setPrint(print: PrintSpec | null, next: { size?: Size; pages?: PageDoc[]; /** Always a step of its own in the history. */ step?: boolean } = {}): void {
     this.commitText()
-    const s = store.getState(), base: Base = { width: next.size?.width ?? s.base.width, height: next.size?.height ?? s.base.height, print: print ?? undefined }, pages = next.pages ?? s.pages
+    const s = store.getState(), base: Base = { width: next.size?.width ?? s.base.width, height: next.size?.height ?? s.base.height, print: print ?? undefined, play: s.base.play }, pages = next.pages ?? s.pages
     const sized = base.width !== s.base.width || base.height !== s.base.height, tag = next.step || next.size || next.pages || !print !== !s.base.print ? undefined : 'print'
     const pageId = pages.some((p) => p.id === s.pageId) ? s.pageId : pages[0].id
     store.setState({ pages, base })
@@ -537,6 +540,30 @@ export class EditorController {
     this.onLocalChange?.(pages, pageId, tag)
     this.pageView.changed()
     void this.showPage(pageId, s.selection?.ids).then(() => { if (!this.disposed && (sized || !print !== !s.base.print)) this.fit() })
+  }
+
+  /** Makes the design interactive, or changes how it behaves. */
+  setPlay(play: PlaySpec | null): void {
+    this.commitText()
+    const s = store.getState(), base: Base = { ...s.base, play: play ?? undefined }, tag = !play !== !s.base.play ? undefined : 'play'
+    store.setState({ base })
+    this.history.push({ pages: s.pages, pageId: s.pageId, ...base }, tag)
+    this.changed()
+    this.onLocalChange?.(s.pages, s.pageId, tag)
+  }
+
+  /** What an element does in an interactive project. It is named, because a field can be left by selecting something else. */
+  setInteractive(id: string, patch: Partial<Pick<CustomProps, 'act' | 'startHidden'>>): void {
+    const change = { ...('act' in patch ? { act: patch.act?.length ? patch.act : undefined } : {}), ...('startHidden' in patch ? { startHidden: patch.startHidden || undefined } : {}) }, o = this.find(id)
+    if (!o) return this.patchStored(id, (x) => ({ ...x, ...change }))
+    Object.assign(o, change)
+    this.touch()
+  }
+
+  /** Changes an element on a page that is not the one being edited. */
+  private patchStored(id: string, change: (o: SerializedObject) => SerializedObject): void {
+    const { pages, pageId } = store.getState(), page = pages.find((p) => p.id !== pageId && p.objects.some((o) => o.id === id))
+    if (page && !page.locked) this.setPages(pages.map((p) => (p === page ? { ...p, objects: p.objects.map((o) => (o.id === id ? change(o) : o)) } : p)), pageId)
   }
 
   /** Adds copies of the selection to another page, or to every other page, as one undo step. */
@@ -656,7 +683,7 @@ export class EditorController {
     const ids = s.selection?.ids ?? []
     const id = snap.pages.some((p) => p.id === snap.pageId) ? snap.pageId : snap.pages[0].id
     const resized = snap.width !== s.base.width || snap.height !== s.base.height
-    store.setState({ pages: snap.pages, base: { width: snap.width, height: snap.height, print: snap.print } })
+    store.setState({ pages: snap.pages, base: { width: snap.width, height: snap.height, print: snap.print, play: snap.play } })
     this.changed()
     this.onLocalChange?.(snap.pages, snap.pageId)
     const done = this.showPage(id, ids)
@@ -990,7 +1017,7 @@ export class EditorController {
 
   /** Puts a rebuilt object in the place of an old one, inside a group or not. */
   private swap(old: CObject, next: CObject): boolean {
-    const parent = old.parent, home = this.stack(old)
+    const parent = old.parent, home = this.stack(old), chosen = this.targets().map((o) => o.id!)
     const i = home.getObjects().indexOf(old)
     if (i < 0) return false
     if (parent) util.applyTransformToObject(next, util.multiplyTransformMatrices(parent.calcTransformMatrix(), next.calcOwnMatrix()))
@@ -1000,7 +1027,7 @@ export class EditorController {
     home.insertAt(i, next)
     prepareObject(next)
     this.settle(parent)
-    this.select([next.id!])
+    this.select(chosen.length && !chosen.includes(old.id!) ? chosen : [next.id!])
     return true
   }
 
@@ -1149,7 +1176,7 @@ export class EditorController {
     img.set({
       ...border,
       kind: 'image', assetId: asset.id, id: slot.id, name: asset.name.replace(/\.[^.]+$/, ''), cropX: (img.width - cw) / 2, cropY: (img.height - ch) / 2,
-      width: cw, height: ch, scaleX: s, scaleY: s, angle: slot.angle, opacity: slot.opacity, animation: slot.animation, exit: slot.exit, loop: slot.loop, keys: slot.keys, cell: slot.cell,
+      width: cw, height: ch, scaleX: s, scaleY: s, angle: slot.angle, opacity: slot.opacity, animation: slot.animation, exit: slot.exit, loop: slot.loop, act: slot.act, startHidden: slot.startHidden, keys: slot.keys, cell: slot.cell,
       maskShape: slot.frameShape ?? slot.maskShape, frameShape: slot.frameShape, ...(asset.origin ? { source: asset.origin } : {}),
     } as Partial<ImageC>)
     img.setPositionByOrigin(center, 'center', 'center')
@@ -1177,7 +1204,7 @@ export class EditorController {
       }
       else {
         const kx = p.width !== undefined ? p.width / r.w : undefined, ky = p.height !== undefined ? p.height / r.h : undefined
-        const free = kindOf(o) === 'shape'
+        const free = kindOf(o) === 'shape' || kindOf(o) === 'block'
         o.set({ scaleX: o.scaleX * (kx ?? (free ? 1 : ky!)), scaleY: o.scaleY * (ky ?? (free ? 1 : kx!)) })
         if (o instanceof ActiveSelection) this.bakeSelection(o)
         else this.bake(o as CObject)
@@ -1499,9 +1526,38 @@ export class EditorController {
     const next = (await chartObject(spec)) as CObject
     const c = old.getRelativeCenterPoint()
     this.motion.poser.release([old])
-    next.set({ id: old.id, name: old.name, animation: old.animation, exit: old.exit, loop: old.loop, keys: old.keys, scaleX: old.scaleX, scaleY: old.scaleY, angle: old.angle, opacity: old.opacity })
+    next.set({ id: old.id, name: old.name, animation: old.animation, exit: old.exit, loop: old.loop, keys: old.keys, act: old.act, startHidden: old.startHidden, scaleX: old.scaleX, scaleY: old.scaleY, angle: old.angle, opacity: old.opacity })
     next.setPositionByOrigin(c, 'center', 'center')
     if (this.swap(old, next)) this.commitSoon()
+  }
+
+  async addBlock(spec: BlockSpec, at?: Point): Promise<void> {
+    await prepareBlock(spec)
+    if (!this.disposed) this.add(drawBlock(spec), at)
+  }
+
+  async setBlock(id: string, patch: Partial<BlockSpec>): Promise<void> {
+    const merged = (now: BlockSpec) => ({ ...now, ...patch }) as BlockSpec, stored = () => store.getState().pages.flatMap((p) => p.objects).find((o) => o.id === id)
+    const first = this.find(id)?.block ?? (stored()?.block as BlockSpec | undefined)
+    if (!first) return
+    await prepareBlock(merged(first))
+    if (this.disposed) return
+    // Another change may have come in between, so this one is laid over what is there now.
+    const old = this.find(id)
+    if (old?.block) { this.redrawBlock(old, merged(old.block)); return this.commitSoon() }
+    const json = stored(), [o] = json?.block ? (await reviveObjects([json])) as CObject[] : []
+    if (this.disposed || !o?.block) return
+    const next = this.redrawn(o, merged(o.block)), made = this.serializeOne(next)
+    this.patchStored(id, () => made)
+  }
+
+  /** A block is drawn again for its new size, so its words keep their shape. */
+  private redrawBlock(old: CObject, spec: BlockSpec): void { this.swap(old, this.redrawn(old, spec)) }
+  private redrawn(old: CObject, spec: BlockSpec): CObject {
+    const next = drawBlock(spec), c = old.getRelativeCenterPoint()
+    next.set({ id: old.id, name: old.name === old.block?.title ? spec.title : old.name, animation: old.animation, exit: old.exit, loop: old.loop, keys: old.keys, act: old.act, startHidden: old.startHidden, angle: old.angle, opacity: old.opacity })
+    next.setPositionByOrigin(c, 'center', 'center')
+    return next
   }
 
   setAnimation(animation: ElementAnimation | null): void {
@@ -1779,6 +1835,7 @@ export class EditorController {
         // Fabric is still finishing the drag here, and the selection has to be rebuilt.
         if (target.scaleX !== 1 || target.scaleY !== 1 || target.getObjects().some((o) => (o as CObject).connector)) return queueMicrotask(() => { if (!this.disposed) { this.bakeSelection(target); this.commit() } })
       } else {
+        if ((target as CObject).block && (target.scaleX !== 1 || target.scaleY !== 1)) return queueMicrotask(() => { if (!this.disposed) { this.bake(target as CObject); this.commit() } })
         this.bake(target as CObject)
         if ((target as CObject).cell) this.dropCell(target as CObject)
         this.settle(target.parent)
@@ -1830,6 +1887,7 @@ export class EditorController {
       const kind = kindOf(target)
       if (kind === 'image') store.setState({ dialog: 'crop' })
       else if (kind === 'chart') store.setState({ inspector: 'chart' })
+      else if (kind === 'block') store.setState({ inspector: 'interact' })
       else if (kind === 'group' && target instanceof Group) this.enterGroup(target, e)
     })
 
@@ -1863,7 +1921,11 @@ export class EditorController {
   }
 
   /** A posed element keeps its scale, which the poser reads as a keyframe or folds in at rest. */
-  private bake(o: CObject): void { if (!this.motion.poser.has(o)) bake(o) }
+  private bake(o: CObject): void {
+    if (this.motion.poser.has(o)) return
+    if (!o.block) return bake(o)
+    if (o.scaleX !== 1 || o.scaleY !== 1) this.redrawBlock(o, { ...o.block, w: Math.round(o.block.w * o.scaleX), h: Math.round(o.block.h * o.scaleY) })
+  }
 
   private bindPointerTools(): void {
     const c = this.canvas
@@ -2137,7 +2199,7 @@ function freshSet(list: SerializedObject[]): SerializedObject[] {
   const ids = new Map<string, string>()
   const made = list.map((o) => { const next = freshIds(o); if (o.id) ids.set(o.id, next.id!); return next })
   const follow = <T extends { id?: string }>(end: T): T => (end.id && ids.has(end.id) ? { ...end, id: ids.get(end.id) } : end)
-  return made.map((o) => {
+  return relinkObjects(made, ids).map((o) => {
     const c = o.connector as ConnectorSpec | undefined
     if (c) return { ...o, connector: { ...c, from: follow(c.from), to: follow(c.to) } }
     return o.type === 'Link' ? { ...o, from: ids.get(String(o.from)) ?? o.from, to: ids.get(String(o.to)) ?? o.to } : o
@@ -2197,7 +2259,7 @@ function bake(o: CObject): void {
     for (const row of Object.values(o.styles)) for (const s of Object.values(row)) if (s.fontSize) s.fontSize *= sy
     if (o.shadow) Object.assign(o.shadow, { blur: o.shadow.blur * sy, offsetX: o.shadow.offsetX * sy, offsetY: o.shadow.offsetY * sy })
     const card = (o as TextboxC).card
-    if (card) o.set({ card: { ...card, pad: card.pad * sy, height: card.height * sy, ...(card.strokeWidth ? { strokeWidth: card.strokeWidth * sy } : {}) } } as Partial<TextboxC>)
+    if (card) o.set({ card: { ...card, pad: card.pad * sy, height: card.height * sy, ...(card.corner ? { corner: card.corner * sy } : {}), ...(card.strokeWidth ? { strokeWidth: card.strokeWidth * sy } : {}) } } as Partial<TextboxC>)
     o.set({ fontSize: Math.round(o.fontSize * sy * 100) / 100, width: o.width * sx, strokeWidth: o.strokeWidth * sy, scaleX: 1, scaleY: 1 })
     o.initDimensions()
   } else if (o instanceof Rect) o.set({ width: o.width * sx, height: o.height * sy, scaleX: 1, scaleY: 1 })
@@ -2210,7 +2272,7 @@ function bake(o: CObject): void {
 function describe(active: FabricObject, list: FabricObject[]): SelectionInfo {
   const o = active as CObject
   const first = (list[0] ?? active) as CObject
-  const { animation, exit, loop, keys, card, connector, cell, chart, line } = first
+  const { animation, exit, loop, keys, card, connector, cell, chart, line, act, startHidden, block } = first
   const multi = active instanceof ActiveSelection
   const sameKind = multi && list.every((x) => kindOf(x) === kindOf(first))
   const kind = multi && !(sameKind && kindOf(first) === 'text') ? 'multi' : kindOf(first)
@@ -2235,8 +2297,8 @@ function describe(active: FabricObject, list: FabricObject[]): SelectionInfo {
     flipX: active.flipX, flipY: active.flipY, fill, stroke: typeof first.stroke === 'string' && isVisible(first.stroke) ? (normalizeHex(first.stroke) ?? null) : null, strokeWidth: first.stroke ? first.strokeWidth : 0, dash,
     radius: first instanceof Rect ? first.rx : first instanceof FabricImage ? (first.clipPath instanceof Rect ? first.clipPath.rx * first.scaleX : 0) : null,
     shadow: first.shadow ? { color: first.shadow.color, blur: first.shadow.blur, x: first.shadow.offsetX, y: first.shadow.offsetY } : null,
-    colors: [...colors].slice(0, 8), canGroup: multi, canUngroup: !multi && active instanceof Group && kindOf(o) !== 'chart' && kindOf(o) !== 'frame',
-    nested: !!active.parent, animation: animation ?? null, exit: exit ?? null, loop: loop ?? null, keys: keys ?? [], card, connector, inCell: !!cell,
+    colors: [...colors].slice(0, 8), canGroup: multi, canUngroup: !multi && active instanceof Group && kindOf(o) !== 'chart' && kindOf(o) !== 'frame' && kindOf(o) !== 'block',
+    nested: !!active.parent, animation: animation ?? null, exit: exit ?? null, loop: loop ?? null, keys: keys ?? [], card, connector, inCell: !!cell, act: act ?? [], startHidden: !!startHidden, block,
   }
   if (first instanceof Textbox && kind === 'text') {
     const t = first as TextboxC

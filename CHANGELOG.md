@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Interactive projects (`/interactive`): presentations, infographics and stories that people click through. Any design can become one with **File menu > Make interactive**.
+- Elements can do something when they are clicked or pointed at, when a page opens, when the project starts or after their animation: go to pages and sections, open links, show and hide things, open popups and tooltips, play sounds and videos, and start or stop animations.
+- Ready-made buttons, side paths, information spots, cards and popups, and players for your own sound and video or one from YouTube and Vimeo.
+- A preview at the size of a computer, tablet and phone, and a download as one web page or as files for a website.
+
 ## 0.13.0: Print
 
 ### Added

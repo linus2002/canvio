@@ -27,7 +27,7 @@ const Pick = ({ page, i, on, toggle, w, h }: { page: PageDoc; i: number; on: boo
 }
 
 export default function ExportDialog({ onClose }: { onClose: () => void }) {
-  const { pages, pageId, width, height, title, designId, kind, print } = useEditor(useShallow((s) => ({ pages: s.pages, pageId: s.pageId, width: s.base.width, height: s.base.height, title: s.title, designId: s.designId, kind: s.kind, print: s.base.print })))
+  const { pages, pageId, width, height, title, designId, kind, print, plays } = useEditor(useShallow((s) => ({ pages: s.pages, pageId: s.pageId, width: s.base.width, height: s.base.height, title: s.title, designId: s.designId, kind: s.kind, print: s.base.print, plays: !!s.base.play })))
   const design = useLibrary((s) => s.designs.find((d) => d.id === designId))
   const last = design?.exportSettings, board = kind === 'whiteboard'
   const formats = FORMATS.filter((f) => !board || !['pptx', 'gif', 'mp4', 'webm'].includes(f.id))
@@ -83,6 +83,7 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
           <div className="my-2 grid grid-cols-2 gap-3"><NumberField label="Width" suffix="px" value={out[0]} min={16} max={Math.floor(width * cap)} onCommit={(v) => setScale(v / width)} /><NumberField label="Height" suffix="px" value={out[1]} min={16} max={Math.floor(height * cap)} onCommit={(v) => setScale(v / height)} /></div>{real < scale && <p className="text-[13px] text-soft">This is the largest {format.toUpperCase()} size available.</p>}</div>}
         {(format === 'jpg' || format === 'pdf') && <Slider label="Quality" min={0.4} max={1} step={0.02} value={quality} format={(v) => `${Math.round(v * 100)}%`} onChange={setQuality} />}
         {(format === 'png' || format === 'svg') && !board && <Toggle label="Transparent background" hint="Leaves out the page background" checked={transparent} onChange={setTransparent} />}
+        {plays && <div className="rounded-lg bg-brand-tint p-3 text-[13px]"><p>This file shows how the pages look. Buttons, popups, sounds and videos only work on a web page.</p><Button size="sm" className="mt-2" onClick={() => useEditor.setState({ dialog: 'play' })}>Preview and download the web page</Button></div>}
         {print && format === 'pdf' && <div className="rounded-lg bg-brand-tint p-3 text-[13px]"><p>This PDF is for looking at and sharing. For a print shop, use the print-ready PDF with bleed and {print.color.mode === 'cmyk' ? 'CMYK colours' : 'sharp text'}.</p><Button size="sm" className="mt-2" onClick={() => useEditor.setState({ dialog: 'print' })}>Print-ready PDF</Button></div>}
         {format === 'pptx' && <p className="rounded-lg bg-ground p-3 text-[13px] text-soft">Text, shapes, lines and charts stay editable in PowerPoint. Photos, gradients and text with effects become separate pictures. PowerPoint needs the same fonts installed.</p>}
         {video && <div className="flex items-center justify-between gap-4 text-[13px]"><span>Frames a second</span><div className="w-48"><Segmented label="Frames a second" value={String(fps)} onChange={(v) => setFps(Number(v))} options={[{ value: '24', label: '24' }, { value: '30', label: '30' }, { value: '60', label: '60' }]} /></div></div>}

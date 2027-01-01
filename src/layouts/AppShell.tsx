@@ -1,4 +1,4 @@
-import { CalendarClock, Check, ChevronsUpDown, FolderOpen, House, LayoutTemplate, LibraryBig, Mail, Menu as MenuIcon, Palette, Plus, Printer, Star, Table2, Trash2, Users, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronsUpDown, FolderOpen, House, LayoutTemplate, LibraryBig, Mail, Menu as MenuIcon, MousePointerClick, Palette, Plus, Printer, Star, Table2, Trash2, Users, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
 import { Button, IconButton, Logo, Menu, MenuDivider, MenuItem } from '@/components/ui'
@@ -19,6 +19,7 @@ const NAV = [
   { to: '/sheets', label: 'Sheets', icon: Table2 },
   { to: '/emails', label: 'Email', icon: Mail },
   { to: '/print', label: 'Print', icon: Printer },
+  { to: '/interactive', label: 'Interactive', icon: MousePointerClick },
   { to: '/social', label: 'Social media', icon: CalendarClock },
   { to: '/starred', label: 'Starred', icon: Star },
   { to: '/shared', label: 'Shared with you', icon: Users },
@@ -33,6 +34,7 @@ const teamNav = (id: string) => [
   { to: '/sheets', label: 'Sheets', icon: Table2 },
   { to: '/emails', label: 'Email', icon: Mail },
   { to: '/print', label: 'Print', icon: Printer },
+  { to: '/interactive', label: 'Interactive', icon: MousePointerClick },
   { to: '/social', label: 'Social media', icon: CalendarClock },
   { to: '/templates', label: 'Templates', icon: LayoutTemplate },
   { to: '/brand', label: 'Brand kit', icon: Palette },

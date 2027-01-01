@@ -1,3 +1,4 @@
+import { cleanPlay } from '@shared/play.mjs'
 import { cleanPrint } from '@shared/print.mjs'
 import { getAsset, saveAsset } from './assets'
 import { fontFamily, registerFontAsset } from './fonts'
@@ -31,7 +32,7 @@ export async function downloadPackage(meta: DesignMeta): Promise<void> {
   const { title, kind, categoryId, width, height } = meta
   const manifest: Manifest = {
     app: 'canvio', version: 1, sharedBy: displayName(), room: meta.room ?? meta.id, design: { title, kind, categoryId, width, height },
-    content: { pages: content.pages, video: content.video, document: content.document, sheet: content.sheet, email: content.email, print: content.print }, // Folders, tags and storage references belong to this library, so they stay here.
+    content: { pages: content.pages, video: content.video, document: content.document, sheet: content.sheet, email: content.email, print: content.print, play: content.play }, // Folders, tags and storage references belong to this library, so they stay here.
     assets: used.map((a): Asset => ({ id: a.id, name: a.name, type: a.type, mime: a.mime, size: a.size, width: a.width, height: a.height, duration: a.duration, pages: a.pages, alpha: a.alpha, role: a.role, family: a.type === 'font' ? fontFamily(a) : undefined, font: a.font, origin: a.origin, hidden: a.hidden, createdAt: a.createdAt })),
   }
   const files: Record<string, Uint8Array> = { 'design.json': strToU8(JSON.stringify(manifest)) }
@@ -71,6 +72,6 @@ export async function openPackage(file: File): Promise<DesignMeta | undefined> {
   }
   addAssets(assets)
   await Promise.all(assets.filter((a) => a.type === 'font').map((a) => registerFontAsset(a).catch(() => undefined)))
-  return createDesign({ ...m.design, pages: m.content.pages, video: m.content.video, document: m.content.document, sheet, email, print: cleanPrint(m.content.print) ?? undefined, extra: { origin: 'shared', room: typeof m.room === 'string' ? m.room : undefined, sharedBy: String(m.sharedBy || 'Someone'), owner: String(m.sharedBy || 'Someone') } })
+  return createDesign({ ...m.design, pages: m.content.pages, video: m.content.video, document: m.content.document, sheet, email, print: cleanPrint(m.content.print) ?? undefined, play: cleanPlay(m.content.play) ?? undefined, extra: { origin: 'shared', room: typeof m.room === 'string' ? m.room : undefined, sharedBy: String(m.sharedBy || 'Someone'), owner: String(m.sharedBy || 'Someone') } })
 }
 

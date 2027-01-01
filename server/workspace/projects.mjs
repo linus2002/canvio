@@ -1,5 +1,6 @@
 import { gunzipSync, gzipSync } from 'node:zlib'
 import * as Y from 'yjs'
+import { cleanPlay } from '../../shared/play.mjs'
 import { cleanPrint } from '../../shared/print.mjs'
 import { readPages, seed, writeMeta, writePages } from '../../shared/pages.mjs'
 import { cleanSheets, seedSheets, writeSheets } from '../../shared/sheets.mjs'
@@ -117,7 +118,7 @@ export function projects({ db, routes, access, events, live, files, sign, mail, 
     } else if (isShared(kind)) {
       const pages = pagesFrom(b.content?.pages)
       if (!pages.length) throw new Refused(400, 'A project needs at least one page.')
-      const doc = seed({ title, width, height, pages, print: cleanPrint(b.content?.print) })
+      const doc = seed({ title, width, height, pages, print: cleanPrint(b.content?.print), play: cleanPlay(b.content?.play) })
       state = Y.encodeStateAsUpdate(doc); p.page_count = pages.length
       doc.destroy()
     } else {
@@ -454,7 +455,7 @@ export function projects({ db, routes, access, events, live, files, sign, mail, 
     keepVersion(p, 'restore', { by: c.user.id, authors: [c.user.id, ...live.takeAuthors(p.id)], name: 'Before going back' })
     if (isShared(p.kind)) {
       live.withDoc(p.id, c.user.id, (doc, by) => {
-        writeMeta(doc, { title: old.title, width: old.width, height: old.height, print: old.print ?? null }, by)
+        writeMeta(doc, { title: old.title, width: old.width, height: old.height, print: old.print ?? null, play: old.play ?? null }, by)
         if (p.kind === 'sheet') { writeSheets(doc, cleanSheets(old.sheet?.sheets), by); return }
         const now = readPages(doc)
         // Matching pages and elements are changed in place, so open editors keep their place.

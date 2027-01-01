@@ -1,5 +1,6 @@
 import {
   ChartColumn, ChevronRight, CopyPlus, Eye, EyeOff, Frame, Group as GroupIcon, Image as ImageIcon, Lock, LockOpen, Minus, Pencil, PenLine, Shapes, Sticker, Trash2, Type, Ungroup,
+  MousePointerClick,
 } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import { IconButton, type IconType } from '@/components/ui'
@@ -8,7 +9,7 @@ import { useEditor } from '@/stores/editor'
 import type { ObjectKind } from '@/types'
 import { cx } from '@/utils'
 
-const KIND_ICONS: Record<ObjectKind, IconType> = { text: Type, shape: Shapes, line: Minus, image: ImageIcon, frame: Frame, chart: ChartColumn, graphic: Sticker, drawing: PenLine, group: GroupIcon }
+const KIND_ICONS: Record<ObjectKind, IconType> = { text: Type, shape: Shapes, line: Minus, image: ImageIcon, frame: Frame, chart: ChartColumn, graphic: Sticker, block: MousePointerClick, drawing: PenLine, group: GroupIcon }
 type Zone = 'above' | 'below' | 'inside'
 interface RowActions {
   pick: (l: Layer, e: MouseEvent) => void

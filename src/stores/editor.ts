@@ -1,9 +1,10 @@
 import { create } from 'zustand'
 import type { AnimationEffect, Background, CardSpec, ChartSpec, ConnectorSpec, ElementAnimation, GradientStop, ImageAdjustments, Keyframe, LineSpec, LoopAnimation, ObjectKind, OnlineLevel, PageDoc, PrintSpec, ProjectKind } from '@/types'
+import type { BlockSpec, Interaction, PlaySpec } from '@/types/play'
 
 export type Tool = 'select' | 'hand' | 'pen' | 'brush' | 'marker' | 'eraser' | 'line' | 'arrow' | 'shape' | 'connector' | 'background'
-export type PanelId = 'design' | 'elements' | 'text' | 'brand' | 'uploads' | 'draw' | 'projects' | 'apps' | 'board' | 'collage' | 'infographic'
-export type InspectorId = 'layers' | 'position' | 'effects' | 'adjust' | 'animate' | 'chart' | 'comments' | 'notes' | 'background' | 'page' | 'print'
+export type PanelId = 'design' | 'elements' | 'text' | 'brand' | 'uploads' | 'draw' | 'projects' | 'apps' | 'board' | 'collage' | 'infographic' | 'interact'
+export type InspectorId = 'layers' | 'position' | 'effects' | 'adjust' | 'animate' | 'chart' | 'comments' | 'notes' | 'background' | 'page' | 'print' | 'interact'
 /** `offline`: kept in this browser, and sent as soon as the workspace can be reached. */
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'offline'
 
@@ -49,6 +50,9 @@ export interface SelectionInfo {
   line?: LineSpec
   card?: CardSpec
   connector?: ConnectorSpec
+  act: Interaction[]
+  startHidden: boolean
+  block?: BlockSpec
   /** Held in place by a collage layout. */
   inCell?: boolean
 }
@@ -60,7 +64,7 @@ export interface Peer {
 }
 
 /** The size of a design, and how it is printed if it is made for that. */
-export interface Base { width: number; height: number; print?: PrintSpec }
+export interface Base { width: number; height: number; print?: PrintSpec; play?: PlaySpec }
 
 /** How the workspace is shown. Kept between visits, and never part of a design. */
 export interface ViewPrefs {
@@ -110,7 +114,7 @@ interface EditorState extends ViewPrefs {
   panel: PanelId | null
   inspector: InspectorId | null
   fullscreen: boolean
-  dialog: 'export' | 'resize' | 'resizePage' | 'share' | 'shortcuts' | 'crop' | 'cutout' | 'transfer' | 'history' | 'print' | null
+  dialog: 'export' | 'resize' | 'resizePage' | 'share' | 'shortcuts' | 'crop' | 'cutout' | 'transfer' | 'history' | 'print' | 'play' | null
   presenting: boolean
   /** The moment of the animation that is shown, or null for the page as designed. */
   time: number | null

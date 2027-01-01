@@ -9,6 +9,7 @@ import { mediaIn, saveContent, useLibrary } from '@/stores/library'
 import { toast } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
 import type { OnlineLevel, PageDoc, PrintSpec } from '@/types'
+import type { PlaySpec } from '@/types/play'
 import { debounce, errorMessage, uid } from '@/utils'
 import { clearUnsent, dropCopy, find, getFiles, putFiles, readUnsent, writeUnsent } from './projects'
 import { openRoom, type Room } from './room'
@@ -23,8 +24,8 @@ const draftKey = (id: string) => `live-${id}`
 const earlyKey = (id: string) => `live-early-${id}`
 
 /** The pages and their size at one moment. */
-interface Look { pages: PageDoc[]; width: number; height: number; print?: PrintSpec }
-const look = (): Look => { const { pages, base: { width, height, print } } = store.getState(); return { pages, width, height, print } }
+interface Look { pages: PageDoc[]; width: number; height: number; print?: PrintSpec; play?: PlaySpec }
+const look = (): Look => { const { pages, base } = store.getState(); return { pages, ...base } }
 
 /** Notes a change of access where the rest of the app looks for it. */
 export function setLevel(id: string, level: OnlineLevel): void {
@@ -80,8 +81,8 @@ export function joinOnline(id: string, ed: EditorController): () => void {
     if (raw) return
     if (as === undefined || as !== tag) undo.stopCapturing()
     tag = as
-    const { width, height, print = null } = store.getState().base
-    doc.transact(() => { writePages(doc, synced, pages, 'local'); writeMeta(doc, { width, height, print }, 'local') }, 'local')
+    const { width, height, print = null, play = null } = store.getState().base
+    doc.transact(() => { writePages(doc, synced, pages, 'local'); writeMeta(doc, { width, height, print, play }, 'local') }, 'local')
     synced = pages
     showUndo()
     if (stale && !pulling) queueMicrotask(() => pull())
@@ -93,6 +94,7 @@ export function joinOnline(id: string, ed: EditorController): () => void {
       writePages(doc, was.pages, is.pages, 'local')
       if (was.width !== is.width || was.height !== is.height) writeMeta(doc, { width: is.width, height: is.height }, 'local')
       if (!equal(was.print, is.print)) writeMeta(doc, { print: is.print ?? null }, 'local')
+      if (!equal(was.play, is.play)) writeMeta(doc, { play: is.play ?? null }, 'local')
     }, 'local')
     const before = joined ? null : mine()
     if (before) merge(before.was, before.is)
@@ -135,7 +137,7 @@ export function joinOnline(id: string, ed: EditorController): () => void {
       const s = store.getState()
       if (size.title !== s.title) store.setState({ title: size.title })
       const same = next.length === synced.length && next.every((p, i) => p === synced[i])
-      if (!same || size.width !== s.base.width || size.height !== s.base.height || !equal(size.print, s.base.print) || (page && page !== s.pageId)) { synced = next; ed.applyRemote(next, { width: size.width, height: size.height, print: size.print }, page) }
+      if (!same || size.width !== s.base.width || size.height !== s.base.height || !equal(size.print, s.base.print) || !equal(size.play, s.base.play) || (page && page !== s.pageId)) { synced = next; ed.applyRemote(next, { width: size.width, height: size.height, print: size.print, play: size.play }, page) }
     } finally { pulling = false; showUndo() }
     cacheSoon()
   }
@@ -153,9 +155,9 @@ export function joinOnline(id: string, ed: EditorController): () => void {
   /** Copies what others did, so the project opens as it is now even without a connection. */
   const cacheSoon = debounce(() => { if (!left) void cache().catch(() => undefined) }, 1500)
   async function cache(): Promise<void> {
-    const { pages, title, base: { width, height, print } } = store.getState()
+    const { pages, title, base: { width, height, print, play } } = store.getState()
     if (!find(id)?.online) return
-    await saveContent(id, { pages, ...(print ? { print } : {}) }, { title, width, height, pageCount: pages.length })
+    await saveContent(id, { pages, ...(print ? { print } : {}), ...(play ? { play } : {}) }, { title, width, height, pageCount: pages.length })
     await keep()
   }
   const sendFiles = debounce(() => void putFiles(id, mediaIn({ pages: store.getState().pages })).catch((e) => { if (room?.open) toast(errorMessage(e), 'error') }), 300)
