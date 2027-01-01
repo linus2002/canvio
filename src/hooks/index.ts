@@ -132,7 +132,7 @@ export function usePageThumb(page: PageDoc, w: number, h: number, delay = 350, o
 }
 
 export function useTitle(title: string): void {
-  useEffect(() => { document.title = title ? `${title} | CANVIO` : 'CANVIO' }, [title])
+  useEffect(() => { document.title = title ? `${title} | Canvio` : 'Canvio' }, [title])
 }
 
 /** Goes up when another tab saved this project and nothing here is waiting, so the page reads it again. */
