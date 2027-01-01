@@ -5,7 +5,7 @@ import { FontPicker } from '@/editor/text/FontPicker'
 import { EFFECTS, LOOPS } from '@/features/animation/engine'
 import { VIDEO_SIZES } from '@/features/templates/categories'
 import { fontInfo } from '@/services/fonts'
-import type { AnimationEffect, LoopEffect, TransitionKind, VideoAudio, VideoClip, VideoEffect, VideoFade, VideoLook, VideoOverlay } from '@/types'
+import type { AnimationEffect, LoopEffect, TransitionKind, VideoAudio, VideoClip, VideoEffect, VideoFade, VideoFrame, VideoLook, VideoOverlay } from '@/types'
 import { clamp, cx } from '@/utils'
 import { ENTRANCES, JOINS } from './presets'
 import { accepts, canBeClip, isLocked, trackOf, tracksOf } from './rows'
@@ -52,6 +52,17 @@ function Turning({ look, onChange }: { look: { angle?: number; flipX?: boolean }
   )
 }
 
+function Framing({ f, onChange }: { f: VideoFrame; onChange: (p: VideoFrame) => void }) {
+  return (
+    <Section title="Corners, border and shadow">
+      <Slider label="Rounded corners" min={0} max={0.5} step={0.01} value={f.round ?? 0} format={(v) => pct(v * 2)} resetTo={0} onChange={(round) => onChange({ round: round || undefined })} />
+      <Slider label="Border" min={0} max={40} value={f.edge?.width ?? 0} format={(v) => String(v)} resetTo={0} onChange={(width) => onChange({ edge: width ? { width, color: f.edge?.color ?? '#ffffff' } : undefined })} />
+      {f.edge && <Row label="Border colour"><PaintButton solidOnly label="Border colour" value={{ type: 'color', color: f.edge.color }} onChange={(p) => p?.type === 'color' && onChange({ edge: { width: f.edge!.width, color: p.color } })} /></Row>}
+      <Slider label="Shadow" min={0} max={1} step={0.05} value={f.shade ?? 0} format={pct} resetTo={0} onChange={(shade) => onChange({ shade: shade || undefined })} />
+    </Section>
+  )
+}
+
 const Speed = ({ value, onChange }: { value: number; onChange: (v: number) => void }) => (
   <Row label="Speed"><select aria-label="Speed" className="field w-28" value={value} onChange={(e) => onChange(Number(e.target.value))}>{SPEEDS.map((s) => <option key={s} value={s}>{s === 1 ? 'Normal' : `${s}×`}</option>)}</select></Row>
 )
@@ -82,6 +93,7 @@ function ClipProps({ c, index }: { c: VideoClip; index: number }) {
           <Turning look={c} onChange={set} />
         </Section>
         <Section title="Crop"><Cropping crop={c.crop} onChange={(crop) => set({ crop })} /></Section>
+        <Framing f={c} onChange={set} />
       </>}
       <Section title="Fades"><Fading f={c} length={clipLength(c)} onChange={set} /></Section>
       <div className="space-y-3 border-t border-line pt-3">
@@ -128,7 +140,7 @@ function OverlayProps({ o }: { o: VideoOverlay }) {
         <Slider label="Down" min={0} max={1} step={0.01} value={o.y} format={pct} onChange={(y) => set({ y })} />
         <Turning look={o} onChange={set} />
       </Section>
-      {picture && !o.art && <Section title="Crop"><Cropping crop={o.crop} onChange={(crop) => set({ crop })} /></Section>}
+      {picture && !o.art && <><Section title="Crop"><Cropping crop={o.crop} onChange={(crop) => set({ crop })} /></Section><Framing f={o} onChange={set} /></>}
       <Section title="Opacity and fades"><Slider label="Opacity" min={0.05} max={1} step={0.01} value={o.opacity} format={pct} onChange={(opacity) => set({ opacity })} /><Fading f={o} length={o.end - o.start} onChange={set} /></Section>
       <div className="space-y-3 border-t border-line pt-3 empty:hidden">
         <OnTrack x={o} set={(track) => set({ track })} />

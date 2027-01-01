@@ -610,6 +610,16 @@ export interface VideoLook {
   flipX?: boolean
 }
 
+/** The edge of a video or picture. */
+export interface VideoFrame {
+  /** Corner radius as a share of the shorter side. Half of it makes a square picture a circle. */
+  round?: number
+  /** Width in thousandths of the shorter frame edge, like text sizes. */
+  edge?: { width: number; color: string }
+  /** How dark the shadow behind it is, from 0 to 1. */
+  shade?: number
+}
+
 /** Seconds over which picture and sound come up and go down. */
 export interface VideoFade {
   fadeIn?: number
@@ -617,7 +627,7 @@ export interface VideoFade {
 }
 
 /** The main track: clips follow each other without gaps. */
-export interface VideoClip extends VideoLook, VideoFade {
+export interface VideoClip extends VideoLook, VideoFade, VideoFrame {
   id: string
   kind: 'video' | 'image' | 'color'
   assetId?: string
@@ -638,7 +648,7 @@ export interface VideoClip extends VideoLook, VideoFade {
 export type VideoEffect = AnimationEffect | 'typewriter'
 
 /** Anything placed freely in time over the main track. */
-export interface VideoOverlay extends VideoFade {
+export interface VideoOverlay extends VideoFade, VideoFrame {
   id: string
   kind: 'text' | 'image' | 'video' | 'shape'
   /** Missing in videos made before tracks; it is added when they open. */

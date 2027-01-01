@@ -27,6 +27,8 @@ const Email = lazy(() => import('@/features/email/EmailPage'))
 const Emails = lazy(() => import('@/features/email/EmailsPage'))
 const Print = lazy(() => import('@/features/print/PrintPage'))
 const Interactive = lazy(() => import('@/features/interactive/InteractivePage'))
+const Recordings = lazy(() => import('@/features/recording/RecordingsPage'))
+const Record = lazy(() => import('@/features/recording/RecordPage'))
 const Results = lazy(() => import('@/features/interactive/ResultsPage'))
 const Sheets = lazy(() => import('@/features/sheets/SheetsPage'))
 const SignIn = lazy(() => import('@/features/account/SignInPage'))
@@ -99,6 +101,7 @@ const router = createBrowserRouter([{ element: <Root />, errorElement: <Failure 
       { path: 'print', element: page(<Print />) },
       { path: 'interactive', element: page(<Interactive />) },
       { path: 'interactive/:id/results', element: page(<Results />) },
+      { path: 'recordings', element: page(<Recordings />) },
       { path: 'account', element: page(<Account />) },
       { path: 'account/confirm', element: page(<Account />) },
       { path: 'notifications', element: page(<Notifications />) },
@@ -114,6 +117,7 @@ const router = createBrowserRouter([{ element: <Root />, errorElement: <Failure 
   { path: 'document/:id', element: page(<Document />), errorElement: <Failure /> },
   { path: 'sheet/:id', element: page(<Sheet />), errorElement: <Failure /> },
   { path: 'email/:id', element: page(<Email />), errorElement: <Failure /> },
+  { path: 'record', element: page(<Record />), errorElement: <Failure /> },
   { path: 'video/:id', element: page(<Video />), errorElement: <Failure /> },
   { path: 'signin', element: page(<SignIn />), errorElement: <Failure /> },
   { path: 'signin/reset', element: page(<SignIn />), errorElement: <Failure /> },

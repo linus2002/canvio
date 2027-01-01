@@ -1,0 +1,113 @@
+import { BASE, check, download, equal, until } from '../helpers.mjs'
+import { claps, content, going, options, prepare, session, stored } from '../recorder.mjs'
+
+export { options }
+export default async function ({ page, ctx }, step) {
+  await prepare(ctx, page)
+
+  await step('the recordings page offers seven layouts and nothing is opened by itself', async () => {
+    await page.goto(BASE)
+    await page.getByRole('link', { name: 'Recordings', exact: true }).first().click()
+    await page.getByRole('heading', { name: 'Recordings', level: 1 }).waitFor()
+    equal(await page.getByRole('region', { name: 'Start a recording' }).getByRole('link').count(), 7, 'layouts')
+    await page.getByText('Nothing recorded yet').waitFor()
+    await page.getByRole('link', { name: /Screen with camera/ }).click()
+    await page.waitForURL(/\/record\?layout=bubble/)
+    check(await page.getByRole('button', { name: 'Start recording' }).isDisabled(), 'cannot start without a screen')
+    equal(await page.evaluate(() => window.__streams.length), 0, 'nothing was opened without being asked')
+  })
+
+  await step('choose a tab, a camera and a microphone, and place the camera', async () => {
+    await page.getByRole('button', { name: 'Choose a tab, window or screen' }).click()
+    await page.getByText('A browser tab', { exact: true }).waitFor()
+    await page.getByText('Sound from the computer is included').waitFor()
+    await page.getByRole('region', { name: 'Camera' }).getByRole('button', { name: 'Turn camera on' }).click()
+    await page.getByRole('switch', { name: 'Mirror' }).waitFor()
+    await page.getByRole('switch', { name: 'Record my voice' }).dispatchEvent('click')
+    await until(() => page.getByRole('region', { name: 'Microphone' }).getByTestId('level').getAttribute('data-heard').then((v) => v === 'true'), 'the microphone is heard')
+    await page.getByRole('button', { name: 'Camera top left' }).click()
+    let p = (await session(page)).look.camera.place
+    check(p.x < 0.3 && p.y < 0.3, 'top left')
+    const cam = await page.getByTestId('camera').boundingBox(), stage = await page.getByTestId('stage').boundingBox()
+    await page.mouse.move(cam.x + cam.width / 2, cam.y + cam.height / 2); await page.mouse.down(); await page.mouse.move(stage.x + stage.width * 0.8, stage.y + stage.height * 0.7, { steps: 6 }); await page.mouse.up()
+    p = (await session(page)).look.camera.place
+    check(Math.abs(p.x - 0.8) < 0.02 && Math.abs(p.y - 0.7) < 0.02, `dragged to ${JSON.stringify(p)}`)
+    await page.getByRole('button', { name: 'Match the shape of my screen' }).click()
+    const { look } = await session(page)
+    check(Math.abs(look.height / look.width - 0.625) < 0.01 && !look.camera.place, 'no bars at the sides')
+    await page.getByRole('button', { name: 'Camera top right' }).click()
+  })
+
+  let made
+  await step('count down, record, pause, go on and stop', async () => {
+    await page.getByLabel('Name', { exact: true }).fill('First try')
+    await page.getByRole('button', { name: 'Start recording' }).click()
+    await page.getByText('Starts in 3').waitFor()
+    await until(async () => (await session(page)).phase === 'recording', 'it starts after the countdown')
+    await until(async () => (await session(page)).seconds > 5, 'five seconds')
+    check(/^● 0:0\d Recording/.test(await page.title()), `the tab says so: ${await page.title()}`)
+    await page.getByRole('button', { name: 'Pause' }).click()
+    const at = (await session(page)).seconds
+    await page.waitForTimeout(3000)
+    equal((await session(page)).seconds, at, 'the clock stands still')
+    await page.getByRole('button', { name: 'Resume' }).click()
+    await until(async () => (await session(page)).seconds > at + 4, 'four more seconds')
+    const seconds = (await session(page)).seconds
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
+    await page.getByRole('button', { name: 'Edit in Video Studio' }).waitFor({ timeout: 60000 })
+    equal(await going(page), 0, 'screen, camera and microphone are let go')
+    const s = await stored(page)
+    made = { ...s.designs[0], seconds }
+    equal([s.designs.length, s.designs[0].title, s.designs[0].kind, s.drafts, s.pieces], [1, 'First try', 'video', 0, 0], 'one project, and no loose pieces')
+    check(s.designs[0].cover > 1500, 'it has a cover')
+    equal(s.assets.map((a) => a.type), ['video', 'video'], 'two files')
+    check(s.assets.every((a) => a.folderId && a.folderId === s.assets[0].folderId), 'in one folder')
+    for (const a of s.assets) check(Math.abs(a.duration - seconds) < 0.9, `${a.name} lasts ${a.duration}, the clock said ${seconds}`)
+    made.screen = s.assets.find((a) => a.name.endsWith('screen')); made.camera = s.assets.find((a) => a.name.endsWith('camera'))
+  })
+
+  await step('picture and sound belong together, also after the pause', async () => {
+    const [c, own] = await Promise.all([claps(page, made.screen.id), claps(page, made.camera.id)])
+    check(c.flashes.length >= 6 && c.beeps.length >= 6, `${c.flashes.length} flashes, ${c.beeps.length} beeps`)
+    const off = c.flashes.map((f) => Math.min(...c.beeps.map((b) => Math.abs(b - f))))
+    console.log('        apart, in ms:', off.map((o) => Math.round(o * 1000)).join(' '))
+    check(off.filter((o) => o > 0.15).length <= 1, 'never further apart than 150 ms')
+    const d = await content(page, made.id)
+    equal([d.clips.length, d.clips[0].assetId, d.overlays.length, d.overlays[0].assetId, d.overlays[0].muted, d.audio.length, d.audio[0].assetId], [1, made.screen.id, 1, made.camera.id, true, 1, made.camera.id], 'screen, camera and voice are apart')
+    const [clip, cam] = [d.clips[0], d.overlays[0]]
+    const first = (list, cut) => list.map((t) => t - cut).filter((t) => t > 0.3)
+    // The same flash, in the screen's file and in the camera's file, has to come at the same moment of the project.
+    const a = first(c.flashes, clip.in), b = first(own.flashes, cam.in), gap = a.map((t) => Math.min(...b.map((x) => Math.abs(x - t))))
+    console.log('        screen and camera apart, in ms:', gap.map((g) => Math.round(g * 1000)).join(' '))
+    check(gap.filter((g) => g > 0.15).length <= 1, 'screen and camera are never further apart than 150 ms')
+    const lips = own.flashes.map((f) => Math.min(...own.beeps.map((x) => Math.abs(x - f))))
+    console.log('        camera and voice apart, in ms:', lips.map((g) => Math.round(g * 1000)).join(' '))
+    check(lips.filter((g) => g > 0.15).length <= 1, 'camera and voice too')
+    check(d.overlays[0].x > 0.8 && d.overlays[0].y < 0.3 && d.overlays[0].round === 0.5, 'the camera is where it was put, and round')
+  })
+
+  await step('open it in the editor and download it as MP4', async () => {
+    await page.getByRole('button', { name: 'Download', exact: true }).click()
+    await page.waitForURL(/\/video\//)
+    const dialog = page.getByRole('dialog')
+    await dialog.waitFor()
+    const d = await download(page, () => dialog.getByRole('button', { name: /^Download/ }).last().click())
+    check(d.name.endsWith('.mp4'), d.name)
+    const out = await page.evaluate(async (b64) => {
+      const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'video/mp4' }))
+      await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('does not play')) })
+      // 'seeked' can come before the new picture is there.
+      const shown = new Promise((ok) => v.requestVideoFrameCallback(ok))
+      await new Promise((ok) => { v.onseeked = ok; v.currentTime = 2.5 })
+      await Promise.race([shown, new Promise((ok) => setTimeout(ok, 1500))])
+      const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = v.videoWidth; c.height = v.videoHeight; g.drawImage(v, 0, 0)
+      const at = (x, y) => [...g.getImageData(c.width * x, c.height * y, 1, 1).data].slice(0, 3)
+      return { w: v.videoWidth, h: v.videoHeight, d: v.duration, screen: at(0.3, 0.3), camera: at(0.885, 0.19) }
+    }, d.data.toString('base64'))
+    check(Math.abs(out.d - made.seconds) < 1, `lasts ${out.d}, recorded ${made.seconds}`)
+    const like = (p, q) => p.every((v, i) => Math.abs(v - q[i]) < 32), white = [255, 255, 255]
+    check(like(out.screen, [51, 119, 204]) || like(out.screen, white), `the screen: ${out.screen}`)
+    check(like(out.camera, [204, 51, 119]) || like(out.camera, white), `the camera on top: ${out.camera}`)
+    equal(like(out.screen, white), like(out.camera, white), 'both flash together')
+  })
+}

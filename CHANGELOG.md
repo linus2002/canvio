@@ -1,5 +1,17 @@
 # Changelog
 
+## Not released yet: Recordings
+
+### Added
+- Recordings (`/recordings`, `/record`): a browser tab, a window or a whole screen, with your camera, your microphone and the sound of the computer where the browser allows it. Seven layouts, four shapes and any size.
+- Screen, camera and voice are kept apart, so the camera can still be moved and a volume changed in Video Studio.
+- Every three seconds are stored at once. A recording that was cut off by a crash or a closed tab can be saved afterwards.
+- Rounded corners, a border and a shadow for clips, pictures and videos in Video Studio.
+
+### Changed
+- Covers of videos show footage that was recorded in CANVIO.
+- The server allows the camera, the microphone and screen sharing for CANVIO itself. Published pages still cannot use them.
+
 ## 0.14.0: Interactive
 
 ### Added

@@ -1,6 +1,6 @@
 import { CalendarClock, Download, History, MessageSquare, Redo2, Share2, SlidersHorizontal, Undo2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { Link, useParams, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Button, IconButton, Logo, PageLoader } from '@/components/ui'
 import { SaveState, TitleField } from '@/editor/toolbar/TopBar'
 import { useTitle, useAgain } from '@/hooks'
@@ -35,13 +35,13 @@ export default function VideoPage() {
 }
 
 function Cutter({ id, setMissing }: { id: string; setMissing: (m: boolean) => void }) {
-  const go = useNavigate()
+  const go = useNavigate(), wanted = (useLocation().state as { open?: string } | null)?.open
   const design = useLibrary((s) => s.designs.find((d) => d.id === id))
   const account = useWorkspace((s) => s.phase !== 'off' && s.phase !== 'checking'), sent = useWhole((s) => s.sent)
   const [comments, setComments] = useState(false)
   useEffect(() => { if (sent && useVideo.getState().status === 'offline') useVideo.setState({ status: 'saved' }) }, [sent])
   const { title, status, canUndo, canRedo, id: open } = useVideo()
-  const [dialog, setDialog] = useState<'export' | 'share' | 'history' | null>(() => windowLeft(id))
+  const [dialog, setDialog] = useState<'export' | 'share' | 'history' | null>(() => windowLeft(id) ?? (wanted === 'download' ? 'export' : null))
   const [props, setProps] = useState(false)
   const closeDialog = useCallback(() => setDialog(null), [])
   useTitle(title || 'Video')

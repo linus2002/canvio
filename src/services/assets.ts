@@ -22,6 +22,8 @@ const RULES: Record<string, { type: AssetType; max: number; ext: string[] }> = {
   'audio/mpeg': { type: 'audio', max: 50 * MB, ext: ['mp3'] },
   'audio/wav': { type: 'audio', max: 100 * MB, ext: ['wav'] },
   'audio/mp4': { type: 'audio', max: 50 * MB, ext: ['m4a'] },
+  // What a microphone recording is. Files that end in .webm are taken as videos.
+  'audio/webm': { type: 'audio', max: 50 * MB, ext: ['weba'] },
   'font/ttf': { type: 'font', max: 10 * MB, ext: ['ttf'] },
   'font/otf': { type: 'font', max: 10 * MB, ext: ['otf'] },
   'font/woff': { type: 'font', max: 10 * MB, ext: ['woff'] },
@@ -48,7 +50,7 @@ async function signatureMatches(file: Blob, type: AssetType, mime: string): Prom
     case 'image/webp': return ascii.startsWith('RIFF') && ascii.slice(8, 12) === 'WEBP'
     case 'image/gif': return ascii.startsWith('GIF8')
     case 'application/pdf': return ascii.startsWith('%PDF')
-    case 'video/webm': return b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3
+    case 'video/webm': case 'audio/webm': return b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3
     case 'video/mp4': case 'audio/mp4': return ascii.slice(4, 8) === 'ftyp'
     case 'audio/wav': return ascii.startsWith('RIFF') && ascii.slice(8, 12) === 'WAVE'
     case 'audio/mpeg': return ascii.startsWith('ID3') || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)
@@ -98,7 +100,7 @@ function sizeSvg(text: string): { text: string; width: number; height: number; o
   return { text: new XMLSerializer().serializeToString(doc), width: width * k, height: height * k, original: { width, height } }
 }
 
-function probeMedia(blob: Blob, kind: 'video' | 'audio'): Promise<{ duration: number; width?: number; height?: number; poster?: Blob }> {
+export function probeMedia(blob: Blob, kind: 'video' | 'audio'): Promise<{ duration: number; width?: number; height?: number; poster?: Blob }> {
   return new Promise((resolve, reject) => {
     const el = document.createElement(kind)
     const url = URL.createObjectURL(blob)

@@ -1,6 +1,6 @@
 import { shapePath } from '@/editor/elements/shapes'
 import { drawTransition, exitPose, loopPose, poseAt, type Pose } from '@/features/animation/engine'
-import type { VideoDoc, VideoOverlay } from '@/types'
+import type { VideoDoc, VideoFrame, VideoOverlay } from '@/types'
 import { clamp } from '@/utils'
 import { clipsAt, fadeAt, overlaySource, sourceTime, type PlacedClip } from './timeline'
 import { stack } from './rows'
@@ -115,6 +115,30 @@ function drawText(ctx: Context, o: VideoOverlay, b: Box, unit: number, local: nu
   }
 }
 
+/** A picture around the middle, with its corners, border and shadow. `unit` keeps them the same at any resolution. */
+function drawFramed(ctx: Context, pic: Picture, c: Box, w: number, h: number, f: VideoFrame, unit: number): void {
+  const x = -w / 2, y = -h / 2, r = clamp(f.round ?? 0, 0, 0.5) * Math.min(w, h)
+  const outline = (grow = 0) => { ctx.beginPath(); ctx.roundRect(x - grow, y - grow, w + grow * 2, h + grow * 2, r ? r + grow : 0) }
+  const edge = f.edge?.width ? f.edge.width * unit : 0
+  if (f.shade) {
+    ctx.save()
+    ctx.shadowColor = `rgba(0, 0, 0, ${clamp(f.shade, 0, 1)})`
+    ctx.shadowBlur = 40 * unit
+    ctx.shadowOffsetY = 12 * unit
+    ctx.fillStyle = f.edge?.width ? f.edge.color : '#000000'
+    outline(edge)
+    ctx.fill()
+    ctx.restore()
+  }
+  if (edge) { ctx.fillStyle = f.edge!.color; outline(edge); ctx.fill() }
+  if (!r) { ctx.drawImage(pic.source, c.x, c.y, c.w, c.h, x, y, w, h); return }
+  ctx.save()
+  outline()
+  ctx.clip()
+  ctx.drawImage(pic.source, c.x, c.y, c.w, c.h, x, y, w, h)
+  ctx.restore()
+}
+
 function drawOverlay(ctx: Context, o: VideoOverlay, t: number, w: number, h: number, pic: Picture | null | undefined): void {
   const b = overlayBox(ctx, o, w, h, pic), pose = poseOf(o, t)
   ctx.save()
@@ -128,7 +152,7 @@ function drawOverlay(ctx: Context, o: VideoOverlay, t: number, w: number, h: num
     ctx.scale(b.w / 100, b.h / 100)
     ctx.fillStyle = o.color ?? '#7100d6'
     ctx.fill(new Path2D(shapePath(o.shape ?? 'square')))
-  } else if (pic) { const c = cropped(pic, o.crop); ctx.drawImage(pic.source, c.x, c.y, c.w, c.h, -b.w / 2, -b.h / 2, b.w, b.h) }
+  } else if (pic) drawFramed(ctx, pic, cropped(pic, o.crop), b.w, b.h, o, unitOf(w, h))
   ctx.restore()
 }
 
@@ -152,7 +176,7 @@ export class Compositor {
       ctx.translate(w / 2 + (c.offsetX ?? 0) * w, h / 2 + (c.offsetY ?? 0) * h)
       ctx.rotate(((c.angle ?? 0) * Math.PI) / 180)
       if (c.flipX) ctx.scale(-1, 1)
-      ctx.drawImage(pic.source, from.x, from.y, from.w, from.h, (-from.w * k) / 2, (-from.h * k) / 2, from.w * k, from.h * k)
+      drawFramed(ctx, pic, from, from.w * k, from.h * k, c, unitOf(w, h))
     }
     ctx.restore()
     return target

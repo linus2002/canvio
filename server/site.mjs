@@ -31,7 +31,7 @@ export function site(dist, { publicUrl = '', secure = false, pictures = [] } = {
   const page = readFileSync(join(dist, 'index.html')), packed = new Map()
   const safe = {
     'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()', ...(secure ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
+    'Permissions-Policy': 'camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()', ...(secure ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
   }
   const html = { ...safe, 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache', 'Content-Security-Policy': policy(page.toString('utf8'), publicUrl, pictures) }
 

@@ -49,6 +49,7 @@ export const STUDIO_CATEGORIES: Category[] = [
   { id: 'sheet', name: 'Spreadsheets', singular: 'Spreadsheet', width: 1200, height: 750, size: 'Rows and columns', tint: '#E6D3FF', art: 'books', kind: 'sheet', hint: 'Budgets, lists and calculations' },
   { id: 'email', name: 'Emails', singular: 'Email', width: 600, height: 750, size: '600 px wide', tint: '#FFC2EC', art: 'st-chat', kind: 'email', hint: 'Newsletters, offers and announcements' },
   { id: 'interactive', name: 'Interactive projects', singular: 'Interactive project', width: 1920, height: 1080, size: '16:9', tint: '#DCC8FF', art: 'st-bolt', hint: 'Pages to click through and explore' },
+  { id: 'recording', name: 'Recordings', singular: 'Recording', width: 1920, height: 1080, size: '16:9', tint: '#FFD3F1', art: 'camera', kind: 'video', hint: 'Your screen, your camera and your voice' },
   { id: 'photo', name: 'Photo edits', singular: 'Photo edit', width: 1600, height: 1200, size: 'Photo size', tint: '#FFC2EC', art: 'camera', hint: 'A page the size of your photo' },
 ]
 

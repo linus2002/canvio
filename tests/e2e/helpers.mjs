@@ -7,9 +7,9 @@ export const BASE = process.env.E2E_URL ?? 'http://localhost:5198'
 const PATIENCE = Number(process.env.E2E_PATIENCE) || 1
 const CHROME = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => p && existsSync(p))
 
-export async function open({ width = 1440, height = 900, ...rest } = {}) {
+export async function open({ width = 1440, height = 900, args = [], without = [], ...rest } = {}) {
   if (!CHROME) throw new Error('Chrome was not found. Set CHROME_PATH.')
-  const browser = await chromium.launch({ executablePath: CHROME, args: ['--autoplay-policy=no-user-gesture-required'] })
+  const browser = await chromium.launch({ executablePath: CHROME, args: ['--autoplay-policy=no-user-gesture-required', ...args], ignoreDefaultArgs: without })
   const ctx = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, ...rest })
   await serveLiveModules(ctx)
   const page = await ctx.newPage()

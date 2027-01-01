@@ -3,7 +3,7 @@ import { assetUrl, loadImageElement } from '@/services/assets'
 import { collectFonts, embeddedFontCss, ensureFonts } from '@/services/fonts'
 import type { VideoDoc } from '@/types'
 import { canvasToBlob } from '@/utils'
-import { Compositor, stillKey, type Picture, type Stills } from './compositor'
+import { Compositor, stillKey, type FrameSource, type Picture, type Stills } from './compositor'
 import { placeClips } from './timeline'
 
 /* Loads what a video draws besides its footage. This half needs the page; drawing does not. */
@@ -60,15 +60,15 @@ export async function bitmaps(stills: Stills, edge: number): Promise<Map<string,
   return out
 }
 
-/** One frame without any footage, for covers and outline previews. */
-export async function drawStill(canvas: HTMLCanvasElement, doc: VideoDoc, t: number): Promise<void> {
+/** One frame, for covers and outline previews. Footage is left out unless `frames` has pictures of it. */
+export async function drawStill(canvas: HTMLCanvasElement, doc: VideoDoc, t: number, frames: FrameSource = () => null): Promise<void> {
   const stills: Stills = new Map()
   await loadStills(doc, stills)
-  new Compositor().draw(canvas.getContext('2d')!, canvas.width, canvas.height, doc, placeClips(doc.clips), t, () => null, stills)
+  new Compositor().draw(canvas.getContext('2d')!, canvas.width, canvas.height, doc, placeClips(doc.clips), t, frames, stills)
 }
-export async function coverOf(doc: VideoDoc, width: number, height: number, t: number): Promise<Blob | undefined> {
+export async function coverOf(doc: VideoDoc, width: number, height: number, t: number, frames?: FrameSource): Promise<Blob | undefined> {
   const k = 480 / Math.max(width, height), c = document.createElement('canvas')
   c.width = Math.round(width * k)
   c.height = Math.round(height * k)
-  return drawStill(c, doc, t).then(() => canvasToBlob(c, 'image/webp', 0.86)).catch(() => undefined)
+  return drawStill(c, doc, t, frames).then(() => canvasToBlob(c, 'image/webp', 0.86)).catch(() => undefined)
 }

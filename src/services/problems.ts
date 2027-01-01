@@ -3,7 +3,7 @@
  * of it. Only the kind of page, the message and the place in the code go along: no designs, no names
  * and no addresses of pages. Without a server this does nothing.
  */
-type Kind = 'error' | 'screen' | 'save' | 'export' | 'upload' | 'live' | 'slow'
+type Kind = 'error' | 'screen' | 'save' | 'export' | 'upload' | 'live' | 'slow' | 'recording'
 const told = new Map<string, number>()
 let on = true, count = 0
 

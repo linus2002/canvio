@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { Button, Spinner } from '@/components/ui'
 import { AssetFace, confirmTrash } from '@/features/uploads/MediaGrid'
 import { emptyAssetTrash, usageOf } from '@/stores/assets'
@@ -66,6 +67,7 @@ export function Storage() {
         <div className="mt-5 flex h-3 gap-0.5 overflow-hidden rounded-full bg-line" aria-hidden>{PILES.filter((p) => amount(p.id) > 0).map((p) => <span key={p.id} style={{ background: p.color, flexGrow: amount(p.id), minWidth: 3 }} />)}</div>
         <ul className="mt-4 grid gap-x-8 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">{PILES.map((p) => <li key={p.id} data-pile={p.id} className="flex items-center gap-2.5 text-[13px]"><span className="size-2.5 shrink-0 rounded-full" style={{ background: p.color }} /><span className="flex-1">{p.name}</span><span className="tabular-nums text-soft">{p.id === 'projects' ? designs.length : r.piles[p.id].count}</span><span className="w-20 text-right font-medium tabular-nums">{formatBytes(amount(p.id))}</span></li>)}</ul>
         <p className="mt-4 max-w-2xl text-[13px] text-soft">{r.room ? `Your browser says about ${formatBytes(r.room.free)} is free for this site. That is an estimate, and it shrinks when your disk fills up.` : 'This browser does not say how much room is left.'} CANVIO never deletes files on its own.</p>
+        {r.unfinished > 0 && <p data-testid="unfinished" className="mt-2 max-w-2xl text-[13px] text-soft">{formatBytes(r.unfinished)} belongs to recordings that are not finished. You can save or delete them on the <Link to="/recordings" className="text-brand-deep underline underline-offset-2">Recordings</Link> page.</p>}
         {r.away.length > 0 && <p data-testid="away" className="mt-2 max-w-2xl text-[13px] text-soft">{files(r.away.length)} {linked ? 'only in the cloud so far, and not counted here. Each one is stored in this browser once you open or use it.' : 'cannot be found in this browser. Connect the cloud library to get what was copied there.'}</p>}
       </section>
       <section><h2 className="mb-3 text-lg font-semibold">Free up space</h2>

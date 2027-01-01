@@ -60,6 +60,7 @@ On phones and tablets you can open, view, comment and make simple edits. Use a c
 | [SHEETS.md](docs/SHEETS.md) | How spreadsheets work, functions, Excel files, limits |
 | [EMAIL.md](docs/EMAIL.md) | How emails are made, fields, sending services, what mailboxes do with them |
 | [PRINT.md](docs/PRINT.md) | Print products, colours, the check, print files and their limits |
+| [RECORDING.md](docs/RECORDING.md) | Recording the screen, camera and voice, browsers, privacy and limits |
 | [INTERACTIVE.md](docs/INTERACTIVE.md) | Actions, questions, publishing, answers, privacy and limits |
 | [SOCIAL.md](docs/SOCIAL.md) | Connecting social platforms, what works where, how posts are sent |
 | [STORAGE.md](docs/STORAGE.md) | Where files are kept, uploads, clean-up |
