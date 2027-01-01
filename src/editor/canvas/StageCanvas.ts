@@ -1,4 +1,5 @@
 import { Canvas, type FabricObject } from 'fabric'
+import { inDark } from '@/services/theme'
 import type { Inset } from './areas'
 
 /** `gaps` marks equal spaces: measured along the axis and drawn at `at` on the other one. */
@@ -9,6 +10,9 @@ export interface Sheet { x: number; y: number; w: number; h: number; image: HTML
 
 /** Above this many pixels a stored copy of the background costs more than drawing it. */
 const MAX_BACKDROP = 12_000_000
+
+/** The colour around the page, see-through enough to show what hangs off it. The same as "stage" in index.css. */
+const veil = (a: number): string => (inDark() ? `rgba(17,12,25,${a})` : `rgba(238,234,244,${a})`)
 
 /** A Fabric canvas that fills the workspace and draws one page inside it. */
 export class StageCanvas extends Canvas {
@@ -101,7 +105,7 @@ export class StageCanvas extends Canvas {
       ctx.fillRect(s.x, s.y, s.w, s.h)
       ctx.restore()
       if (s.image) ctx.drawImage(s.image, s.x, s.y, s.w, s.h)
-      if (s.dim) { ctx.fillStyle = 'rgba(238,234,244,0.6)'; ctx.fillRect(s.x, s.y, s.w, s.h) }
+      if (s.dim) { ctx.fillStyle = veil(0.6); ctx.fillRect(s.x, s.y, s.w, s.h) }
     }
     // Something on its way to another page stays visible above it.
     const moving = this._currentTransform?.action === 'drag' ? this.getActiveObject() : undefined
@@ -126,7 +130,7 @@ export class StageCanvas extends Canvas {
     ctx.beginPath()
     ctx.rect(0, 0, this.width, this.height)
     ctx.rect(x, y, w, h)
-    ctx.fillStyle = 'rgba(238,234,244,0.93)'
+    ctx.fillStyle = veil(0.93)
     ctx.fill('evenodd')
     this.drawOthers(ctx)
     ctx.lineWidth = 1

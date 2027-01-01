@@ -20,14 +20,14 @@ export const Tile = memo(function Tile({ f, onInfo, style, className }: { f: Fou
   const add = async () => { if (busy) return; setBusy(true); await putToUse(f); setBusy(false) }
   return (
     <div className={cx('group relative min-w-0', className)} style={style}>
-      <button type="button" aria-label={`Add ${f.name}`} aria-busy={busy} title={f.name} onClick={() => void add()} {...canDrag(f)} className={cx('block size-full overflow-hidden rounded-lg', !picture && 'p-2', picture || ['graphic', 'illustration', 'sticker', 'chart', 'diagram', 'mockup', 'background'].includes(f.type) ? 'bg-ground hover:bg-stage' : 'hover:bg-ground')}>
+      <button type="button" aria-label={`Add ${f.name}`} aria-busy={busy} title={f.name} onClick={() => void add()} {...canDrag(f)} className={cx('block size-full overflow-hidden rounded-lg', !picture && 'paper tile p-2', picture || ['graphic', 'illustration', 'sticker', 'chart', 'diagram', 'mockup', 'background'].includes(f.type) ? 'bg-ground hover:bg-stage' : 'hover:bg-ground')}>
         <Preview f={f} className={picture ? 'transition-opacity group-hover:opacity-90' : ''} />
-        {busy && <span className="absolute inset-0 grid place-items-center rounded-lg bg-white/70"><Loader2 size={18} className="animate-spin text-brand" /></span>}
+        {busy && <span className="absolute inset-0 grid place-items-center rounded-lg bg-card/70"><Loader2 size={18} className="animate-spin text-brand" /></span>}
       </button>
-      {f.duration !== undefined && <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-ink/75 px-1.5 text-[11px] text-white">{clock(f.duration)}</span>}
-      {f.moving && <span title="Moves" className="pointer-events-none absolute bottom-1 left-1 grid size-[18px] place-items-center rounded bg-white/95 text-soft shadow-sm ring-1 ring-ink/10"><Play size={10} aria-hidden /><span className="sr-only">Moves</span></span>}
-      {f.tier && f.tier !== 'free' && <span className="pointer-events-none absolute bottom-1 right-1 rounded bg-ink/75 px-1.5 text-[11px] text-white">{TIER[f.tier]}</span>}
-      <button type="button" aria-label={`About ${f.name}`} title="Details" onClick={() => onInfo(f)} className="absolute right-0.5 top-0.5 grid size-6 place-items-center rounded-md bg-white/95 text-soft opacity-0 shadow-sm ring-1 ring-ink/10 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"><Info size={13} /></button>
+      {f.duration !== undefined && <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-shade/75 px-1.5 text-[11px] text-white">{clock(f.duration)}</span>}
+      {f.moving && <span title="Moves" className="pointer-events-none absolute bottom-1 left-1 grid size-[18px] place-items-center rounded bg-card/95 text-soft shadow-sm ring-1 ring-ink/10"><Play size={10} aria-hidden /><span className="sr-only">Moves</span></span>}
+      {f.tier && f.tier !== 'free' && <span className="pointer-events-none absolute bottom-1 right-1 rounded bg-shade/75 px-1.5 text-[11px] text-white">{TIER[f.tier]}</span>}
+      <button type="button" aria-label={`About ${f.name}`} title="Details" onClick={() => onInfo(f)} className="absolute right-0.5 top-0.5 grid size-6 place-items-center rounded-md bg-card/95 text-soft opacity-0 shadow-sm ring-1 ring-ink/10 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"><Info size={13} /></button>
     </div>
   )
 })
@@ -41,7 +41,7 @@ const Sound = memo(function Sound({ f, onInfo }: { f: Found; onInfo: (f: Found) 
         <button type="button" aria-label={`Add ${f.name}`} aria-describedby={more} aria-busy={busy} onClick={() => { setBusy(true); void putToUse(f).finally(() => setBusy(false)) }} className="block w-full truncate rounded text-left text-[13px] after:absolute after:inset-0">{f.name}</button>
         <span id={more} className="block truncate text-xs text-soft">{[busy ? 'Adding' : clock(f.duration), f.author].filter(Boolean).join(' · ')}</span>
       </div>
-      <button type="button" aria-label={`About ${f.name}`} title="Details" onClick={() => onInfo(f)} className="grid size-8 shrink-0 place-items-center rounded-md text-soft hover:bg-white hover:text-ink"><Info size={15} /></button>
+      <button type="button" aria-label={`About ${f.name}`} title="Details" onClick={() => onInfo(f)} className="grid size-8 shrink-0 place-items-center rounded-md text-soft hover:bg-raise hover:text-ink"><Info size={15} /></button>
     </li>
   )
 })

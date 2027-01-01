@@ -43,7 +43,7 @@ export function Tabs({ peers = [] }: { peers?: Peer[] }) {
                 : <button type="button" aria-current={on ? "true" : undefined} className="h-full max-w-48 truncate px-3 text-xs" onMouseDown={(e) => { if (s.get().editing) e.preventDefault() }} onClick={() => open(v.id)} onDoubleClick={() => { if (!s.readOnly) setName({ id: v.id, text: v.name }) }}>{v.name}</button>}
               {here.length > 0 && <span className="mr-1.5 flex -space-x-1">{here.slice(0, 3).map((p) => <span key={p.id} title={p.name} className="size-2 rounded-full ring-1 ring-white" style={{ background: p.color }} />)}</span>}
               {on && !s.readOnly && !name && (
-                <Menu width={200} trigger={({ open: o, toggle }) => <button type="button" aria-label={`Options for ${v.name}`} aria-expanded={o} onClick={toggle} className="mr-1 grid size-6 place-items-center rounded hover:bg-white"><ChevronDown size={13} /></button>}>
+                <Menu width={200} trigger={({ open: o, toggle }) => <button type="button" aria-label={`Options for ${v.name}`} aria-expanded={o} onClick={toggle} className="mr-1 grid size-6 place-items-center rounded hover:bg-raise"><ChevronDown size={13} /></button>}>
                   <MenuItem icon={Pencil} onSelect={() => setName({ id: v.id, text: v.name })}>Rename</MenuItem>
                   <MenuItem icon={Copy} onSelect={() => { const id = s.run(() => copySheet(m, v.id)); if (id) s.open(id) }}>Duplicate</MenuItem>
                   <MenuItem icon={MoveLeft} disabled={i === 0} onSelect={() => place(v.id, -1)}>Move left</MenuItem>
@@ -72,7 +72,7 @@ export function StatusBar({ peers }: { peers?: Peer[] }) {
   const said = (n: number, k = nf) => show(Number(n.toPrecision(12)), k && k !== '@' && !/[ymdhs]/i.test(k.replace(/"[^"]*"|\[[^\]]*\]|Red/g, '')) ? k : Number.isInteger(Number(n.toPrecision(12))) ? '#,##0' : '#,##0.###').text
   const set = (z: number) => s.set({ zoom: clamp(Math.round(z * 10) / 10, 0.4, 3) }), v = s.view, sifted = v.sifted.size, f = v.filter && v.place(v.filter.range)
   return (
-    <footer className="flex h-9 shrink-0 items-center gap-3 border-t border-line bg-white px-2 text-xs text-soft">
+    <footer className="flex h-9 shrink-0 items-center gap-3 border-t border-line bg-card px-2 text-xs text-soft">
       <Tabs peers={peers} />
       <span className="hidden shrink-0 items-center gap-3 md:flex" data-testid="tally" aria-live="polite">
         {waiting > 0 && <span>Working out {waiting.toLocaleString()} formulas…</span>}

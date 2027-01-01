@@ -31,7 +31,7 @@ export function Overlays() {
     <>
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-5 z-[80] flex flex-col items-center gap-2 px-4">
         {toasts.map((t) => (
-          <div key={t.id} className="pointer-events-auto flex max-w-md animate-in items-center gap-3 rounded-xl bg-ink py-2.5 pl-4 pr-2 text-sm text-white shadow-pop">
+          <div key={t.id} className="pointer-events-auto flex max-w-md animate-in items-center gap-3 rounded-xl bg-shade py-2.5 pl-4 pr-2 text-sm text-white shadow-pop">
             {t.tone !== 'info' && (t.tone === 'error' ? <CircleAlert size={18} className="shrink-0 text-rose" /> : <CircleCheck size={18} className="shrink-0 text-[#dcb8ff]" />)}
             <span className="min-w-0 break-words">{t.text}</span>
             {t.action && (

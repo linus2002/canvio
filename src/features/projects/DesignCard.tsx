@@ -50,7 +50,7 @@ export function Thumbnail({ design, className }: { design: DesignMeta; className
     <span className={cx('grid grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-ground', className)}>
       {url
         ? <img src={url} alt="" className="max-h-full max-w-full rounded-[2px] shadow-sm" />
-        : <span className="grid place-items-center rounded-[2px] bg-white shadow-sm" style={{ aspectRatio: `${design.width}/${design.height}`, ...(design.width >= design.height ? { width: '72%' } : { height: '80%' }) }}><img src={brandArtUrl(design.kind === 'video' ? 'camera' : c.art)} alt="" className="max-h-8 opacity-40" /></span>}
+        : <span className="grid place-items-center rounded-[2px] bg-card shadow-sm" style={{ aspectRatio: `${design.width}/${design.height}`, ...(design.width >= design.height ? { width: '72%' } : { height: '80%' }) }}><img src={brandArtUrl(design.kind === 'video' ? 'camera' : c.art)} alt="" className="max-h-8 opacity-40" /></span>}
     </span>
   )
 }
@@ -77,7 +77,7 @@ export function DesignCard({ design: d, asTemplate = false }: { design: DesignMe
         {!deleted && (
           <IconButton
             icon={({ size }) => <Star size={size} className={d.starred ? 'fill-lemon text-ink' : ''} />} size={16} tip="none" label={d.starred ? 'Remove star' : 'Star this design'}
-            className={cx('size-8 bg-white shadow-sm', !d.starred && 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100')}
+            className={cx('size-8 bg-card shadow-sm', !d.starred && 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100')}
             onClick={() => void patchDesign(d.id, { starred: !d.starred })}
           />
         )}

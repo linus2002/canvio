@@ -229,12 +229,12 @@ export function Panels({ issues }: { issues: Issue[] }) {
   const panel = useMail((s) => s.panel), Body = panel && panel !== 'check' ? BODY[panel] : null, bad = issues.filter((i) => i.level === 'error').length
   return (
     <div className="flex shrink-0 flex-col-reverse border-line max-md:border-t md:flex-row md:border-r">
-      <nav aria-label="Tools" className="thin-scroll flex shrink-0 overflow-x-auto bg-white p-1.5 md:w-18 md:flex-col md:gap-0.5">
+      <nav aria-label="Tools" className="thin-scroll flex shrink-0 overflow-x-auto bg-card p-1.5 md:w-18 md:flex-col md:gap-0.5">
         {TABS.map((t) => <button key={t.id} type="button" aria-pressed={panel === t.id} onClick={() => useMail.setState({ panel: panel === t.id ? null : t.id })} className={cx('relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] max-sm:px-0 max-sm:text-[10px] md:min-w-0 md:flex-none', panel === t.id ? 'bg-brand-tint font-medium text-brand-deep' : 'text-soft hover:bg-ground hover:text-ink')}><t.icon size={17} />{t.name}{t.id === 'check' && bad > 0 && <span aria-hidden className="absolute right-3 top-1.5 size-2 rounded-full bg-danger" />}</button>)}
         <button type="button" onClick={() => useMail.setState({ settings: true, panel: innerWidth < 768 ? null : panel })} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] max-sm:px-0 max-sm:text-[10px] text-soft hover:bg-ground hover:text-ink md:min-w-0 md:flex-none xl:hidden"><Settings2 size={17} />Edit</button>
       </nav>
       {panel && (
-        <aside aria-label={TABS.find((t) => t.id === panel)!.name} className="flex min-h-0 flex-col border-line bg-white max-md:h-[46dvh] max-md:border-b md:w-70 md:border-l">
+        <aside aria-label={TABS.find((t) => t.id === panel)!.name} className="flex min-h-0 flex-col border-line bg-card max-md:h-[46dvh] max-md:border-b md:w-70 md:border-l">
           <header className="flex shrink-0 items-center justify-between py-2 pl-4 pr-2"><h2 className="text-sm font-semibold">{TABS.find((t) => t.id === panel)!.name}</h2><IconButton icon={X} label="Close panel" tip="none" onClick={() => useMail.setState({ panel: null })} /></header>
           {/* oxlint-disable-next-line react/static-components -- picked from a fixed list, not made here */}
           <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6">{Body ? <Body /> : <Check issues={issues} />}</div>

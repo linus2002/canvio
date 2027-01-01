@@ -40,13 +40,13 @@ export function MediaThumb({ media, className, contain, label }: { media: MediaI
   return (
     <span className={cx('relative block overflow-hidden bg-ground', className)}>
       {media.missing || broken || plain ? <span className="grid size-full place-items-center text-soft">{plain && !media.missing ? <Film size={20} /> : <ImageOff size={20} />}</span> : <img src={src} alt={label ?? ''} loading="lazy" draggable={false} onError={() => setBroken(true)} className={cx('size-full', contain ? 'object-contain' : 'object-cover')} />}
-      {isFilm(media) && !plain && <span className="absolute bottom-1 right-1 grid size-5 place-items-center rounded bg-ink/75 text-white"><Film size={12} /></span>}
+      {isFilm(media) && !plain && <span className="absolute bottom-1 right-1 grid size-5 place-items-center rounded bg-shade/75 text-white"><Film size={12} /></span>}
     </span>
   )
 }
 
 export const Card = ({ title, note, action, children, className }: { title?: string; note?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) => (
-  <section className={cx('rounded-2xl border border-line bg-white p-5', className)}>
+  <section className={cx('rounded-2xl border border-line bg-card p-5', className)}>
     {title && <div className="mb-4 flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-semibold">{title}</h2>{note && <p className="mt-0.5 text-[13px] text-soft">{note}</p>}</div>{action}</div>}
     {children}
   </section>
@@ -61,4 +61,4 @@ export const Pick = ({ label, value, onChange, options, className, disabled }: {
   <select aria-label={label} disabled={disabled} className={cx('field h-9 w-auto max-w-full disabled:opacity-60', className)} value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
 )
 /** Says that what is on screen may be old, because asking for it again did not work. */
-export const Stale = ({ error, again }: { error: Error; again: () => void }) => <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-white px-4 py-3 text-sm"><span className="min-w-0 flex-1"><span className="font-medium">This may be out of date.</span> {error.message}</span><Button onClick={again}>Try again</Button></div>
+export const Stale = ({ error, again }: { error: Error; again: () => void }) => <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-card px-4 py-3 text-sm"><span className="min-w-0 flex-1"><span className="font-medium">This may be out of date.</span> {error.message}</span><Button onClick={again}>Try again</Button></div>

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- A light and a dark theme, or the same as the device. Choose it at the bottom of the sidebar or in an editor's File menu. Designs, documents, cells and emails keep their own colours, and downloads do not change.
+
+### Changed
+- The studios on the home page are two rows of wide cards with arrows. The sizes lost their scrollbar and have arrows too.
+
 ## 0.12.0: Email
 
 ### Added

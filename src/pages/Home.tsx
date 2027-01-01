@@ -2,7 +2,7 @@ import { useWork } from '@/stores/work'
 import { useTeam } from '@/stores/workspace'
 import { ActivityList } from '@/features/online/happenings'
 import { ArrowRight, ChevronLeft, ChevronRight, Search } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Button, IconButton } from '@/components/ui'
 import { brandArtUrl } from '@/editor/elements/art'
@@ -69,7 +69,7 @@ function StudioShelf() {
             <Link to={`/studio/${s.id}`} className="group flex w-full items-center gap-4 rounded-2xl bg-ground px-5 py-4 transition-shadow duration-200 hover:shadow-lift">
               <img src={studioPicture(s)} alt="" width={72} height={72} loading="lazy" decoding="async" className={`size-18 shrink-0 ${LIFT}`} />
               <span className="min-w-0">
-                <span className="block text-sm font-semibold leading-snug" style={{ color: s.ink }}>{s.name}</span>
+                <span className="tinted block text-sm font-semibold leading-snug" style={{ '--tint': s.ink } as CSSProperties}>{s.name}</span>
                 <span className="mt-1 block text-[11px] leading-normal text-soft">{s.line}</span>
               </span>
             </Link>

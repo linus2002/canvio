@@ -38,7 +38,7 @@ function Frame({ points, name, unit, min = 0, children, height = H }: { points: 
           {children({ w, x, y, slot, at })}
         </svg>
       )}
-      {p && <div role="status" className="pointer-events-none absolute z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-xs text-white" style={{ left: Math.min(w - 60, Math.max(60, x(at!))), top: Math.max(0, y(p.value ?? min) - 44) }}><span className="block opacity-80">{p.label}</span><span className="font-medium">{p.value === null ? 'Not given' : `${p.value.toLocaleString()} ${unit}`}</span></div>}
+      {p && <div role="status" className="pointer-events-none absolute z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-shade px-2.5 py-1.5 text-xs text-white" style={{ left: Math.min(w - 60, Math.max(60, x(at!))), top: Math.max(0, y(p.value ?? min) - 44) }}><span className="block opacity-80">{p.label}</span><span className="font-medium">{p.value === null ? 'Not given' : `${p.value.toLocaleString()} ${unit}`}</span></div>}
     </div>
   )
 }

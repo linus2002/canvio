@@ -12,7 +12,7 @@ import { checkSession, setActive, setMe, signOut, useWorkspace } from '@/stores/
 import { errorMessage, timeAgo } from '@/utils'
 import { Field } from './SignInPage'
 
-const Card = ({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) => <section className="rounded-2xl border border-line bg-white p-5"><h2 className="font-semibold">{title}</h2>{note && <p className="mt-1 text-[13px] text-soft">{note}</p>}<div className="mt-4">{children}</div></section>
+const Card = ({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) => <section className="rounded-2xl border border-line bg-card p-5"><h2 className="font-semibold">{title}</h2>{note && <p className="mt-1 text-[13px] text-soft">{note}</p>}<div className="mt-4">{children}</div></section>
 
 function Profile({ me }: { me: Me }) {
   const [f, setF] = useState({ name: me.name, username: me.username, bio: me.bio }), [busy, act] = useAct()

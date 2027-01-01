@@ -70,8 +70,8 @@ function Composer({ id, onMade }: { id: string; onMade: (id: string) => void }) 
         </div>
       </div>
 
-      {status === 'conflict' && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-[#fff2dc] p-3.5 text-[13px]"><span className="flex-1">Someone else changed this post while you were writing.</span><Button size="sm" onClick={() => void settle(false)}>Take their version</Button><Button size="sm" variant="primary" onClick={() => void settle(true)}>Keep mine</Button></div>}
-      {status === 'error' && error && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-[#fdecef] p-3.5 text-[13px] text-danger"><span className="flex-1">This could not be saved: {error.message}</span><Button size="sm" onClick={() => void save()}>Try again</Button></div>}
+      {status === 'conflict' && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-warn-tint p-3.5 text-[13px]"><span className="flex-1">Someone else changed this post while you were writing.</span><Button size="sm" onClick={() => void settle(false)}>Take their version</Button><Button size="sm" variant="primary" onClick={() => void settle(true)}>Keep mine</Button></div>}
+      {status === 'error' && error && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-bad-tint p-3.5 text-[13px] text-danger"><span className="flex-1">This could not be saved: {error.message}</span><Button size="sm" onClick={() => void save()}>Try again</Button></div>}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-5">
@@ -160,7 +160,7 @@ function LabelsField({ value, known, disabled, onChange }: { value: string[]; kn
   return (
     <div className="text-[13px]"><label htmlFor="post-labels" className="mb-1.5 block font-medium">Labels</label>
       <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-field px-2 py-1.5 focus-within:outline-2 focus-within:outline-brand">
-        {value.map((l) => <span key={l} className="inline-flex items-center gap-1 rounded-full bg-brand-tint py-0.5 pl-2.5 pr-1 text-xs text-brand-deep">{l}{!disabled && <button type="button" aria-label={`Remove label ${l}`} className="grid size-4 place-items-center rounded-full hover:bg-white" onClick={() => onChange(value.filter((x) => x !== l))}>×</button>}</span>)}
+        {value.map((l) => <span key={l} className="inline-flex items-center gap-1 rounded-full bg-brand-tint py-0.5 pl-2.5 pr-1 text-xs text-brand-deep">{l}{!disabled && <button type="button" aria-label={`Remove label ${l}`} className="grid size-4 place-items-center rounded-full hover:bg-raise" onClick={() => onChange(value.filter((x) => x !== l))}>×</button>}</span>)}
         <input id="post-labels" list="known-labels" disabled={disabled} className="min-w-20 flex-1 bg-transparent outline-none" placeholder={value.length ? '' : 'Type and press Enter'} value={text} onChange={(e) => { const v = e.target.value; if (v.endsWith(',')) add(v.slice(0, -1)); else setText(v) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(text) } if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1)) }} onBlur={() => add(text)} />
         <datalist id="known-labels">{known.filter((k) => !value.includes(k)).map((k) => <option key={k} value={k} />)}</datalist>
       </div>

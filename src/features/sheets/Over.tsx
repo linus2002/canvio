@@ -26,7 +26,7 @@ function Floating({ x, y, width, onClose, children, label, role = 'dialog' }: { 
     addEventListener('keydown', esc, true)
     return () => { clearTimeout(timer); removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc, true) }
   }, [])
-  return createPortal(<div ref={ref} data-popover role={role} aria-label={label} className="thin-scroll fixed z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-line bg-white shadow-pop" style={{ width }} onContextMenu={(e) => e.preventDefault()}>{children}</div>, document.body)
+  return createPortal(<div ref={ref} data-popover role={role} aria-label={label} className="thin-scroll fixed z-50 max-h-[80dvh] overflow-y-auto rounded-xl border border-line bg-card shadow-pop" style={{ width }} onContextMenu={(e) => e.preventDefault()}>{children}</div>, document.body)
 }
 
 /** Where a cell is on the screen. */

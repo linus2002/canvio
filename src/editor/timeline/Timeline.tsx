@@ -60,7 +60,7 @@ function Row({ row, perSecond, length, time, selected, changed }: { row: MotionR
   const loop = row.loop
   return (
     <div role="row" aria-selected={selected} className={cx('flex h-8 border-b border-line/60', selected && 'bg-brand-tint/60')}>
-      <div role="rowheader" className={cx('sticky left-0 z-10 flex shrink-0 items-center border-r border-line pr-1', selected ? 'bg-brand-tint' : 'bg-white')} style={{ width: NAMES }}>
+      <div role="rowheader" className={cx('sticky left-0 z-10 flex shrink-0 items-center border-r border-line pr-1', selected ? 'bg-brand-tint' : 'bg-card')} style={{ width: NAMES }}>
         <button type="button" onClick={() => editor().select([row.id])} className="h-full min-w-0 flex-1 truncate px-3 text-left text-[13px]" title={row.name}>{row.name}</button>
         <button type="button" aria-label={`Add keyframe to ${row.name}`} title="Add keyframe at the playhead" className="grid size-7 shrink-0 place-items-center rounded text-soft hover:bg-ground hover:text-brand" onClick={() => { pick(); m().addKey([row.id]); changed() }}><Diamond size={13} /></button>
       </div>
@@ -81,7 +81,7 @@ function Row({ row, perSecond, length, time, selected, changed }: { row: MotionR
                 if (by) { e.preventDefault(); e.stopPropagation(); m().patchKey(row.id, i, { at: k.at + by }); m().seek(clamp(k.at + by, 0, length)); changed() }
                 if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); m().removeKey(row.id, i); changed() }
               }}
-            ><span className={cx('size-2.5 rotate-45 rounded-[2px] border-2', at ? 'border-pink bg-pink' : 'border-brand bg-white')} /></button>
+            ><span className={cx('size-2.5 rotate-45 rounded-[2px] border-2', at ? 'border-pink bg-pink' : 'border-brand bg-card')} /></button>
           )
         })}
       </div>
@@ -133,7 +133,7 @@ export function Timeline() {
   const marks = Array.from({ length: Math.floor(length / gap + 1e-6) + 1 }, (_, i) => i * gap)
   const act = (fn: () => void) => () => { fn(); changed() }
   return (
-    <section aria-label="Animation timeline" className="flex max-h-[38dvh] shrink-0 flex-col border-t border-line bg-white">
+    <section aria-label="Animation timeline" className="flex max-h-[38dvh] shrink-0 flex-col border-t border-line bg-card">
       <div className="thin-scroll flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto px-2">
         <Tool icon={SkipBack} label="Back to the start" on={() => m().seek(0)} />
         <button type="button" aria-label={playing ? 'Pause animation' : 'Play animation'} title="Play or pause (P)" onClick={() => m().toggle()} className="brand-action grid size-8 shrink-0 place-items-center rounded-full text-white">{playing ? <Pause size={15} /> : <Play size={15} className="translate-x-px" />}</button>

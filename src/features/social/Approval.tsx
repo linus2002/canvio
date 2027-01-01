@@ -23,7 +23,7 @@ export function ReviewCard({ post, run }: { post: FullPost; run: Run }) {
       <ol className="space-y-2.5">
         {post.stages.map((s, i) => {
           const done = post.review === 'approved' || (post.review === 'pending' && i < post.stage), now = post.review === 'pending' && i === post.stage
-          return <li key={i} className="flex items-start gap-3 text-[13px]"><span className={cx('mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold', done ? 'bg-[#e3f5ea] text-[#17653a]' : now ? 'bg-brand text-white' : 'bg-ground text-soft')}>{done ? <Check size={14} /> : i + 1}</span><span><span className={cx(now && 'font-medium')}>{s.name}</span><span className="block text-xs text-soft">{names(s.people)}{now && ' decides now'}</span></span></li>
+          return <li key={i} className="flex items-start gap-3 text-[13px]"><span className={cx('mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold', done ? 'bg-good-tint text-good' : now ? 'bg-brand text-white' : 'bg-ground text-soft')}>{done ? <Check size={14} /> : i + 1}</span><span><span className={cx(now && 'font-medium')}>{s.name}</span><span className="block text-xs text-soft">{names(s.people)}{now && ' decides now'}</span></span></li>
         })}
       </ol>
       {post.can.decide && (

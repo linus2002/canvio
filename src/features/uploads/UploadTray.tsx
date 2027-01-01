@@ -54,7 +54,7 @@ export function UploadTray() {
   // An open window sits above everything else on the page, so the tray joins it.
   const host = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body
   return createPortal(
-    <section aria-label="Uploads" className="fixed bottom-4 right-4 z-[70] w-80 max-w-[calc(100vw-32px)] overflow-hidden rounded-xl border border-line bg-white text-ink shadow-pop max-md:bottom-20">
+    <section aria-label="Uploads" className="fixed bottom-4 right-4 z-[70] w-80 max-w-[calc(100vw-32px)] overflow-hidden rounded-xl border border-line bg-card text-ink shadow-pop max-md:bottom-20">
       <header className="flex items-center gap-1 border-b border-line py-1.5 pl-4 pr-1.5">
         <h2 role="status" className="flex-1 text-[13px] font-medium">{title}</h2>
         {working > 1 && <button type="button" className="rounded-md px-2 py-1 text-xs text-brand-deep hover:bg-ground" onClick={cancelUploads}>Cancel all</button>}

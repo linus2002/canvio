@@ -57,20 +57,20 @@ export function SidePanel() {
     useEditor.setState({ panel: panel === id ? null : id })
   }
   return (
-    <div className="relative z-10 flex shrink-0 flex-col-reverse bg-white md:flex-row md:border-r md:border-line">
+    <div className="relative z-10 flex shrink-0 flex-col-reverse bg-card md:flex-row md:border-r md:border-line">
       <nav aria-label="Tools" className="thin-scroll flex shrink-0 overflow-x-auto border-t border-line p-1 md:w-[68px] md:flex-col md:gap-0.5 md:overflow-y-auto md:border-r md:border-t-0 md:p-1">
         {shown.map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" aria-pressed={panel === id} onClick={() => pick(id)} className={cx('flex min-w-[58px] flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] md:flex-none', panel === id ? 'bg-brand-tint font-medium text-brand-deep' : 'text-soft hover:bg-ground hover:text-ink')}><Icon size={17} />{label}</button>
         ))}
       </nav>
       {current && (
-        <section aria-label={current.label} className={cx('absolute inset-x-0 bottom-full z-10 flex max-h-[52dvh] flex-col border-t border-line bg-white shadow-pop md:relative md:inset-auto md:max-h-none md:w-[min(var(--panel),42vw)] md:border-t-0 md:shadow-none', covered && 'max-md:hidden')} style={{ '--panel': `${width}px` } as React.CSSProperties}>
+        <section aria-label={current.label} className={cx('absolute inset-x-0 bottom-full z-10 flex max-h-[52dvh] flex-col border-t border-line bg-card shadow-pop md:relative md:inset-auto md:max-h-none md:w-[min(var(--panel),42vw)] md:border-t-0 md:shadow-none', covered && 'max-md:hidden')} style={{ '--panel': `${width}px` } as React.CSSProperties}>
           <Edge />
           <header className="flex items-center justify-between px-4 pb-1 pt-3"><h2 className="font-semibold">{current.label}</h2><IconButton icon={X} size={16} tip="none" label="Close panel" className="size-8" onClick={() => pick(current.id)} /></header>
           <div data-scroll className="thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-2"><Guard key={current.id} what="This panel"><Suspense fallback={<Spinner />}><current.view /></Suspense></Guard></div>
         </section>
       )}
-      <button type="button" aria-label={current ? 'Collapse the panel' : 'Expand the panel'} aria-expanded={!!current} title={current ? 'Collapse' : 'Expand'} onClick={() => pick(last.current)} className="absolute left-full top-1/2 z-20 hidden h-14 w-4 -translate-y-1/2 place-items-center rounded-r-lg border border-l-0 border-line bg-white text-soft hover:text-ink md:grid">{current ? <ChevronLeft size={13} /> : <ChevronRight size={13} />}</button>
+      <button type="button" aria-label={current ? 'Collapse the panel' : 'Expand the panel'} aria-expanded={!!current} title={current ? 'Collapse' : 'Expand'} onClick={() => pick(last.current)} className="absolute left-full top-1/2 z-20 hidden h-14 w-4 -translate-y-1/2 place-items-center rounded-r-lg border border-l-0 border-line bg-card text-soft hover:text-ink md:grid">{current ? <ChevronLeft size={13} /> : <ChevronRight size={13} />}</button>
     </div>
   )
 }

@@ -26,12 +26,12 @@ function Tile({ page: p, index, base, on, open, pick, drop }: { page: PageDoc; i
       onDrop={(e) => { const id = e.dataTransfer.getData(DRAG), to = side; setSide(null); if (id) { e.preventDefault(); drop(index + (to === 'right' ? 1 : 0), id) } }}>
       {side && <span className={cx('absolute bottom-8 top-0 w-1 rounded-full bg-brand', side === 'left' ? '-left-3' : '-right-3')} />}
       <button type="button" role="checkbox" aria-checked={on} aria-label={`${pageLabel(p, index)}${p.hidden ? ', hidden' : ''}${p.locked ? ', locked' : ''}`} data-page={p.id}
-        className={cx('grid h-[172px] w-full place-items-center rounded-xl', on ? 'bg-brand-tint outline-2 outline-brand' : 'bg-white/60 hover:bg-white')}
+        className={cx('grid h-[172px] w-full place-items-center rounded-xl', on ? 'bg-brand-tint outline-2 outline-brand' : 'bg-card/60 hover:bg-raise')}
         onClick={(e) => pick(e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'more' : 'one')} onDoubleClick={open}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); open() } }}>
-        <span className="overflow-hidden bg-white shadow-sm ring-1 ring-ink/10" style={{ width: size.width * k, height: size.height * k, background: backgroundCss(p.background) }}>{url && <img src={url} alt="" draggable={false} className={cx('size-full', p.hidden && 'opacity-40')} />}</span>
+        <span className="overflow-hidden bg-card shadow-sm ring-1 ring-ink/10" style={{ width: size.width * k, height: size.height * k, background: backgroundCss(p.background) }}>{url && <img src={url} alt="" draggable={false} className={cx('size-full', p.hidden && 'opacity-40')} />}</span>
       </button>
-      <span className="pointer-events-none absolute right-2 top-2 flex gap-1 text-soft">{p.hidden && <span title="Hidden" className="grid size-6 place-items-center rounded-md bg-white shadow-sm"><EyeOff size={13} /></span>}{p.locked && <span title="Locked" className="grid size-6 place-items-center rounded-md bg-white shadow-sm"><Lock size={13} /></span>}</span>
+      <span className="pointer-events-none absolute right-2 top-2 flex gap-1 text-soft">{p.hidden && <span title="Hidden" className="grid size-6 place-items-center rounded-md bg-card shadow-sm"><EyeOff size={13} /></span>}{p.locked && <span title="Locked" className="grid size-6 place-items-center rounded-md bg-card shadow-sm"><Lock size={13} /></span>}</span>
       {/* A tick box for touch screens, where there is no key to hold for choosing several. */}
       <input type="checkbox" tabIndex={-1} aria-label={`Choose page ${index + 1} too`} checked={on} onChange={() => pick('more')} className="absolute left-2 top-2 size-4 accent-brand" />
       <div className="mt-1 flex items-center"><span className={cx('pl-1 text-[13px] font-medium tabular-nums', !live && 'text-soft')}>{index + 1}</span><PageName page={p} index={index} className="flex-1" /></div>
@@ -83,7 +83,7 @@ export function PageOverview() {
   const hidden = list.length > 0 && list.every((p) => p.hidden), locked = list.length > 0 && list.every((p) => p.locked), none = !ids.length
   return (
     <section ref={root} aria-label="All pages" className="absolute inset-0 z-10 flex flex-col bg-stage">
-      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-white px-3 py-1.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-card px-3 py-1.5">
         <span role="status" className="mr-auto text-[13px]">{ids.length} of {pages.length} {pages.length === 1 ? 'page' : 'pages'} selected</span>
         <IconButton icon={CopyPlus} label="Duplicate" disabled={none} onClick={() => setChosen(editor().duplicatePages(ids))} />
         <IconButton icon={Copy} label="Copy" disabled={none} onClick={() => editor().copyPages(ids)} />
@@ -95,7 +95,7 @@ export function PageOverview() {
       </div>
       <ol className="thin-scroll grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,206px)] content-start justify-center gap-x-5 gap-y-5 overflow-y-auto overscroll-contain p-6">
         {pages.map((p, i) => <Tile key={p.id} page={p} index={i} base={base} on={chosen.includes(p.id)} open={() => open(p.id)} pick={(how) => pick(i, how)} drop={(before, id) => editor().movePages(ids.includes(id) ? ids : [id], before)} />)}
-        <li><button type="button" onClick={() => { editor().addPage(pages[pages.length - 1].id) }} className="grid h-[172px] w-[206px] place-items-center rounded-xl border border-dashed border-field text-soft hover:bg-white hover:text-ink"><span className="flex flex-col items-center gap-1 text-[13px]"><Plus size={20} />Add page</span></button></li>
+        <li><button type="button" onClick={() => { editor().addPage(pages[pages.length - 1].id) }} className="grid h-[172px] w-[206px] place-items-center rounded-xl border border-dashed border-field text-soft hover:bg-raise hover:text-ink"><span className="flex flex-col items-center gap-1 text-[13px]"><Plus size={20} />Add page</span></button></li>
       </ol>
     </section>
   )

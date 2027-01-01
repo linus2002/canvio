@@ -59,7 +59,7 @@ function PdfView({ asset }: { asset: Asset }) {
   return <><canvas ref={canvas} role="img" aria-label={`Page ${n}`} className="max-h-full min-h-0 max-w-full bg-white shadow-sm" /><Pager n={n} of={doc.numPages} onChange={setN} /></>
 }
 const Pager = ({ n, of, onChange }: { n: number; of: number; onChange: (n: number) => void }) => of < 2 ? null : (
-  <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center rounded-lg bg-white/95 text-[13px] shadow-pop"><IconButton icon={ChevronLeft} label="Previous page" tip="none" disabled={n <= 1} onClick={() => onChange(n - 1)} /><span className="min-w-16 text-center tabular-nums">{n} of {of}</span><IconButton icon={ChevronRight} label="Next page" tip="none" disabled={n >= of} onClick={() => onChange(n + 1)} /></div>
+  <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center rounded-lg bg-card/95 text-[13px] shadow-pop"><IconButton icon={ChevronLeft} label="Previous page" tip="none" disabled={n <= 1} onClick={() => onChange(n - 1)} /><span className="min-w-16 text-center tabular-nums">{n} of {of}</span><IconButton icon={ChevronRight} label="Next page" tip="none" disabled={n >= of} onClick={() => onChange(n + 1)} /></div>
 )
 
 function WordView({ asset }: { asset: Asset }) {
@@ -134,7 +134,7 @@ export function Preview({ asset: a }: { asset: Asset }) {
   if (a.type === 'pptx') return <SlidesView asset={a} />
   if (a.type === 'font') return <FontView asset={a} />
   if (!url) return <Spinner label="Opening" />
-  if (a.type === 'video') return <video src={url} controls className="max-h-full min-h-0 max-w-full rounded-lg bg-ink" />
+  if (a.type === 'video') return <video src={url} controls className="max-h-full min-h-0 max-w-full rounded-lg bg-shade" />
   if (a.type === 'audio') return <div className="w-full max-w-md px-6"><div className="mx-auto mb-5 size-28"><AssetFace asset={a} /></div><audio src={url} controls className="w-full" /></div>
   return <img src={url} alt={a.description || a.name} className="max-h-full min-h-0 max-w-full object-contain" style={a.alpha ? CHECKS : undefined} />
 }
@@ -147,7 +147,7 @@ export function Tags({ value, onChange, known = [] }: { value: string[]; onChang
   const add = () => { const t = draft.split(',').map((x) => x.trim().toLowerCase().slice(0, 40)).filter(Boolean); if (t.length) onChange([...new Set([...value, ...t])]); setDraft('') }
   return (
     <div>
-      {value.length > 0 && <ul className="mb-2 flex flex-wrap gap-1.5">{value.map((t) => <li key={t} className="flex items-center gap-0.5 rounded-full bg-brand-tint py-0.5 pl-2.5 pr-1 text-xs text-brand-deep">{t}<button type="button" aria-label={`Remove tag ${t}`} className="grid size-5 place-items-center rounded-full hover:bg-white" onClick={() => onChange(value.filter((x) => x !== t))}><X size={12} /></button></li>)}</ul>}
+      {value.length > 0 && <ul className="mb-2 flex flex-wrap gap-1.5">{value.map((t) => <li key={t} className="flex items-center gap-0.5 rounded-full bg-brand-tint py-0.5 pl-2.5 pr-1 text-xs text-brand-deep">{t}<button type="button" aria-label={`Remove tag ${t}`} className="grid size-5 place-items-center rounded-full hover:bg-raise" onClick={() => onChange(value.filter((x) => x !== t))}><X size={12} /></button></li>)}</ul>}
       <input className="field" aria-label="Add a tag" placeholder="Add a tag, then press Enter" list="known-tags" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={add} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
       <datalist id="known-tags">{known.filter((t) => !value.includes(t)).slice(0, 30).map((t) => <option key={t} value={t} />)}</datalist>
     </div>

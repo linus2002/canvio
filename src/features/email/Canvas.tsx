@@ -94,7 +94,7 @@ function Selected({ canvas, id, phone }: { canvas: React.RefObject<HTMLDivElemen
   return (
     <>
       <div aria-hidden className={cx('pointer-events-none absolute z-10 border-2 border-brand', typing === id && 'border-dashed')} style={{ left: r.x - 1, top: r.y - 1, width: r.w + 2, height: r.h + 2 }} />
-      <div role="toolbar" aria-label={`${nameOf(b)} block`} className="absolute z-20 flex items-center gap-0.5 rounded-lg border border-line bg-white p-0.5 shadow-lift" style={{ top: r.y - 40, right: Math.max(-8, (canvas.current?.clientWidth ?? 0) - r.x - r.w - 1) }}>
+      <div role="toolbar" aria-label={`${nameOf(b)} block`} className="absolute z-20 flex items-center gap-0.5 rounded-lg border border-line bg-card p-0.5 shadow-lift" style={{ top: r.y - 40, right: Math.max(-8, (canvas.current?.clientWidth ?? 0) - r.x - r.w - 1) }}>
         <span className="max-w-28 truncate pl-2 pr-1 text-xs font-medium">{nameOf(b)}</span>
         <button type="button" draggable aria-label="Drag to move" title="Drag to move" onDragStart={dragStart({ kind: 'move', block: b })} onDragEnd={dragEnd} className="grid size-7.5 cursor-grab place-items-center rounded-lg hover:bg-ground max-md:hidden"><GripVertical size={15} /></button>
         <T icon={ArrowUp} label="Move up" disabled={at.index === 0} onClick={() => step(id, -1)} />
@@ -170,7 +170,7 @@ export function Canvas({ onTemplates }: { onTemplates: () => void }) {
       <div className="relative mx-auto" style={{ width, maxWidth: '100%' }}>
         {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the Order panel does the same with the keyboard */}
         <div ref={canvas} data-testid="mail-canvas" role="region" aria-label="Email" onClick={click} onDoubleClick={(e) => { const hit = (e.target as Element).closest<HTMLElement>('[data-block]'), b = hit && find(blocks, hit.dataset.block!); if (takesPicture(b ?? undefined) && (e.target as Element).closest('img')) choosePicture(b!.id) }}
-          className={cx('mail-canvas min-h-40 shadow-sm', phone && 'is-phone')} style={{ background: style.body, borderRadius: style.radius } as CSSProperties}>
+          className={cx('paper mail-canvas min-h-40 shadow-sm', phone && 'is-phone')} style={{ background: style.body, borderRadius: style.radius } as CSSProperties}>
           {blocks.map((b) => <BlockView key={b.id} b={b} style={style} typing={holds(b, typing) ? typing : null} />)}
           {!blocks.length && <div className="grid min-h-80 place-items-center p-8 text-center font-sans text-ink"><div>
             <p className="font-medium">This email is empty</p>

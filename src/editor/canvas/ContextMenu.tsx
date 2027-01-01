@@ -56,7 +56,7 @@ export function ContextMenu() {
   const act = (fn: () => unknown) => () => { close(); void fn() }
   const others = pages.filter((p) => p.id !== pageId)
   return (
-    <div ref={ref} role="menu" data-popover className="thin-scroll fixed z-50 max-h-[80dvh] w-60 overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-pop" onContextMenu={(e) => e.preventDefault()}>
+    <div ref={ref} role="menu" data-popover className="thin-scroll fixed z-50 max-h-[80dvh] w-60 overflow-y-auto rounded-xl border border-line bg-card p-1.5 shadow-pop" onContextMenu={(e) => e.preventDefault()}>
       {s ? <>
         <MenuItem icon={Copy} hint="Ctrl C" onSelect={act(() => editor().copy())}>Copy</MenuItem>
         <MenuItem icon={ClipboardPaste} hint="Ctrl V" onSelect={act(() => editor().paste())}>Paste</MenuItem>

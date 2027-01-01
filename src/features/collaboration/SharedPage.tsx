@@ -129,9 +129,9 @@ function LocalShared({ token }: { token: string }) {
           {text && <Suspense fallback={<PageLoader />}><DocumentViewer document={text} width={room} /></Suspense>}
           {video && <Suspense><VideoViewer doc={video} width={design.width} height={design.height} /></Suspense>}
           {src && <img src={src} alt={`${design.title}, page ${i + 1}`} className="max-h-[76dvh] max-w-full bg-white shadow-lift" />}
-          {pages.length > 1 && <div className="flex items-center gap-2 rounded-xl bg-white px-2 py-1 text-sm shadow-sm"><IconButton icon={ChevronLeft} label="Previous page" tip="none" disabled={i === 0} onClick={() => setI(i - 1)} /><span className="tabular-nums">{i + 1} of {pages.length}</span><IconButton icon={ChevronRight} label="Next page" tip="none" disabled={i === pages.length - 1} onClick={() => setI(i + 1)} /></div>}
+          {pages.length > 1 && <div className="flex items-center gap-2 rounded-xl bg-card px-2 py-1 text-sm shadow-sm"><IconButton icon={ChevronLeft} label="Previous page" tip="none" disabled={i === 0} onClick={() => setI(i - 1)} /><span className="tabular-nums">{i + 1} of {pages.length}</span><IconButton icon={ChevronRight} label="Next page" tip="none" disabled={i === pages.length - 1} onClick={() => setI(i + 1)} /></div>}
         </main>
-        {page && <aside className="w-full border-line bg-white p-4 lg:w-80 lg:border-l"><h2 className="mb-3 font-medium">Comments</h2><CommentsPanel designId={design.id} pages={pages} pageId={page.id} readOnly={access === 'view'} onJump={(t) => setI(Math.max(0, pages.findIndex((p) => p.id === t.pageId)))} /></aside>}
+        {page && <aside className="w-full border-line bg-card p-4 lg:w-80 lg:border-l"><h2 className="mb-3 font-medium">Comments</h2><CommentsPanel designId={design.id} pages={pages} pageId={page.id} readOnly={access === 'view'} onJump={(t) => setI(Math.max(0, pages.findIndex((p) => p.id === t.pageId)))} /></aside>}
       </div>
       {presenting && <Suspense><Presenter pages={pages} width={size.width} height={size.height} start={i} onClose={() => setPresenting(false)} /></Suspense>}
     </div>

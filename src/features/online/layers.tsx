@@ -56,7 +56,7 @@ export function PinLayer({ threads, pageId, view, boxOf, onOpen }: { threads: Co
     <div className="pointer-events-none absolute inset-0 overflow-hidden" data-testid="pins">
       {pins.map(({ t, x, y }) => (
         <button key={t.id} type="button" aria-label={`Comment by ${t.author}: ${t.text.slice(0, 60)}`} title={t.text.slice(0, 140)} onClick={() => onOpen(t)}
-          className={cx('pointer-events-auto absolute grid size-7 -translate-y-full place-items-center rounded-full rounded-bl-none bg-white shadow-lift', active === t.id ? 'ring-2 ring-brand' : 'ring-1 ring-line')} style={{ left: x, top: y }}>
+          className={cx('pointer-events-auto absolute grid size-7 -translate-y-full place-items-center rounded-full rounded-bl-none bg-card shadow-lift', active === t.id ? 'ring-2 ring-brand' : 'ring-1 ring-line')} style={{ left: x, top: y }}>
           <Avatar person={t.person ?? { name: t.author }} size={20} />
         </button>
       ))}
@@ -94,7 +94,7 @@ export function PeersBar({ peers, pages = [], onGo, holder, named }: { peers: Pe
     <Popover align="end" width={248} panelClass="p-2" trigger={({ open, toggle }) => (
       <button type="button" aria-expanded={open} aria-label={`${people.map((p) => p.name).join(', ')} ${people.length > 1 ? 'are' : 'is'} here`} onClick={toggle} className="flex items-center rounded-full pl-1">
         {people.slice(0, 3).map((p) => <Avatar key={p.id} person={{ id: p.userId, name: p.name, picture: p.picture }} size={30} color={p.color} className="-ml-1.5 rounded-full ring-2 ring-white first:ml-0" />)}
-        {people.length > 3 && <span className="-ml-1.5 grid size-[30px] place-items-center rounded-full bg-white text-xs font-semibold text-ink ring-2 ring-white">+{people.length - 3}</span>}
+        {people.length > 3 && <span className="-ml-1.5 grid size-[30px] place-items-center rounded-full bg-card text-xs font-semibold text-ink ring-2 ring-white">+{people.length - 3}</span>}
       </button>
     )}>
       <ul aria-label="People here">

@@ -37,7 +37,7 @@ export const ROLE_NOTE: Record<Role, string> = {
   owner: 'Everything, including billing details, deleting the team and handing it over', admin: 'Manage members, projects, files and team settings', editor: 'Create and edit projects, and add files',
   commenter: 'See projects and take part in discussions', viewer: 'See projects, without changing anything',
 }
-const SELECT = 'rounded-md border border-line bg-white px-2 py-1 text-[13px]'
+const SELECT = 'rounded-md border border-line bg-card px-2 py-1 text-[13px]'
 export const LevelSelect = <T extends AccessLevel | 'none'>({ value, onChange, label, none, className }: { value: T; onChange: (v: T) => void; label: string; none?: boolean; className?: string }) => (
   <select aria-label={label} className={cx(SELECT, className)} value={value} onChange={(e) => onChange(e.target.value as T)}>
     {(['view', 'comment', 'edit', ...(none ? ['none'] : [])] as (AccessLevel | 'none')[]).map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
@@ -104,11 +104,11 @@ export async function squarePicture(file: File, edge = 256): Promise<Blob> {
 }
 export function PickPicture({ label, onPick, disabled }: { label: string; onPick: (b: Blob) => void; disabled?: boolean }) {
   return (
-    <label className={cx('inline-flex h-8 cursor-pointer items-center rounded-lg border border-field bg-white px-3 text-[13px] font-medium hover:bg-ground focus-within:outline-2 focus-within:outline-brand', disabled && 'pointer-events-none opacity-45')}>
+    <label className={cx('inline-flex h-8 cursor-pointer items-center rounded-lg border border-field bg-card px-3 text-[13px] font-medium hover:bg-ground focus-within:outline-2 focus-within:outline-brand', disabled && 'pointer-events-none opacity-45')}>
       {label}
       <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={disabled} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void squarePicture(f).then(onPick, (x) => toast(errorMessage(x), 'error')) }} />
     </label>
   )
 }
 
-export const Notice = ({ children, tone = 'info' }: { children: React.ReactNode; tone?: 'info' | 'error' }) => <p role={tone === 'error' ? 'alert' : undefined} className={cx('rounded-xl p-3.5 text-[13px]', tone === 'error' ? 'bg-[#fdecef] text-danger' : 'bg-ground text-soft')}>{children}</p>
+export const Notice = ({ children, tone = 'info' }: { children: React.ReactNode; tone?: 'info' | 'error' }) => <p role={tone === 'error' ? 'alert' : undefined} className={cx('rounded-xl p-3.5 text-[13px]', tone === 'error' ? 'bg-bad-tint text-danger' : 'bg-ground text-soft')}>{children}</p>

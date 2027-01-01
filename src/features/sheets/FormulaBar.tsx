@@ -23,7 +23,7 @@ function NameBox() {
   useSheet((x) => x.tick)
   const m = v.mergeAt(b.r1, b.c1), one = m && m.r2 === b.r2 && m.c2 === b.c2, name = boxName(one ? { ...b, r2: b.r1, c2: b.c1 } : b)
   return (
-    <input aria-label="Cell address" className="h-7 w-24 shrink-0 rounded-md border border-transparent bg-ground px-2 text-center text-xs font-medium outline-none hover:border-field focus:border-brand focus:bg-white" value={text ?? name}
+    <input aria-label="Cell address" className="h-7 w-24 shrink-0 rounded-md border border-transparent bg-ground px-2 text-center text-xs font-medium outline-none hover:border-field focus:border-brand focus:bg-card" value={text ?? name}
       onFocus={(e) => { if (!commit(s)) { s.focus(); return } setText(name); requestAnimationFrame(() => { if (document.activeElement === e.target) e.target.select() }) }} onChange={(e) => setText(e.target.value)} onBlur={() => setText(null)}
       onKeyDown={(e) => { if (e.key === 'Escape') { setText(null); s.focus() } if (e.key === 'Enter') { e.preventDefault(); if (goTo(s, text ?? name)) { setText(null); s.focus() } else setText(name) } }} />
   )
@@ -45,7 +45,7 @@ export function FormulaBar() {
   useLayoutEffect(() => { const f = field.current; if (bar && f && document.activeElement === f && (f.selectionStart !== editing!.at[0] || f.selectionEnd !== editing!.at[1])) f.setSelectionRange(editing!.at[0], editing!.at[1]) }, [bar, editing])
   const lines = Math.min(5, Math.max(1, text.split('\n').length, bar ? Math.ceil(text.length / 130) : 1))
   return (
-    <div className="flex shrink-0 items-start gap-1.5 border-b border-line bg-white px-2 py-1">
+    <div className="flex shrink-0 items-start gap-1.5 border-b border-line bg-card px-2 py-1">
       <NameBox />
       {editing ? <><IconButton icon={X} label="Undo typing" tip="none" size={14} className="size-7" onMouseDown={(e) => e.preventDefault()} onClick={() => cancelEdit(s)} /><IconButton icon={Check} label="Enter" tip="none" size={14} className="size-7" onMouseDown={(e) => e.preventDefault()} onClick={() => { if (commit(s)) s.focus() }} /></>
         : <IconButton icon={SquareFunction} label="Functions" tip="none" size={15} className="size-7" onClick={() => s.set({ panel: s.get().panel === 'functions' ? null : 'functions' })} />}
@@ -70,7 +70,7 @@ export function Help({ className, style }: { className?: string; style?: React.C
   const { list, call } = help, args = call?.fn.args.split(/,\s*/) ?? []
   const on = call ? (/^…/.test(args.at(-1) ?? '') && call.arg >= args.length - 1 ? Math.max(0, args.length - 2) : call.arg) : -1
   return (
-    <div className={cx('absolute z-30 w-80 max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-line bg-white text-xs shadow-pop', className)} style={style} data-testid="formula-help">
+    <div className={cx('absolute z-30 w-80 max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-line bg-card text-xs shadow-pop', className)} style={style} data-testid="formula-help">
       {list.length > 0 ? <ul role="listbox" aria-label="Functions">{list.map((f, i) => (
         <li key={f.name} role="option" aria-selected={i === hint} onMouseDown={(ev) => { ev.preventDefault(); takeFunction(s, f, help.from) }} className={cx('cursor-pointer px-3 py-1.5', i === hint ? 'bg-brand-tint' : 'hover:bg-ground')}><span className="font-medium">{f.name}</span>{i === hint && <span className="mt-0.5 block text-soft">{f.about}</span>}</li>
       ))}</ul> : call && <div className="px-3 py-2"><p className="font-medium">{call.fn.name}({args.map((a, i) => <span key={i} className={i === on ? 'rounded bg-brand-tint px-0.5 text-brand-deep' : 'font-normal text-soft'}>{a}{i < args.length - 1 ? ', ' : ''}</span>)})</p><p className="mt-1 text-soft">{call.fn.about}</p></div>}

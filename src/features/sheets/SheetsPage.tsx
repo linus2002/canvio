@@ -46,7 +46,7 @@ function Templates({ go }: { go: (path: string) => void }) {
         {list.filter((t) => !group || t.group === group).map((t) => (
           <li key={t.id}>
             <button type="button" disabled={!!busy} onClick={() => void use(t)} className="group w-full rounded-xl text-left">
-              <span aria-hidden className="block aspect-[8/5] overflow-hidden rounded-xl border border-line bg-white transition group-hover:border-brand group-hover:shadow-lift">{art[t.id] && <img src={art[t.id]} alt="" className="size-full object-cover object-left-top" />}</span>
+              <span aria-hidden className="block aspect-[8/5] overflow-hidden rounded-xl border border-line bg-card transition group-hover:border-brand group-hover:shadow-lift">{art[t.id] && <img src={art[t.id]} alt="" className="size-full object-cover object-left-top" />}</span>
               <span className="mt-1.5 block truncate px-0.5 text-[13px] font-medium">{t.name}</span><span className="block truncate px-0.5 text-xs text-soft">{t.line}</span>
             </button>
           </li>

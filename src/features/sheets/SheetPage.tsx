@@ -1,3 +1,4 @@
+import { ThemeItems } from '@/components/ui/ThemePicker'
 import { ClipboardList, CopyPlus, Download, FileDown, FilePlus2, FileUp, History, Images, Send, Menu as MenuIcon, MessageSquare, Redo2, Share2, Trash2, Undo2 } from 'lucide-react'
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
@@ -125,6 +126,7 @@ function Screen({ id, s, onDialog }: { id: string; s: Session; onDialog: (d: Out
           {account && <MenuItem icon={History} onSelect={() => { if (commit(s)) void saveNow().then(() => onDialog('history')) }}>History</MenuItem>}
           <MenuDivider />
           {(!online || online.level === 'manage') && <MenuItem icon={Trash2} danger onSelect={() => void saveNow().then(() => trashDesign(id)).then(() => go('/sheets'))}>Delete spreadsheet</MenuItem>}
+          <ThemeItems />
         </Menu>
         <input ref={file} type="file" hidden aria-label="Spreadsheet file" data-testid="sheet-file" accept=".xlsx,.csv,.tsv,.txt" onChange={(e) => { void add(e.target.files?.[0]); e.target.value = '' }} />
         <TitleField value={title} onCommit={rename} />

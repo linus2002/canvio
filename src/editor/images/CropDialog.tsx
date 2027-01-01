@@ -58,7 +58,7 @@ export default function CropDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Crop photo" width={720} onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => { editor().crop(box); onClose() }}>Apply crop</Button></>}>
       <div className="mb-4 flex flex-wrap gap-1.5">{RATIOS.map(([l, r]) => { const v = r === 0 ? W / H : r; return <button key={l} type="button" aria-pressed={ratio === v} onClick={() => choose(r)} className={cx('h-8 rounded-lg border px-3 text-[13px]', ratio === v ? 'border-brand bg-brand-tint text-brand-deep' : 'border-line hover:bg-ground')}>{l}</button> })}</div>
-      <div className="grid place-items-center rounded-xl bg-ink p-5">
+      <div className="grid place-items-center rounded-xl bg-shade p-5">
         <div ref={area} className="relative touch-none select-none overflow-hidden" style={{ width: `min(100%, calc(56dvh * ${W / H}))`, aspectRatio: `${W}/${H}` }}>
           <img src={img.getSrc()} alt="" className="size-full" draggable={false} />
           <div role="group" aria-label="Crop area. Use arrow keys to move it." tabIndex={0} onPointerDown={start('move')}

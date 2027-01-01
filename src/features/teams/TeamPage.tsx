@@ -11,7 +11,7 @@ import { askConfirm } from '@/stores/ui'
 import { loadTeams, onNews, setActive, useWorkspace } from '@/stores/workspace'
 import { cx, timeAgo } from '@/utils'
 
-const Card = ({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) => <section className="rounded-2xl border border-line bg-white p-5"><h2 className="font-semibold">{title}</h2>{note && <p className="mt-1 text-[13px] text-soft">{note}</p>}<div className="mt-4">{children}</div></section>
+const Card = ({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) => <section className="rounded-2xl border border-line bg-card p-5"><h2 className="font-semibold">{title}</h2>{note && <p className="mt-1 text-[13px] text-soft">{note}</p>}<div className="mt-4">{children}</div></section>
 const inviteUrl = (token: string) => `${location.origin}/invite/${token}`
 
 function InviteDialog({ team, onClose, onDone }: { team: Team; onClose: () => void; onDone: () => void }) {
@@ -49,7 +49,7 @@ function Members({ team }: { team: Team }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2"><input type="search" aria-label="Search members" placeholder="Search members" className="field h-9 max-w-xs" value={find} onChange={(e) => setFind(e.target.value)} />{lead && <Button variant="primary" icon={UserPlus} onClick={() => setInviting(true)}>Invite people</Button>}</div>
-      <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
+      <ul className="divide-y divide-line rounded-2xl border border-line bg-card">
         {list.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <Avatar person={m} size={40} online={m.online} />

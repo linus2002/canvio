@@ -18,7 +18,7 @@ export const Frame = ({ children }: { children: React.ReactNode }) => (
   <main className="grid min-h-dvh place-items-center bg-ground p-4">
     <div className="w-full max-w-[420px]">
       <Link to="/" aria-label="CANVIO home" className="mx-auto mb-6 block w-fit rounded-lg"><Logo /></Link>
-      <div className="rounded-2xl border border-line bg-white p-6 sm:p-8">{children}</div>
+      <div className="rounded-2xl border border-line bg-card p-6 sm:p-8">{children}</div>
     </div>
   </main>
 )

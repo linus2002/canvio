@@ -306,7 +306,7 @@ export function Grid({ peers = [], marks, outlines, onSpot }: GridProps) {
   void tick; void zoom
   const typing = editing && editing.sheet === sheet
   return (
-    <div ref={frame} className="relative min-h-0 min-w-0 flex-1 select-none overflow-hidden bg-[#f4f1f8]" data-testid="grid" data-sheet={sheet} onKeyDown={(e) => { if (e.target === field.current) return; if (s.get().chart && !(e.target as HTMLElement).closest('input,textarea,select,[role=dialog]') && gridKey(s, e)) e.preventDefault() }}>
+    <div ref={frame} className="paper relative min-h-0 min-w-0 flex-1 select-none overflow-hidden bg-[#f4f1f8]" data-testid="grid" data-sheet={sheet} onKeyDown={(e) => { if (e.target === field.current) return; if (s.get().chart && !(e.target as HTMLElement).closest('input,textarea,select,[role=dialog]') && gridKey(s, e)) e.preventDefault() }}>
       <canvas ref={canvas} className="pointer-events-none absolute left-0 top-0" aria-hidden />
       <div ref={scroller} className="sheet-scroll absolute inset-0 overflow-auto" style={{ overflowAnchor: 'none', overscrollBehavior: 'contain' }} onScroll={() => { const el = scroller.current!; spots.current.set(s.get().sheet, [el.scrollLeft, el.scrollTop]); cancelAnimationFrame(wish.current); paint() }}
         onPointerDown={down} onClick={tap} onDoubleClick={twice} onPointerMove={hover} onContextMenu={menu} tabIndex={-1}>
@@ -454,7 +454,7 @@ function ChartBox({ s, id, spec: c, view: v, on }: { s: Session; id: string; spe
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); s.set({ chart: id, over: { kind: 'menu', x: e.clientX, y: e.clientY, on: 'cell' } }) }}>
       <Picture svg={art.svg} />
       {tip && (
-        <div className="pointer-events-none absolute z-10 min-w-28 max-w-60 rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] shadow-pop" style={{ left: tip.x > w / 2 ? undefined : tip.x + 12, right: tip.x > w / 2 ? w - tip.x + 12 : undefined, top: clamp(tip.y - 20, 4, Math.max(4, h - 40)) }}>
+        <div className="pointer-events-none absolute z-10 min-w-28 max-w-60 rounded-lg border border-line bg-card px-2.5 py-1.5 text-[11px] shadow-pop" style={{ left: tip.x > w / 2 ? undefined : tip.x + 12, right: tip.x > w / 2 ? w - tip.x + 12 : undefined, top: clamp(tip.y - 20, 4, Math.max(4, h - 40)) }}>
           <p className="mb-0.5 font-medium">{tip.title}</p>
           {tip.rows.map((r, i) => <p key={i} className="flex items-center gap-1.5"><span className="size-2 shrink-0 rounded-sm" style={{ background: r.color }} /><span className="min-w-0 flex-1 truncate text-soft">{r.name}</span><span className="font-medium tabular-nums">{r.text}</span></p>)}
         </div>

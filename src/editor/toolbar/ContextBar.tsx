@@ -37,7 +37,7 @@ function TextTools({ s }: { s: SelectionInfo }) {
   const next = { left: 'center', center: 'right', right: 'justify', justify: 'left' } as const
   return <>
     <FontPicker value={t.fontFamily} onChange={(fontFamily) => void ed.setText({ fontFamily })} />
-    <select aria-label="Font weight" className="h-9 shrink-0 rounded-lg border border-field bg-white px-2 text-[13px]" value={t.fontWeight} onChange={(e) => void ed.setText({ fontWeight: Number(e.target.value) })}>{weights.map((w) => <option key={w} value={w}>{WEIGHTS[w] ?? w}</option>)}</select>
+    <select aria-label="Font weight" className="h-9 shrink-0 rounded-lg border border-field bg-card px-2 text-[13px]" value={t.fontWeight} onChange={(e) => void ed.setText({ fontWeight: Number(e.target.value) })}>{weights.map((w) => <option key={w} value={w}>{WEIGHTS[w] ?? w}</option>)}</select>
     <div className="flex h-9 shrink-0 items-center rounded-lg border border-field">
       <button type="button" aria-label="Smaller text" className="grid h-full w-7 place-items-center rounded-l-lg hover:bg-ground" onClick={() => size(t.fontSize - Math.max(1, t.fontSize * 0.05))}><Minus size={14} /></button>
       <NumberField label="Font size" hideLabel value={t.fontSize} min={1} max={2000} onCommit={size} className="w-14 [&_input]:h-8 [&_input]:border-0 [&_input]:px-1 [&_input]:text-center" />
@@ -174,7 +174,7 @@ function BoardTools() {
 }
 
 const Tools = ({ children, roomy }: { children: ReactNode; roomy?: boolean }) => (
-  <div role="toolbar" aria-label="Editing options" data-roomy={roomy || undefined} onWheel={(e) => { if (!e.shiftKey) e.currentTarget.scrollLeft += e.deltaY }} className="group/bar @container/bar thin-scroll flex h-12 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line bg-white px-3">{children}</div>
+  <div role="toolbar" aria-label="Editing options" data-roomy={roomy || undefined} onWheel={(e) => { if (!e.shiftKey) e.currentTarget.scrollLeft += e.deltaY }} className="group/bar @container/bar thin-scroll flex h-12 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line bg-card px-3">{children}</div>
 )
 
 export function ContextBar() {
@@ -212,7 +212,7 @@ export function ContextBar() {
         {s.canGroup && <Tool icon={Group} label="Group" onClick={() => ed.group()} />}
         {s.canUngroup && <Tool icon={Ungroup} label="Ungroup" onClick={() => ed.ungroup()} />}
       </>}
-      <div className="sticky -right-3 ml-auto flex h-full shrink-0 items-center bg-white pl-2 pr-1">
+      <div className="sticky -right-3 ml-auto flex h-full shrink-0 items-center bg-card pl-2 pr-1">
         <IconButton tip="none" icon={s.locked ? LockOpen : Lock} label={s.locked ? 'Unlock' : 'Lock'} onClick={() => ed.toggleLock()} />
         <IconButton tip="none" icon={CopyPlus} label="Duplicate" onClick={() => void ed.duplicate()} />
         <IconButton tip="none" icon={Trash2} label="Delete" disabled={s.locked} onClick={() => ed.remove()} />

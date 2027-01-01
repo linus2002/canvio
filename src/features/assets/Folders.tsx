@@ -51,7 +51,7 @@ export function FolderCard({ folder: f, count, onOpen }: { folder: AssetFolder; 
   const { over, props } = useFolderDrop(f.id), [moving, setMoving] = useState(false)
   const rename = async () => { const name = await askText({ title: 'Rename folder', label: 'Folder name', value: f.name, confirmLabel: 'Rename' }); if (name) await renameAssetFolder(f.id, name) }
   return (
-    <div {...props} className={cx('flex items-center rounded-xl border bg-white', over ? 'border-brand bg-brand-tint' : 'border-line hover:border-field')}>
+    <div {...props} className={cx('flex items-center rounded-xl border bg-card', over ? 'border-brand bg-brand-tint' : 'border-line hover:border-field')}>
       <button type="button" onClick={onOpen} aria-label={`Open folder ${f.name}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-3 pl-3.5 text-left"><Folder size={20} className="shrink-0 fill-brand-tint text-brand" /><span className="min-w-0"><span className="block truncate text-sm font-medium">{f.name}</span><span className="block text-xs text-soft">{count} {count === 1 ? 'file' : 'files'}</span></span></button>
       <Menu align="end" width={184} trigger={({ open, toggle }) => <IconButton icon={Ellipsis} size={16} tip="none" label={`More for folder ${f.name}`} aria-expanded={open} className="mr-1.5 size-8" onClick={toggle} />}>
         <MenuItem icon={Pencil} onSelect={() => void rename()}>Rename</MenuItem>

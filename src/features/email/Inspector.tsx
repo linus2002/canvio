@@ -236,7 +236,7 @@ function Whole() {
 export function Inspector() {
   const b = useSelected(), open = useMail((s) => s.settings)
   return (
-    <aside aria-label={b ? `${nameOf(b)} settings` : 'Email settings'} className={cx('flex min-h-0 w-72 shrink-0 flex-col border-l border-line bg-white max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-30 max-xl:max-w-full max-xl:shadow-lift', !open && 'max-xl:hidden')}>
+    <aside aria-label={b ? `${nameOf(b)} settings` : 'Email settings'} className={cx('flex min-h-0 w-72 shrink-0 flex-col border-l border-line bg-card max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-30 max-xl:max-w-full max-xl:shadow-lift', !open && 'max-xl:hidden')}>
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-line pl-4 pr-2"><h2 className="truncate text-sm font-semibold">{b ? nameOf(b) : 'Email settings'}</h2>
         <span className="flex items-center">{b && <button type="button" className="rounded px-1.5 text-xs text-brand-deep hover:underline" onClick={() => { select(null); useMail.setState({ settings: true }) }}>Email settings</button>}<span className="xl:hidden"><IconButton icon={X} label="Close settings" tip="none" onClick={() => useMail.setState({ settings: false })} /></span></span>
       </header>

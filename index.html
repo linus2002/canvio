@@ -11,9 +11,18 @@
     <title>CANVIO</title>
     <link rel="preload" as="image" href="/brand/mark.webp" />
     <link rel="preload" as="image" href="/brand/word.webp" />
+    <script>
+      // Before anything is drawn, so a dark screen does not flash white. src/services/theme.ts keeps the choice.
+      try {
+        var t = localStorage.getItem('canvio-theme')
+        document.documentElement.dataset.theme = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'
+      } catch (e) {}
+    </script>
     <!-- Here rather than in the stylesheet, so the logo moves before any code has loaded. LogoLoader uses the same classes. -->
     <style>
       #splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #fff; pointer-events: none; transition: opacity 280ms ease; }
+      [data-theme='dark'] #splash { background: #181121; }
+      [data-theme='dark'] .logo-loader { filter: brightness(1.75) saturate(0.9); }
       #splash.done { opacity: 0; }
       .logo-loader { display: flex; align-items: center; gap: 20px; width: min(316px, 72vw); }
       .logo-loader .mark { position: relative; flex: 0 0 26.5%; aspect-ratio: 230 / 250; }

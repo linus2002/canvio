@@ -37,9 +37,9 @@ function Slides({ draft, ratio, fit, cover, children }: { draft: Draft; ratio: n
       <Media draft={draft} index={i} fit={fit} cover={cover} />
       {n > 1 && (
         <>
-          <span className="absolute right-2 top-2 rounded-full bg-ink/75 px-2 py-0.5 text-xs text-white">{i + 1}/{n}</span>
-          <button type="button" aria-label="Previous file" disabled={!i} onClick={() => setAt(i - 1)} className="absolute left-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow disabled:opacity-0"><ChevronLeft size={18} /></button>
-          <button type="button" aria-label="Next file" disabled={i >= n - 1} onClick={() => setAt(i + 1)} className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow disabled:opacity-0"><ChevronRight size={18} /></button>
+          <span className="absolute right-2 top-2 rounded-full bg-shade/75 px-2 py-0.5 text-xs text-white">{i + 1}/{n}</span>
+          <button type="button" aria-label="Previous file" disabled={!i} onClick={() => setAt(i - 1)} className="absolute left-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-card/90 shadow disabled:opacity-0"><ChevronLeft size={18} /></button>
+          <button type="button" aria-label="Next file" disabled={i >= n - 1} onClick={() => setAt(i + 1)} className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-card/90 shadow disabled:opacity-0"><ChevronRight size={18} /></button>
         </>
       )}
       {children}
@@ -54,7 +54,7 @@ export function Preview({ draft, target, account }: { draft: Draft; target: Targ
   const host = (() => { try { return new URL(draft.link).host } catch { return '' } })()
 
   if (['story', 'reel', 'short'].includes(format) || platform === 'tiktok') return (
-    <div className="mx-auto w-[min(270px,100%)] overflow-hidden rounded-2xl border border-line bg-ink">
+    <div className="mx-auto w-[min(270px,100%)] overflow-hidden rounded-2xl border border-line bg-shade">
       <div className="relative" style={{ aspectRatio: 9 / 16 }}>
         <Slides draft={draft} ratio={9 / 16} fit="contain" cover={options.coverId} />
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 bg-gradient-to-b from-ink/70 to-transparent p-3 pb-8 text-white"><PlatformMark platform={platform} size={26} className="rounded-full" /><span className="truncate text-[13px] font-medium">{name}</span></div>
@@ -83,7 +83,7 @@ export function Preview({ draft, target, account }: { draft: Draft; target: Targ
 
 export const ProblemList = ({ list }: { list: Problem[] }) => (list.length ? (
   <ul className="space-y-1.5">
-    {list.map((p) => <li key={p.text} className={`flex gap-2 rounded-lg px-3 py-2 text-[13px] ${p.level === 'stop' ? 'bg-[#fdecef] text-danger' : 'bg-ground text-soft'}`}>{p.level === 'stop' ? <OctagonAlert size={16} className="mt-0.5 shrink-0" /> : <Info size={16} className="mt-0.5 shrink-0" />}<span><span className="sr-only">{p.level === 'stop' ? 'Has to be fixed: ' : 'Good to know: '}</span>{p.text}</span></li>)}
+    {list.map((p) => <li key={p.text} className={`flex gap-2 rounded-lg px-3 py-2 text-[13px] ${p.level === 'stop' ? 'bg-bad-tint text-danger' : 'bg-ground text-soft'}`}>{p.level === 'stop' ? <OctagonAlert size={16} className="mt-0.5 shrink-0" /> : <Info size={16} className="mt-0.5 shrink-0" />}<span><span className="sr-only">{p.level === 'stop' ? 'Has to be fixed: ' : 'Good to know: '}</span>{p.text}</span></li>)}
   </ul>
 ) : null)
 
@@ -105,5 +105,5 @@ export function Rules({ draft, target }: { draft: Draft; target: TargetDraft }) 
 export function FilmFrame({ id, className }: { id: string; className?: string }) {
   const [on, setOn] = useState(false)
   useEffect(() => setOn(false), [id])
-  return on ? <video src={mediaUrl(id)} autoPlay controls playsInline className={className} /> : <button type="button" aria-label="Play video" onClick={() => setOn(true)} className={`grid place-items-center bg-ink text-white ${className ?? ''}`}><CirclePlay size={32} /></button>
+  return on ? <video src={mediaUrl(id)} autoPlay controls playsInline className={className} /> : <button type="button" aria-label="Play video" onClick={() => setOn(true)} className={`grid place-items-center bg-shade text-white ${className ?? ''}`}><CirclePlay size={32} /></button>
 }

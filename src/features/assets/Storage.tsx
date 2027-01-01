@@ -21,7 +21,7 @@ const PILES: { id: Pile | 'projects'; name: string; color: string }[] = [
 
 const Line = ({ a, note, size }: { a: Asset; note: string; size: number }) => (
   <li><button type="button" onClick={() => showDetails(a.id)} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-ground">
-    <span className="size-10 shrink-0 overflow-hidden rounded-md bg-ground [&_span]:!text-[0px]"><AssetFace asset={a} /></span>
+    <span className="size-10 shrink-0 overflow-hidden rounded-md paper bg-ground [&_span]:!text-[0px]"><AssetFace asset={a} /></span>
     <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{a.name}</span><span className="block text-xs text-soft">{note}</span></span>
     <span className="text-[13px] tabular-nums">{formatBytes(size)}</span>
   </button></li>

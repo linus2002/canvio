@@ -33,17 +33,17 @@ const LABEL = { audio: '', pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint' } as con
 export function AssetFace({ asset: a, className }: { asset: Asset; className?: string }) {
   const url = useThumb(a)
   if (a.type === 'font') return <span className={cx('grid size-full place-items-center text-4xl text-ink', className)} style={{ fontFamily: `"${fontFamily(a)}"` }}>Aa</span>
-  if (a.type === 'video') return <span className={cx('relative block size-full bg-ink/80', className)}>{url && <img src={url} alt="" draggable={false} className="size-full object-cover" />}<span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-ink/75 px-1.5 py-0.5 text-[11px] text-white"><Play size={10} fill="currentColor" />{formatTime(a.duration ?? 0)}</span></span>
+  if (a.type === 'video') return <span className={cx('relative block size-full bg-shade/80', className)}>{url && <img src={url} alt="" draggable={false} className="size-full object-cover" />}<span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-shade/75 px-1.5 py-0.5 text-[11px] text-white"><Play size={10} fill="currentColor" />{formatTime(a.duration ?? 0)}</span></span>
   if (a.type === 'image' || a.type === 'svg' || a.type === 'gif') return url ? <img src={url} alt="" loading="lazy" draggable={false} className={cx('size-full object-contain', className)} /> : <span className={cx('block size-full', className)} />
   const Icon = KIND[a.type] ?? Type
   const tag = LABEL[a.type] || formatTime(a.duration ?? 0)
-  if (url) return <span className={cx('relative block size-full p-2', className)}><img src={url} alt="" loading="lazy" draggable={false} className="size-full object-contain" /><span className="absolute bottom-1.5 left-1.5 rounded bg-ink/75 px-1.5 py-0.5 text-[11px] text-white">{tag}</span></span>
+  if (url) return <span className={cx('relative block size-full p-2', className)}><img src={url} alt="" loading="lazy" draggable={false} className="size-full object-contain" /><span className="absolute bottom-1.5 left-1.5 rounded bg-shade/75 px-1.5 py-0.5 text-[11px] text-white">{tag}</span></span>
   return <span className={cx('flex size-full flex-col items-center justify-center gap-1.5 text-soft', className)}><Icon size={22} /><span className="text-[11px]">{tag}</span></span>
 }
 
 /** A file in a studio's side panel. */
 export function MediaTile({ asset: a, onUse, drag, busy }: { asset: Asset; onUse?: (a: Asset) => void; drag?: HTMLAttributes<HTMLElement>; busy?: boolean }) {
-  const face = <span className="relative block aspect-square overflow-hidden rounded-lg bg-ground ring-1 ring-inset ring-ink/6"><AssetFace asset={a} />{a.starred && <Star size={14} aria-label="Favourite" className="absolute right-1.5 top-1.5 fill-[#ffb800] text-[#8a6100]" />}</span>
+  const face = <span className="relative block aspect-square overflow-hidden rounded-lg paper bg-ground ring-1 ring-inset ring-ink/6"><AssetFace asset={a} />{a.starred && <Star size={14} aria-label="Favourite" className="absolute right-1.5 top-1.5 fill-[#ffb800] text-[#8a6100]" />}</span>
   return (
     <div className={cx('group relative min-w-0', busy && 'animate-pulse')} {...drag}>
       {onUse ? <button type="button" aria-label={`Add ${a.name}`} className="block w-full rounded-lg" onClick={() => onUse(a)}>{face}</button> : face}

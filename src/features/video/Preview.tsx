@@ -120,7 +120,7 @@ function Handle({ o, box, w, h, selected, locked }: { o: VideoOverlay; box: Box;
       {selected && !locked && <>
         {['left-0 top-0 cursor-nwse-resize', 'left-full top-0 cursor-nesw-resize', 'left-0 top-full cursor-nesw-resize', 'left-full top-full cursor-nwse-resize'].map((c, i) => <span key={c} data-grip={`corner-${i}`} onPointerDown={drag('corner')} className={cx(dot, c)} />)}
         {sides.map((s) => <span key={s} data-grip={s} onPointerDown={drag(s)} className={cx(dot, 'size-3', at[s])} />)}
-        <span data-grip="rotate" title="Rotate" onPointerDown={drag('rotate')} className="absolute left-1/2 top-full mt-4 grid size-6 -translate-x-1/2 cursor-grab touch-none place-items-center rounded-full border border-line bg-white shadow-sm"><RotateCw size={12} /></span>
+        <span data-grip="rotate" title="Rotate" onPointerDown={drag('rotate')} className="absolute left-1/2 top-full mt-4 grid size-6 -translate-x-1/2 cursor-grab touch-none place-items-center rounded-full border border-line bg-card shadow-sm"><RotateCw size={12} /></span>
       </>}
     </div>
   )
@@ -182,7 +182,7 @@ export function VideoViewer({ doc, width, height }: { doc: VideoDoc; width: numb
   return (
     <div className="flex w-full flex-col items-center gap-4">
       <div className="grid h-[66dvh] w-full"><VideoCanvas doc={doc} width={width} height={height} onPlayer={setP} /></div>
-      <div className="flex w-full max-w-xl items-center gap-3 rounded-xl bg-white p-2 shadow-sm"><Transport player={player} length={length} /><input type="range" aria-label="Position" min={0} max={length} step={0.01} value={time} style={{ '--fill': `${length ? (time / length) * 100 : 0}%` } as React.CSSProperties} onChange={(e) => player?.seek(Number(e.target.value))} /><MuteButton player={player} /></div>
+      <div className="flex w-full max-w-xl items-center gap-3 rounded-xl bg-card p-2 shadow-sm"><Transport player={player} length={length} /><input type="range" aria-label="Position" min={0} max={length} step={0.01} value={time} style={{ '--fill': `${length ? (time / length) * 100 : 0}%` } as React.CSSProperties} onChange={(e) => player?.seek(Number(e.target.value))} /><MuteButton player={player} /></div>
     </div>
   )
 }

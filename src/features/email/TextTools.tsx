@@ -78,7 +78,7 @@ function Typing({ e, b }: { e: Editor; b: Extract<EmailBlock, { type: 'heading' 
 export function MailBar({ errors, warnings }: { errors: number; warnings: number }) {
   const e = useTyping((s) => s.editor), typing = useMail((s) => s.typing), b = useSelected(), device = useMail((s) => s.device), total = errors + warnings
   return (
-    <div role="toolbar" aria-label={e ? 'Text' : 'View'} className="thin-scroll flex h-12 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line bg-white px-3">
+    <div role="toolbar" aria-label={e ? 'Text' : 'View'} className="thin-scroll flex h-12 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line bg-card px-3">
       {e && b && b.id === typing && (b.type === 'heading' || b.type === 'text') ? <Typing key={b.id} e={e} b={b} /> : <>
         <div className="w-44 shrink-0 [&_button]:h-7"><Segmented label="Screen" value={device} options={[{ value: 'computer', label: 'Computer', icon: Monitor }, { value: 'phone', label: 'Phone', icon: Smartphone }]} onChange={(d) => useMail.setState({ device: d })} /></div>
         <span className="ml-2 truncate text-xs text-soft max-sm:hidden">{b ? 'Settings of this block are on the right' : 'Click anything in the email to change it'}</span>

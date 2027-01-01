@@ -45,7 +45,7 @@ function Composer({ placeholder, label, onSend, start = '', onCancel }: { placeh
         }}
       />
       {found.length > 0 && (
-        <ul role="listbox" aria-label="People" className="absolute inset-x-0 top-full z-10 mt-1 rounded-xl border border-line bg-white p-1 shadow-pop">
+        <ul role="listbox" aria-label="People" className="absolute inset-x-0 top-full z-10 mt-1 rounded-xl border border-line bg-card p-1 shadow-pop">
           {found.map((p, i) => (
             <li key={p.id} role="option" aria-selected={i === pick} onMouseDown={(e) => { e.preventDefault(); choose(i) }} className={cx('flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[13px]', i === pick && 'bg-ground')}>
               <Avatar person={p} size={22} /><span className="min-w-0 truncate">{p.name} <span className="text-soft">@{p.username}</span></span>

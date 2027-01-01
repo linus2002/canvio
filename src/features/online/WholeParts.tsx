@@ -17,7 +17,7 @@ export function WholeComments({ id, open, onOpen }: { id: string; open: boolean;
   useCommentLink(threads, () => onOpen(true))
   if (!online || !open) return null
   return (
-    <aside aria-label="Comments" className="thin-scroll absolute inset-x-0 bottom-0 z-20 max-h-[60dvh] overflow-y-auto border-t border-line bg-white p-4 shadow-pop md:static md:max-h-none md:w-[300px] md:shrink-0 md:border-l md:border-t-0 md:shadow-none">
+    <aside aria-label="Comments" className="thin-scroll absolute inset-x-0 bottom-0 z-20 max-h-[60dvh] overflow-y-auto border-t border-line bg-card p-4 shadow-pop md:static md:max-h-none md:w-[300px] md:shrink-0 md:border-l md:border-t-0 md:shadow-none">
       <div className="mb-2 flex items-center justify-between"><h2 className="font-semibold">Comments</h2><IconButton icon={X} size={16} tip="none" label="Close" className="size-8" onClick={() => onOpen(false)} /></div>
       <CommentsPanel designId={id} pages={[]} pageId="" manage={online.level === 'manage'} onJump={() => undefined} />
     </aside>

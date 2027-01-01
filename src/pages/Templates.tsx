@@ -16,7 +16,7 @@ import { cx } from '@/utils'
 const Select = ({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) => (
   <label>
     <span className="sr-only">{label}</span>
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={cx('h-9 rounded-lg border bg-white px-2.5 text-[13px]', value ? 'border-brand text-brand-deep' : 'border-field')}>
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={cx('h-9 rounded-lg border bg-card px-2.5 text-[13px]', value ? 'border-brand text-brand-deep' : 'border-field')}>
       <option value="">{label}</option>
       {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
     </select>

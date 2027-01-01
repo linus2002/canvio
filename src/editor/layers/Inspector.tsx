@@ -76,7 +76,7 @@ function TextEffects({ s }: { s: SelectionInfo }) {
   const ed = editor(), t = s.text!
   const max = Math.max(1, Math.round(t.fontSize * 2.5) / 10)
   return <>
-    <section><Label>Text style</Label><div className="grid grid-cols-3 gap-2">{TEXT_EFFECTS.map((e) => <button key={e.id} type="button" aria-pressed={t.effect === e.id} onClick={() => ed.setTextOption({ effect: e.id })} className={cx('rounded-lg border py-2 text-center text-xs', t.effect === e.id ? 'border-brand bg-brand-tint' : 'border-line hover:bg-ground')}><span className="block text-2xl font-bold leading-tight" style={PREVIEW[e.id]}>Ag</span>{e.name}</button>)}</div></section>
+    <section><Label>Text style</Label><div className="grid grid-cols-3 gap-2">{TEXT_EFFECTS.map((e) => <button key={e.id} type="button" aria-pressed={t.effect === e.id} onClick={() => ed.setTextOption({ effect: e.id })} className={cx('paper tile rounded-lg border py-2 text-center text-xs', t.effect === e.id ? 'border-brand bg-brand-tint' : 'border-line hover:bg-ground')}><span className="block text-2xl font-bold leading-tight" style={PREVIEW[e.id]}>Ag</span>{e.name}</button>)}</div></section>
     <section><Slider label="Curve" min={-100} max={100} value={t.curve} resetTo={0} onChange={(curve) => void ed.setText({ curve })} /><p className="text-xs text-soft">Right arches the text up, left bends it down.</p></section>
     <section className="space-y-3">
       <Slider label="Outline" min={0} max={max} step={0.1} value={Math.min(max, s.strokeWidth)} onChange={(width) => ed.setStroke({ width })} />
@@ -252,7 +252,7 @@ export function Inspector() {
     }
   }
   return (
-    <aside aria-label={TITLES[id]} className="absolute inset-x-0 bottom-0 z-20 flex max-h-[60dvh] flex-col border-t border-line bg-white shadow-pop lg:static lg:max-h-none lg:w-[300px] lg:shrink-0 lg:border-l lg:border-t-0 lg:shadow-none">
+    <aside aria-label={TITLES[id]} className="absolute inset-x-0 bottom-0 z-20 flex max-h-[60dvh] flex-col border-t border-line bg-card shadow-pop lg:static lg:max-h-none lg:w-[300px] lg:shrink-0 lg:border-l lg:border-t-0 lg:shadow-none">
       <header className="flex items-center justify-between px-4 pb-1 pt-3"><h2 className="font-semibold">{TITLES[id]}</h2><IconButton icon={X} size={16} tip="none" label="Close" className="size-8" onClick={() => useEditor.setState({ inspector: null })} /></header>
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-2">{body()}</div>
     </aside>

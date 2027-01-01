@@ -24,7 +24,7 @@ function Tile({ b }: { b: Block }) {
 export default function InfographicPanel() {
   return (
     <>
-      <Group title="Charts"><div className="grid grid-cols-4 gap-1.5">{CHART_KINDS.map((c) => <button key={c.value} type="button" aria-label={`Add ${c.label.toLowerCase()} chart`} onClick={() => void insert({ type: 'chart', kind: c.value })} {...dragProps({ type: 'chart', kind: c.value })} className="rounded-lg bg-ground p-1.5 text-center text-[11px] hover:bg-stage"><span className="mb-1 grid h-9 place-items-center"><img src={`data:image/svg+xml,${encodeURIComponent(chartSvg({ ...defaultChart(c.value), showValues: false }))}`} alt="" draggable={false} className="max-h-full" /></span>{c.label}</button>)}</div></Group>
+      <Group title="Charts"><div className="grid grid-cols-4 gap-1.5">{CHART_KINDS.map((c) => <button key={c.value} type="button" aria-label={`Add ${c.label.toLowerCase()} chart`} onClick={() => void insert({ type: 'chart', kind: c.value })} {...dragProps({ type: 'chart', kind: c.value })} className="paper rounded-lg bg-ground p-1.5 text-center text-[11px] hover:bg-stage"><span className="mb-1 grid h-9 place-items-center"><img src={`data:image/svg+xml,${encodeURIComponent(chartSvg({ ...defaultChart(c.value), showValues: false }))}`} alt="" draggable={false} className="max-h-full" /></span>{c.label}</button>)}</div></Group>
       {[...new Set(BLOCKS.map((b) => b.group))].map((g) => <Group key={g} title={g}><div className="space-y-2">{BLOCKS.filter((b) => b.group === g).map((b) => <Tile key={b.id} b={b} />)}</div></Group>)}
     </>
   )

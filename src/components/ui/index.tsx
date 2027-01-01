@@ -10,7 +10,7 @@ export type IconType = ComponentType<{ size?: number | string; className?: strin
 
 export function Logo({ compact }: { compact?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="logo inline-flex items-center gap-2">
       <img src="/brand/mark.webp" alt="CANVIO" width={26} height={28} className="h-7 w-auto shrink-0" draggable={false} />
       {!compact && <img src="/brand/word.webp" alt="" width={85} height={20} className="h-5 w-auto" draggable={false} />}
     </span>
@@ -19,9 +19,9 @@ export function Logo({ compact }: { compact?: boolean }) {
 
 const VARIANTS = {
   primary: 'brand-action text-white',
-  outline: 'border border-field bg-white hover:bg-ground',
+  outline: 'border border-field bg-card hover:bg-ground',
   ghost: 'hover:bg-ground',
-  soft: 'bg-brand-tint text-brand-deep hover:bg-[#e6d0ff]',
+  soft: 'bg-brand-tint text-brand-deep hover:bg-brand-soft',
   danger: 'bg-danger text-white hover:bg-[#a42620]',
 }
 
@@ -77,7 +77,7 @@ export function IconButton({ icon: Icon, label, active, size = 16, tip = 'bottom
         <span
           aria-hidden
           className={cx(
-            'pointer-events-none absolute left-1/2 z-50 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs text-white group-hover/tip:block group-focus-visible/tip:block',
+            'pointer-events-none absolute left-1/2 z-50 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-shade px-2 py-1 text-xs text-white group-hover/tip:block group-focus-visible/tip:block',
             tip === 'bottom' ? 'top-full mt-1' : 'bottom-full mb-1',
           )}
         >
@@ -112,7 +112,7 @@ export function Modal({ title, onClose, children, footer, width = 480, bare }: {
       onMouseDown={(e) => { if (e.target === ref.current) onClose() }}
       onKeyDown={(e) => e.stopPropagation()}
       style={{ width }}
-      className="m-auto max-h-[92dvh] max-w-[calc(100vw-24px)] overflow-visible rounded-2xl bg-white p-0 text-ink shadow-pop backdrop:bg-ink/45 open:flex"
+      className="m-auto max-h-[92dvh] max-w-[calc(100vw-24px)] overflow-visible rounded-2xl bg-card p-0 text-ink shadow-pop backdrop:bg-scrim/45 open:flex"
     >
       <div className="flex max-h-[92dvh] min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-4 px-5 pb-2 pt-4">
@@ -192,7 +192,7 @@ export function Popover({ trigger, children, align = 'start', width, panelClass 
             ref={panel}
             data-popover
             style={{ width, visibility: 'hidden' }}
-            className={cx('thin-scroll fixed z-[60] max-h-[80dvh] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-line bg-white shadow-pop', panelClass)}
+            className={cx('thin-scroll fixed z-[60] max-h-[80dvh] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-line bg-card shadow-pop', panelClass)}
           >
             {typeof children === 'function' ? children(close) : children}
           </div>
@@ -338,7 +338,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
         <button
           key={o.value} type="button" role="radio" aria-checked={value === o.value} aria-label={o.label} title={o.icon ? o.label : undefined}
           onClick={() => onChange(o.value)}
-          className={cx('flex h-8 flex-1 items-center justify-center whitespace-nowrap rounded-md px-2.5 text-[13px]', value === o.value ? 'bg-white font-medium shadow-sm' : 'text-soft hover:text-ink')}
+          className={cx('flex h-8 flex-1 items-center justify-center whitespace-nowrap rounded-md px-2.5 text-[13px]', value === o.value ? 'bg-raise font-medium shadow-sm' : 'text-soft hover:text-ink')}
         >
           {o.icon ? <o.icon size={16} /> : o.label}
         </button>

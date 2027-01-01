@@ -17,7 +17,7 @@ export function FontPicker({ value, onChange }: { value: string; onChange: (fami
     <Popover width={288} trigger={({ open, toggle }) => (
       <button type="button" aria-label={`Font: ${value}`} aria-expanded={open} onClick={toggle} className="flex h-9 w-40 shrink-0 items-center justify-between gap-2 rounded-lg border border-field px-3 text-[13px] hover:bg-ground"><span className="truncate">{value}</span><ChevronDown size={14} className="shrink-0" /></button>
     )}>
-      <div className="sticky top-0 z-10 border-b border-line bg-white p-3">
+      <div className="sticky top-0 z-10 border-b border-line bg-card p-3">
         <label className="relative block"><span className="sr-only">Search fonts</span><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-soft" /><input autoFocus className="field pl-9" placeholder="Search fonts or styles" value={q} onChange={(e) => setQ(e.target.value)} /></label>
       </div>
       <ul className="p-1.5">

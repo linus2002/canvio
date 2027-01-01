@@ -26,7 +26,7 @@ function Chip({ item, zone, wide, drag, onHold, onMove }: { item: Item; zone: st
       <Link to={`/social/post/${post.id}`} draggable={free} title={`${s.label}: ${nameOf(post)}, ${showMoment(at, zone)}${ghost ? ' (repeats)' : ''}`} aria-label={`${ghost ? 'Coming repeat' : s.label}: ${showShort(at, zone)} ${nameOf(post)}, ${showMoment(at, zone)}`}
         onDragStart={(e) => { e.dataTransfer.setData('text/plain', nameOf(post)); e.dataTransfer.effectAllowed = 'move'; onHold(post) }} onDragEnd={() => onHold(null)} onClick={(e) => e.stopPropagation()}
         className={cx('flex items-center gap-1.5 rounded-md border-l-[3px] py-1 pl-1.5 pr-1.5 text-xs', free && 'cursor-grab group-focus-within:pr-6 group-hover:pr-6', ghost && 'border-dashed opacity-65')} style={{ background: s.tint, borderColor: s.line }}>{body}</Link>
-      {free && <button type="button" aria-label={`Move ${nameOf(post)}`} title="Move to another time" onClick={(e) => { e.stopPropagation(); onMove(post) }} className="absolute right-0.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded text-soft opacity-0 hover:bg-white focus-visible:opacity-100 group-hover:opacity-100"><Ellipsis size={13} /></button>}
+      {free && <button type="button" aria-label={`Move ${nameOf(post)}`} title="Move to another time" onClick={(e) => { e.stopPropagation(); onMove(post) }} className="absolute right-0.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded text-soft opacity-0 hover:bg-raise focus-visible:opacity-100 group-hover:opacity-100"><Ellipsis size={13} /></button>}
     </div>
   )
 }
@@ -96,7 +96,7 @@ export default function CalendarPage({ campaign: only }: { campaign?: string }) 
         </div>
       </div>
       <div className={cx('grid items-start gap-4', loose.length > 0 && 'xl:grid-cols-[minmax(0,1fr)_220px]')}>
-        <div className="thin-scroll overflow-x-auto rounded-2xl border border-line bg-white">
+        <div className="thin-scroll overflow-x-auto rounded-2xl border border-line bg-card">
           {view === 'month' ? (
             <table className="w-full min-w-[760px] table-fixed border-collapse" aria-label={title}>
               <thead><tr>{days.slice(0, 7).map((d) => <th key={dayKey(d)} scope="col" className="border-b border-line px-2 py-2 text-left text-xs font-medium text-soft">{dayName(weekday(d)).slice(0, 3)}</th>)}</tr></thead>
@@ -118,7 +118,7 @@ export default function CalendarPage({ campaign: only }: { campaign?: string }) 
           )}
         </div>
         {loose.length > 0 && (
-          <aside aria-label="Drafts without a date" className="rounded-2xl border border-line bg-white p-3.5"><h2 className="text-sm font-semibold">Drafts without a date</h2><p className="mb-3 mt-0.5 text-xs text-soft">Drag one onto a day, or use its menu.</p>
+          <aside aria-label="Drafts without a date" className="rounded-2xl border border-line bg-card p-3.5"><h2 className="text-sm font-semibold">Drafts without a date</h2><p className="mb-3 mt-0.5 text-xs text-soft">Drag one onto a day, or use its menu.</p>
             <ul className="thin-scroll max-h-[70dvh] space-y-2 overflow-y-auto">{loose.map((p) => <li key={p.id} data-loose={p.id} draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', nameOf(p)); e.dataTransfer.effectAllowed = 'move'; setHeld(p) }} onDragEnd={() => setHeld(null)} className="flex cursor-grab items-center gap-2 rounded-lg border border-line p-1.5">{p.media.length > 0 && <MediaThumb media={p.media[0]} className="size-9 rounded" />}<Link to={`/social/post/${p.id}`} draggable={false} className="line-clamp-2 min-w-0 flex-1 break-words text-xs hover:underline">{nameOf(p)}</Link><Menu align="end" trigger={({ open, toggle }) => <IconButton icon={Ellipsis} size={14} className="size-7" tip="none" label={`More for ${nameOf(p)}`} aria-expanded={open} onClick={toggle} />}><MenuItem onSelect={() => setMoving(p)}>Set a date</MenuItem><MenuItem onSelect={() => void go(`/social/post/${p.id}`)}>Edit</MenuItem></Menu></li>)}</ul>
           </aside>
         )}

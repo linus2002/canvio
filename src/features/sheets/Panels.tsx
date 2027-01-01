@@ -323,7 +323,7 @@ export function SidePanel({ id, online, comments, chartUse }: { id: string; onli
   const s = useSession(), panel = useSheet((x) => x.panel)
   if (!panel) return null
   return (
-    <aside aria-label={PANEL_NAMES[panel]} data-testid="sheet-panel" className="thin-scroll absolute inset-x-0 bottom-0 z-20 max-h-[60dvh] overflow-y-auto border-t border-line bg-white p-4 shadow-pop md:static md:max-h-none md:w-[288px] md:shrink-0 md:border-l md:border-t-0 md:shadow-none">
+    <aside aria-label={PANEL_NAMES[panel]} data-testid="sheet-panel" className="thin-scroll absolute inset-x-0 bottom-0 z-20 max-h-[60dvh] overflow-y-auto border-t border-line bg-card p-4 shadow-pop md:static md:max-h-none md:w-[288px] md:shrink-0 md:border-l md:border-t-0 md:shadow-none">
       <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">{PANEL_NAMES[panel]}</h2><IconButton icon={X} size={16} tip="none" label="Close" className="size-8" onClick={() => { s.set({ panel: null }); s.focus() }} /></div>
       {panel === 'chart' && <ChartPanel extra={chartUse} />}
       {panel === 'rules' && <RulesPanel />}

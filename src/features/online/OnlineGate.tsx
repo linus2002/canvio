@@ -58,7 +58,7 @@ export function MissingProject({ id, what }: { id: string; what: string }) {
       <p className="mx-auto mt-2 max-w-md text-sm text-soft">{answer?.text || (phase === 'in' ? 'It may have been deleted, or nobody has shared it with you. Ask the person who sent the address to share it with your account.' : phase === 'out' ? 'If someone shared it with you, sign in to open it. It may also have been deleted, or made on another computer.' : 'It may have been deleted, or made on another computer. Designs move between computers as .canvio files.')}</p>
       <div className="mt-5 flex justify-center gap-2">
         {phase === 'out' && <Link to={`/signin?next=${encodeURIComponent(pathname + search)}`} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white">Sign in</Link>}
-        <Link to="/projects" className={`rounded-lg px-4 py-2.5 text-sm font-medium ${phase === 'out' ? 'border border-field bg-white' : 'bg-brand text-white'}`}>Open your projects</Link>
+        <Link to="/projects" className={`rounded-lg px-4 py-2.5 text-sm font-medium ${phase === 'out' ? 'border border-field bg-card' : 'bg-brand text-white'}`}>Open your projects</Link>
       </div>
     </div></main>
   )

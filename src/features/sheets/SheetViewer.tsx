@@ -58,7 +58,7 @@ function Body({ people, threads, bare }: { people: Person[]; threads: CommentThr
   const peers = useMemo(() => peersOn(s, people), [s, people, tick]) // eslint-disable-line react-hooks/exhaustive-deps
   const marks = useMemo(() => marksOf(s, threads), [s, threads, tick]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div data-testid="sheet-viewer" className="flex size-full min-h-0 flex-col overflow-hidden bg-white">
+    <div data-testid="sheet-viewer" className="flex size-full min-h-0 flex-col overflow-hidden bg-card">
       {!bare && <FormulaBar />}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col"><Grid peers={peers} marks={marks} /><StatusBar peers={peers} /></div>
     </div>

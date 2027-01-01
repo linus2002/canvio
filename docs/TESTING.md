@@ -28,7 +28,7 @@ The journey runs in `chrome`, `edge`, `firefox` and `webkit`. The last two need 
 | `sheets*.test.ts` | The formula engine against answers from Microsoft Excel, editing, Excel and CSV files, templates, linked charts, and several people in one spreadsheet |
 | `social*.test.ts` | Logins, sending, refusals, lost answers, restarts, time zones, repeating, approval, numbers, reports |
 | `email*.test.ts` | The HTML of emails, fields for each service, checks, templates, unsafe text, downloads, sending services, link check, review and rights |
-| `tests/e2e/specs` | 41 files that use the app like a person. They export real files and check what is in them |
+| `tests/e2e/specs` | 42 files that use the app like a person. They export real files and check what is in them |
 | `tests/e2e/journey.mjs` | The built app on the real server: register, create, edit, upload, refresh, reopen, export, team, invite, edit together, comment, AI, sign out |
 
 The Sanity, AI, sign-in, picture, social and email services are stand-ins that run on your computer. No test uses the internet.

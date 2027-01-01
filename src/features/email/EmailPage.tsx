@@ -2,6 +2,7 @@ import { ClipboardCheck, CopyPlus, Download, Eye, FileDown, FilePlus2, History, 
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Button, IconButton, Logo, Menu, MenuDivider, MenuItem, Modal, PageLoader } from '@/components/ui'
+import { ThemeItems } from '@/components/ui/ThemePicker'
 import { SaveState, TitleField } from '@/editor/toolbar/TopBar'
 import { joinWorkspace } from '@/features/assets/workspace'
 import { MissingProject, OnlineGate } from '@/features/online/OnlineGate'
@@ -43,7 +44,7 @@ function Envelope() {
   const put = (k: 'subject' | 'preview', v: string) => setDoc({ [k]: v }, k)
   const insert = (k: 'subject' | 'preview', tag: string) => { const el = rows[k].current!, from = el.selectionStart ?? el.value.length, to = el.selectionEnd ?? from, v = el.value; put(k, `${v.slice(0, from)}${tag}${v.slice(to)}`); requestAnimationFrame(() => { el.focus(); el.setSelectionRange(from + tag.length, from + tag.length) }) }
   return (
-    <div className="mx-auto mb-14 w-full max-w-[680px] rounded-xl border border-line bg-white text-[13px]">
+    <div className="mx-auto mb-14 w-full max-w-[680px] rounded-xl border border-line bg-card text-[13px]">
       {([['subject', 'Subject', subject, 'What the email is about', 200], ['preview', 'Preview text', preview, 'The line an inbox shows after the subject', 200]] as const).map(([k, label, v, hint, max], i) => (
         <div key={k} className={cx('flex items-center gap-2 py-0.5 pl-4 pr-1', i > 0 && 'border-t border-line')}><label htmlFor={`mail-${k}`} className="w-22 shrink-0 text-soft">{label}</label><input ref={rows[k]} id={`mail-${k}`} className="h-9 min-w-0 flex-1 rounded bg-transparent px-1 font-medium" placeholder={hint} maxLength={max} value={v} onFocus={() => select(null)} onChange={(e) => put(k, e.target.value)} /><FieldMenu compact label={`Insert a field in the ${label.toLowerCase()}`} onPick={(t) => insert(k, t)} /></div>))}
     </div>
@@ -125,6 +126,7 @@ function Studio({ id, setMissing }: { id: string; setMissing: (m: boolean) => vo
           {account && <MenuItem icon={History} onSelect={() => void saveNow().then(() => setDialog('history'))}>History</MenuItem>}
           <MenuDivider />
           {(!design?.online || design.online.level === 'manage') && <MenuItem icon={Trash2} danger onSelect={() => void saveNow().then(() => trashDesign(id)).then(() => go('/emails'))}>Delete email</MenuItem>}
+          <ThemeItems />
         </Menu>
         <TitleField value={title} onCommit={rename} />
         <IconButton icon={Undo2} label="Undo" disabled={!past} onClick={undo} /><IconButton icon={Redo2} label="Redo" disabled={!future} onClick={redo} />

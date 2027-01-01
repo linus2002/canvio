@@ -44,7 +44,7 @@ const Fades = ({ f, px }: { f: VideoFade; px: number }) => <>
 </>
 
 const FACES: Record<VideoOverlay['kind'], { icon: IconType; tint: string; name: string }> = {
-  text: { icon: Type, tint: 'bg-lilac', name: 'Text' }, image: { icon: ImageIcon, tint: 'bg-sky', name: 'Image' }, video: { icon: Film, tint: 'bg-tangerine/60', name: 'Video' }, shape: { icon: Shapes, tint: 'bg-lemon', name: 'Shape' },
+  text: { icon: Type, tint: 'bg-lilac text-[#1b1226]', name: 'Text' }, image: { icon: ImageIcon, tint: 'bg-sky text-[#1b1226]', name: 'Image' }, video: { icon: Film, tint: 'bg-tangerine/60 text-[#1b1226]', name: 'Video' }, shape: { icon: Shapes, tint: 'bg-lemon text-[#1b1226]', name: 'Shape' },
 }
 export const overlayName = (o: VideoOverlay): string => (o.kind === 'text' ? o.text ?? '' : o.name ?? FACES[o.kind].name)
 
@@ -220,13 +220,13 @@ export function Timeline() {
   const lane = (e: React.PointerEvent) => { if ((e.target as HTMLElement).dataset.empty) { useVideo.setState({ selected: null }); seekFrom(e) } }
   const row = (key: string, label: React.ReactNode, tall: string, children: React.ReactNode) => (
     <div key={key} data-track={key} className="flex">
-      <div className="sticky left-0 z-30 shrink-0 border-r border-line bg-white" style={{ width: head }}>{label}</div>
+      <div className="sticky left-0 z-30 shrink-0 border-r border-line bg-card" style={{ width: head }}>{label}</div>
       <div data-empty="1" className={cx('relative flex-1 border-b border-line/70', tall, drag?.over === key && 'bg-brand-tint')}>{children}</div>
     </div>
   )
 
   return (
-    <section aria-label="Timeline" className="relative flex shrink-0 flex-col border-t border-line bg-white" style={{ height, maxHeight: '60dvh' }}>
+    <section aria-label="Timeline" className="relative flex shrink-0 flex-col border-t border-line bg-card" style={{ height, maxHeight: '60dvh' }}>
       <div role="separator" aria-orientation="horizontal" aria-label="Timeline height" aria-valuenow={height} tabIndex={0} className="absolute inset-x-0 -top-1 z-40 h-2 cursor-ns-resize touch-none hover:bg-brand/25"
         onPointerDown={(e) => { const y = e.clientY; track(e, (_, m) => setHeight(clamp(height + y - m.clientY, 180, innerHeight * 0.6)), () => undefined) }}
         onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setHeight(clamp(height + (e.key === 'ArrowUp' ? 20 : -20), 180, innerHeight * 0.6)) } }} />
@@ -248,8 +248,8 @@ export function Timeline() {
       </div>
       <div ref={scroller} className="thin-scroll relative min-h-0 flex-1 overflow-auto bg-ground" onPointerDown={lane} onPointerDownCapture={() => { holding.current = true; addEventListener('pointerup', () => { holding.current = false }, { once: true }) }}>
         <div className="relative min-h-full overflow-x-clip" data-empty="1" style={{ width, minWidth: '100%' }}>
-          <div className="sticky top-0 z-30 flex h-6 border-b border-line bg-white">
-            <span className="sticky left-0 z-10 shrink-0 border-r border-line bg-white" style={{ width: head }} />
+          <div className="sticky top-0 z-30 flex h-6 border-b border-line bg-card">
+            <span className="sticky left-0 z-10 shrink-0 border-r border-line bg-card" style={{ width: head }} />
             <div className="relative flex-1 cursor-pointer touch-none" data-testid="ruler" onPointerDown={seekFrom}>
               {Array.from({ length: Math.ceil(Math.max(width - head, innerWidth) / px / step) }, (_, i) => <span key={i} className="pointer-events-none absolute top-0 h-full border-l border-line pl-1 text-[10px] leading-5 text-soft" style={{ left: LEFT + i * step * px }}>{step < 1 && i % 2 ? '' : formatTime(i * step)}</span>)}
             </div>
@@ -282,7 +282,7 @@ export function Timeline() {
             {!doc.clips.length && <p className="pointer-events-none sticky inline-flex h-full items-center text-[13px] text-soft" style={{ left: head + 16, marginLeft: 16 }}>Add a video, photo or colour card to begin</p>}
           </>)}
           {audio.map((t, i) => row(t.id, <RowHead t={t} first={i === 0} last={i === audio.length - 1} />, 'h-9', doc.audio.filter((a) => a.track === t.id).map((a) => (
-            <Item key={a.id} type="audio" id={a.id} name={`Audio ${a.name}`} left={LEFT + a.start * px} width={(a.out - a.in) * px} locked={isLocked(doc, a)} onGrab={grabItem(a)} onEdge={trim('audio', a.id, a.start, itemEnd(a))} onNudge={nudge('audio', a.id)} className={cx('my-0.5 bg-mint', (t.muted || a.muted) && 'opacity-50')}>
+            <Item key={a.id} type="audio" id={a.id} name={`Audio ${a.name}`} left={LEFT + a.start * px} width={(a.out - a.in) * px} locked={isLocked(doc, a)} onGrab={grabItem(a)} onEdge={trim('audio', a.id, a.start, itemEnd(a))} onNudge={nudge('audio', a.id)} className={cx('my-0.5 bg-mint text-[#1b1226]', (t.muted || a.muted) && 'opacity-50')}>
               <Fades f={a} px={px} />
               <span className="flex h-full items-center gap-1.5 truncate px-2.5">{a.muted ? <VolumeX size={13} className="shrink-0" /> : <Music size={13} className="shrink-0" />}<span className="truncate">{a.name}</span></span>
             </Item>

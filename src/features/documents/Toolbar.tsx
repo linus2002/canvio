@@ -80,7 +80,7 @@ function TableTool({ e }: { e: Editor }) {
           <div role="group" aria-label="Table size" className="grid grid-cols-8 gap-1">
             {Array.from({ length: 48 }, (_, i) => { const r = Math.floor(i / 8) + 1, c = (i % 8) + 1; return (
               <button key={i} type="button" aria-label={`${c} by ${r}`} onPointerEnter={() => setAt([c, r])} onFocus={() => setAt([c, r])} onClick={() => { e.chain().focus().insertTable({ rows: r, cols: c, withHeaderRow: head }).run(); close() }}
-                className={cx('aspect-square rounded border', c <= at[0] && r <= at[1] ? 'border-brand bg-brand-tint' : 'border-field bg-white')} />
+                className={cx('aspect-square rounded border', c <= at[0] && r <= at[1] ? 'border-brand bg-brand-tint' : 'border-field bg-card')} />
             ) })}
           </div>
           <p className="my-2.5 text-center text-[13px]">{at[0]} columns, {at[1]} rows</p>
@@ -129,7 +129,7 @@ function TableTools({ e }: { e: Editor }) {
       <button type="button" className={text} disabled={!e.can().mergeCells()} onClick={run((c) => c.mergeCells())}>Merge cells</button>
       <button type="button" className={text} disabled={!e.can().splitCell()} onClick={run((c) => c.splitCell())}>Split cell</button>
       <PaintButton label="Cell colour" solidOnly allowNone value={fill ? { type: 'color', color: fill } : null} onChange={(p) => e.chain().setCellAttribute('fill', p?.type === 'color' ? p.color : null).run()} />
-      <select aria-label="Table style" className="h-9 shrink-0 rounded-lg border border-field bg-white px-2 text-[13px]" value={look} onChange={(ev) => e.chain().updateAttributes('table', { look: ev.target.value }).run()}><option value="grid">Grid</option><option value="lines">Lines</option><option value="none">No lines</option></select>
+      <select aria-label="Table style" className="h-9 shrink-0 rounded-lg border border-field bg-card px-2 text-[13px]" value={look} onChange={(ev) => e.chain().updateAttributes('table', { look: ev.target.value }).run()}><option value="grid">Grid</option><option value="lines">Lines</option><option value="none">No lines</option></select>
       <Tool icon={Trash2} label="Delete table" onClick={run((c) => c.deleteTable())} />
     </div>
   )
@@ -179,7 +179,7 @@ function Tools({ e }: { e: Editor }) {
   )
   const extra = e.isActive('picture') ? <PictureTools e={e} /> : e.isActive('table') ? <TableTools e={e} /> : null
   return (
-    <div className="relative z-10 shrink-0 border-b border-line bg-white" onMouseDown={hold}>
+    <div className="relative z-10 shrink-0 border-b border-line bg-card" onMouseDown={hold}>
       <div role="toolbar" aria-label="Formatting" className="thin-scroll flex h-13 items-center gap-0.5 overflow-x-auto px-3">
         <Popover width={236} panelClass="p-1.5" trigger={({ open, toggle }) => <button type="button" aria-label={`Text style: ${STYLES.find((s) => s.id === style)?.name}`} aria-expanded={open} onClick={toggle} className="flex h-9 w-32 shrink-0 items-center justify-between gap-2 rounded-lg border border-field px-3 text-[13px] hover:bg-ground"><span className="truncate">{STYLES.find((s) => s.id === style)?.name}</span><ChevronDown size={14} className="shrink-0" /></button>}>
           {(close) => STYLES.map((s) => <button key={s.id} type="button" aria-pressed={s.id === style} onMouseDown={(ev) => ev.preventDefault()} onClick={() => { applyStyle(e, s.id); close() }} className={cx('block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-ground', s.id === style && 'bg-brand-tint', s.id === 'quote' && 'border-l-2 border-brand')} style={{ fontSize: s.size, fontWeight: s.weight }}>{s.name}</button>)}

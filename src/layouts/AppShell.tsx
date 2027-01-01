@@ -2,6 +2,7 @@ import { CalendarClock, Check, ChevronsUpDown, FolderOpen, House, LayoutTemplate
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
 import { Button, IconButton, Logo, Menu, MenuDivider, MenuItem } from '@/components/ui'
+import { ThemePicker } from '@/components/ui/ThemePicker'
 import { NotificationBell } from '@/features/online/Notifications'
 import { Avatar, ROLE_LABEL, TeamLogo } from '@/features/online/parts'
 import { CreateTeam } from '@/features/teams/CreateTeam'
@@ -92,7 +93,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh lg:pl-52">
-      <a href="#content" className="sr-only z-50 rounded-lg bg-ink px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
+      <a href="#content" className="sr-only z-50 rounded-lg bg-shade px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
       <header className="brand-bar sticky top-0 z-30 flex h-14 items-center justify-between px-3 lg:hidden">
         <div className="flex items-center gap-1">
           <IconButton icon={MenuIcon} label="Open menu" tip="none" aria-expanded={open} onClick={() => setOpen(true)} />
@@ -101,8 +102,8 @@ export function AppShell() {
         <div className="flex items-center gap-1.5">{me && <NotificationBell />}<Button variant="primary" size="sm" icon={Plus} onClick={() => setCreateOpen(true)}>Create</Button></div>
       </header>
 
-      {open && <div className="fixed inset-0 z-40 bg-ink/40 lg:hidden" onClick={() => setOpen(false)} />}
-      <aside className={cx('thin-scroll fixed inset-y-0 left-0 z-40 flex w-52 flex-col overflow-y-auto border-r border-line bg-white px-2.5 py-4 transition-transform lg:visible lg:translate-x-0', open ? 'translate-x-0' : 'invisible -translate-x-full')}>
+      {open && <div className="fixed inset-0 z-40 bg-scrim/40 lg:hidden" onClick={() => setOpen(false)} />}
+      <aside className={cx('thin-scroll fixed inset-y-0 left-0 z-40 flex w-52 flex-col overflow-y-auto border-r border-line bg-card px-2.5 py-4 transition-transform lg:visible lg:translate-x-0', open ? 'translate-x-0' : 'invisible -translate-x-full')}>
         <div className="mb-4 flex items-center justify-between px-1.5">
           <Link to="/" aria-label="CANVIO home" className="rounded-lg"><Logo /></Link>
           {me && <span className="hidden lg:block"><NotificationBell /></span>}
@@ -118,6 +119,7 @@ export function AppShell() {
           ))}
         </nav>
         <div className="mt-auto space-y-4 pt-6">
+          <ThemePicker />
           <StorageMeter />
           {phase === 'out' && <Link to="/signin" className="block rounded-lg border border-field px-2.5 py-1.5 text-center text-xs font-medium hover:bg-ground">Sign in to work together</Link>}
           {me ? <Link to="/account" className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 hover:bg-ground"><Avatar person={me} size={28} /><span className="min-w-0"><span className="block truncate text-[13px] font-medium">{me.name}</span><span className="block truncate text-[11px] text-soft">{phase === 'away' ? 'Working offline' : `@${me.username}`}</span></span></Link> : <button type="button" onClick={() => void rename()} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-ground">

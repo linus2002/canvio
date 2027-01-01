@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useShallow } from 'zustand/react/shallow'
 import { Button, IconButton, Logo, Menu, MenuDivider, MenuItem } from '@/components/ui'
+import { ThemeItems } from '@/components/ui/ThemePicker'
 import { editor, editorOrNull } from '@/editor/canvas/EditorController'
 import { downloadPackage } from '@/services/packageFile'
 import { useEditor, type InspectorId, type SaveStatus } from '@/stores/editor'
@@ -69,6 +70,7 @@ export function TopBar() {
         <MenuItem icon={Keyboard} hint="?" onSelect={() => open('shortcuts')}>Keyboard shortcuts</MenuItem>
         <MenuDivider />
         {(!level || level === 'manage') && <MenuItem icon={Trash2} danger onSelect={() => { if (designId) void trashDesign(designId).then(() => go('/')) }}>Delete design</MenuItem>}
+        <ThemeItems />
       </Menu>
       <TitleField value={title} onCommit={rename} />
       <IconButton icon={Undo2} label="Undo" disabled={!canUndo} onClick={() => editor().undo()} />

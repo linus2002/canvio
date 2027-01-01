@@ -133,7 +133,7 @@ export function Browser({ picking, accepts = () => true, multiple = true, onPick
       {mine(a) && <><MenuDivider /><MenuItem icon={Trash2} danger onSelect={() => void confirmTrash([a])}>Move to trash</MenuItem></>}
     </>
   const more_ = (a: Asset) => <Menu align="end" width={204} trigger={({ open: on, toggle: t }) => <IconButton icon={Ellipsis} size={16} tip="none" label={`More for ${a.name}`} aria-expanded={on} className="size-7" onClick={t} />}>{actions(a)}</Menu>
-  const tick = (a: Asset, on: boolean) => <button type="button" role="checkbox" aria-checked={on} aria-label={`Select ${a.name}`} onClick={() => toggle(a.id)} className={cx('grid size-6 place-items-center rounded-md border', on ? 'border-brand bg-brand text-white' : 'border-field bg-white/95 text-transparent hover:border-brand')}><Check size={14} strokeWidth={3} /></button>
+  const tick = (a: Asset, on: boolean) => <button type="button" role="checkbox" aria-checked={on} aria-label={`Select ${a.name}`} onClick={() => toggle(a.id)} className={cx('grid size-6 place-items-center rounded-md border', on ? 'border-brand bg-brand text-white' : 'border-field bg-card/95 text-transparent hover:border-brand')}><Check size={14} strokeWidth={3} /></button>
 
   const list = found.slice(0, shown)
   return (
@@ -159,7 +159,7 @@ export function Browser({ picking, accepts = () => true, multiple = true, onPick
         </div>
         {(filters || filtered) && (
           <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
-            {([['File type', 'type', TYPES], ['Date added', 'date', DATES], ['File size', 'size', SIZES], ['Tag', 'tag', [['', 'Any tag'], ...tags.map((t) => [t, t])]]] as [string, 'type' | 'date' | 'size' | 'tag', [string, string][]][]).map(([label, key, options]) => <label key={key}><span className="sr-only">{label}</span><select value={q[key]} onChange={(e) => put({ [key]: e.target.value })} className={cx('h-9 rounded-lg border bg-white px-2.5 text-[13px]', q[key] ? 'border-brand text-brand-deep' : 'border-field')}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
+            {([['File type', 'type', TYPES], ['Date added', 'date', DATES], ['File size', 'size', SIZES], ['Tag', 'tag', [['', 'Any tag'], ...tags.map((t) => [t, t])]]] as [string, 'type' | 'date' | 'size' | 'tag', [string, string][]][]).map(([label, key, options]) => <label key={key}><span className="sr-only">{label}</span><select value={q[key]} onChange={(e) => put({ [key]: e.target.value })} className={cx('h-9 rounded-lg border bg-card px-2.5 text-[13px]', q[key] ? 'border-brand text-brand-deep' : 'border-field')}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
             {filtered && <Button size="sm" variant="ghost" icon={X} className="h-9" onClick={() => put({ type: '', date: '', size: '', tag: '' })}>Clear</Button>}
           </div>
         )}
@@ -186,7 +186,7 @@ export function Browser({ picking, accepts = () => true, multiple = true, onPick
               <ul className={cx('grid gap-4', picking ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5')}>{list.map((a) => { const on = chosen.includes(a.id); return (
                 <li key={a.id} data-asset={a.id} className="group min-w-0" {...assetDrag(on ? chosen : [a.id])}>
                   <div className="relative">
-                    <button type="button" aria-label={picking ? `Pick ${a.name}` : `Open ${a.name}`} onClick={() => open(a)} onDoubleClick={() => picking && onDone?.([a])} className={cx('block aspect-square w-full overflow-hidden rounded-xl bg-ground ring-1 ring-inset ring-ink/6', on && 'outline-3 outline-offset-2 outline-brand')}><AssetFace asset={a} /></button>
+                    <button type="button" aria-label={picking ? `Pick ${a.name}` : `Open ${a.name}`} onClick={() => open(a)} onDoubleClick={() => picking && onDone?.([a])} className={cx('block aspect-square w-full overflow-hidden rounded-xl paper bg-ground ring-1 ring-inset ring-ink/6', on && 'outline-3 outline-offset-2 outline-brand')}><AssetFace asset={a} /></button>
                     <span className={cx('absolute left-2 top-2', !on && !chosen.length && 'opacity-0 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100')}>{tick(a, on)}</span>
                     {a.starred && <Star size={16} aria-label="Favourite" className="absolute right-2 top-2 fill-[#ffb800] text-[#8a6100]" />}
                   </div>
@@ -209,7 +209,7 @@ export function Browser({ picking, accepts = () => true, multiple = true, onPick
         </div>
 
         {picked.length > 0 && !picking && (
-          <div role="toolbar" aria-label="Selected files" className="sticky bottom-4 z-20 mx-auto mt-4 flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-line bg-white p-1.5 shadow-pop">
+          <div role="toolbar" aria-label="Selected files" className="sticky bottom-4 z-20 mx-auto mt-4 flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-line bg-card p-1.5 shadow-pop">
             <span className="px-2 text-[13px] font-medium">{picked.length} selected</span>
             {trash ? <>
               <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => void restoreAssets(chosen).then(() => setChosen([]))}>Restore</Button>

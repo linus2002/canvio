@@ -32,7 +32,7 @@ const PageTile = memo(function PageTile({ page: p, index, active, count, width, 
       <button type="button" aria-current={active ? 'page' : undefined} aria-label={`${pageLabel(p, index)}${p.hidden ? ', hidden' : ''}${p.locked ? ', locked' : ''}`} onClick={() => void editor().goToPage(p.id)} className={cx('block overflow-hidden rounded-md bg-white ring-1 ring-ink/15', active && 'outline-2 outline-offset-1 outline-brand')} style={{ width: w, height: Math.min(h, (w * height) / width), background: backgroundCss(p.background) }}>
         {url && <img src={url} alt="" className={cx('size-full', p.hidden && 'opacity-40')} draggable={false} />}
       </button>
-      {(p.hidden || p.locked) && <span className="pointer-events-none absolute left-1 top-1 flex gap-0.5 text-soft">{p.hidden && <span title="Hidden" className="grid size-5 place-items-center rounded bg-white/90"><EyeOff size={12} /></span>}{p.locked && <span title="Locked" className="grid size-5 place-items-center rounded bg-white/90"><Lock size={12} /></span>}</span>}
+      {(p.hidden || p.locked) && <span className="pointer-events-none absolute left-1 top-1 flex gap-0.5 text-soft">{p.hidden && <span title="Hidden" className="grid size-5 place-items-center rounded bg-card/90"><EyeOff size={12} /></span>}{p.locked && <span title="Locked" className="grid size-5 place-items-center rounded bg-card/90"><Lock size={12} /></span>}</span>}
       <div className="mt-1 flex h-5 items-center justify-between" style={{ width: w }}>
         <span className="truncate text-[11px] text-soft" title={pageLabel(p, index)}>{index + 1}{w > 80 && ` ${pageTitle(p)}`}</span>
         <Menu width={196} trigger={({ open, toggle }) => <button type="button" aria-label={`Options for page ${index + 1}`} aria-expanded={open} onClick={toggle} className="grid size-5 shrink-0 place-items-center rounded hover:bg-ground"><Ellipsis size={13} /></button>}>
@@ -68,7 +68,7 @@ function useRail(): boolean {
 export function SlideRail() {
   const rail = useRail(), hidden = useEditor((s) => s.fullscreen)
   if (!rail || hidden) return null
-  return <aside aria-label="Slides" className="flex w-[172px] shrink-0 flex-col border-r border-line bg-white"><ol aria-label="Pages" className="thin-scroll flex min-h-0 flex-1 flex-col items-center gap-2.5 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-3">
+  return <aside aria-label="Slides" className="flex w-[172px] shrink-0 flex-col border-r border-line bg-card"><ol aria-label="Pages" className="thin-scroll flex min-h-0 flex-1 flex-col items-center gap-2.5 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-3">
     <Tiles tall />
   </ol></aside>
 }
@@ -82,7 +82,7 @@ export function PageStrip() {
   const go = (by: number) => { const p = pages[at + by]; if (p) void editor().goToPage(p.id) }
   const at = pages.findIndex((p) => p.id === seen), board = kind === 'whiteboard'
   return (
-    <footer className="shrink-0 border-t border-line bg-white">
+    <footer className="shrink-0 border-t border-line bg-card">
       {open && !rail && !board && (
         <ol aria-label="Pages" className="thin-scroll flex items-start gap-3 overflow-x-auto px-3 pb-1 pt-2.5">
           <Tiles />

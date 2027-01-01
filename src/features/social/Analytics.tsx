@@ -22,7 +22,7 @@ export function NumberTiles({ posts }: { posts: PostNumbers[] }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {METRICS.map((m) => { const s = sum(posts, m), why = [...new Set(posts.filter((p) => p.numbers[m] === null).map((p) => reason(p, m)))]; return (
-        <div key={m} data-metric={m} className="rounded-2xl border border-line bg-white p-4"><dt className="text-[13px] text-soft">{METRIC_NAMES[m]}</dt><dd className="mt-0.5 text-2xl font-semibold">{s.known ? <span title={s.total.toLocaleString()}>{big(s.total)}</span> : <><span aria-hidden>–</span><span className="sr-only">Not available</span></>}</dd><dd className="mt-0.5 text-xs text-soft" title={why.join('\n')}>{s.known ? `from ${s.known} of ${posts.length} ${posts.length === 1 ? 'post' : 'posts'}` : why[0] ?? 'Not available'}</dd></div>
+        <div key={m} data-metric={m} className="rounded-2xl border border-line bg-card p-4"><dt className="text-[13px] text-soft">{METRIC_NAMES[m]}</dt><dd className="mt-0.5 text-2xl font-semibold">{s.known ? <span title={s.total.toLocaleString()}>{big(s.total)}</span> : <><span aria-hidden>–</span><span className="sr-only">Not available</span></>}</dd><dd className="mt-0.5 text-xs text-soft" title={why.join('\n')}>{s.known ? `from ${s.known} of ${posts.length} ${posts.length === 1 ? 'post' : 'posts'}` : why[0] ?? 'Not available'}</dd></div>
       ) })}
     </dl>
   )

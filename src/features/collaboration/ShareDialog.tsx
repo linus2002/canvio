@@ -79,7 +79,7 @@ function People({ d, s, reload }: { d: DesignMeta; s: Sharing; reload: () => voi
       </ul>
       {s.team && manage && (
         <label className="mt-3 flex items-center justify-between gap-3 text-[13px]"><span>Everyone in {s.team.name}</span>
-          <select aria-label="Team access" className="rounded-md border border-line bg-white px-2 py-1" value={s.teamAccess} disabled={busy} onChange={(e) => void act(() => api('PATCH', base, { teamAccess: e.target.value })).then(reload)}>
+          <select aria-label="Team access" className="rounded-md border border-line bg-card px-2 py-1" value={s.teamAccess} disabled={busy} onChange={(e) => void act(() => api('PATCH', base, { teamAccess: e.target.value })).then(reload)}>
             <option value="role">Has the access of their role</option><option value="none">Has no access unless added</option>
           </select>
         </label>
@@ -119,7 +119,7 @@ function Links({ d, s, reload }: { d: DesignMeta; s: Sharing; reload: () => void
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <LevelSelect label="Access of this link" value={l.level} onChange={(v) => change(l, { level: v })} />
-                <label className="flex items-center gap-1.5 text-soft">until <input type="date" aria-label="This link works until" className="rounded-md border border-line bg-white px-2 py-0.5 text-ink" min={dayOf(Date.now())} value={l.expiresAt ? dayOf(l.expiresAt) : ''} onChange={(e) => change(l, { expiresAt: e.target.value ? endOf(e.target.value) : null })} /></label>
+                <label className="flex items-center gap-1.5 text-soft">until <input type="date" aria-label="This link works until" className="rounded-md border border-line bg-card px-2 py-0.5 text-ink" min={dayOf(Date.now())} value={l.expiresAt ? dayOf(l.expiresAt) : ''} onChange={(e) => change(l, { expiresAt: e.target.value ? endOf(e.target.value) : null })} /></label>
                 <span className="text-xs text-soft" title={l.expiresAt ? `Until ${fullTime(l.expiresAt)}` : undefined}>{l.expiresAt && l.expiresAt - Date.now() < DAY ? 'Ends within a day. ' : ''}Opened by {l.uses} {l.uses === 1 ? 'person' : 'people'} with an account</span>
               </div>
             </li>

@@ -86,7 +86,7 @@ export default function StudioPage() {
                 const k = Math.min(112 / z.height, 170 / z.width)
                 return (
                   <li key={z.name}><button type="button" onClick={() => void startBlank(go, z.categoryId, { width: z.width, height: z.height, name: s.id === 'graphic' || s.id === 'social' ? z.name : s.noun, kind: s.kind })} className="group flex flex-col items-start rounded-lg">
-                    <span aria-hidden className="grid place-items-center rounded-[5px] border border-field bg-white text-2xl font-light text-soft transition group-hover:border-brand group-hover:text-brand group-hover:shadow-lift" style={{ width: z.width * k, height: z.height * k }}>+</span>
+                    <span aria-hidden className="grid place-items-center rounded-[5px] border border-field bg-card text-2xl font-light text-soft transition group-hover:border-brand group-hover:text-brand group-hover:shadow-lift" style={{ width: z.width * k, height: z.height * k }}>+</span>
                     <span className="mt-2 text-[13px] font-medium">{z.name}</span><span className="text-xs text-soft">{z.note ?? `${z.width} × ${z.height}`}</span>
                   </button></li>
                 )

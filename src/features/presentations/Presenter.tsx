@@ -150,7 +150,7 @@ function Deck({ pages, width, height, start, onClose }: Props) {
     <div ref={root} role="dialog" aria-modal="true" aria-label="Presentation" tabIndex={-1} className="fixed inset-0 z-50 flex bg-black outline-none">
       <div className={cx('relative min-w-0 flex-1', quiet && !notes && 'cursor-none')} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); go(e.clientX - r.left < r.width * 0.25 ? -1 : 1) }}>
         <canvas ref={canvas} role="img" aria-label={`Page ${i + 1} of ${deck.length}: ${deck[i].name}`} className="absolute inset-0 size-full object-contain" />
-        <div onClick={(e) => e.stopPropagation()} className={cx('absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-xl bg-ink/85 p-1 text-white transition-opacity', quiet && !notes && 'opacity-0 focus-within:opacity-100')}>
+        <div onClick={(e) => e.stopPropagation()} className={cx('absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-xl bg-shade/85 p-1 text-white transition-opacity', quiet && !notes && 'opacity-0 focus-within:opacity-100')}>
           <IconButton icon={ChevronLeft} tip="none" label="Previous" className={dark} disabled={i === 0} onClick={() => go(-1)} />
           <span className="min-w-16 text-center text-[13px] tabular-nums" data-testid="slide-number">{i + 1} of {deck.length}</span>
           <IconButton icon={ChevronRight} tip="none" label="Next" className={dark} disabled={i === deck.length - 1} onClick={() => go(1)} />
@@ -162,7 +162,7 @@ function Deck({ pages, width, height, start, onClose }: Props) {
         </div>
       </div>
       {notes && (
-        <aside className="thin-scroll flex w-80 shrink-0 flex-col gap-5 overflow-y-auto bg-ink p-5 text-white max-sm:absolute max-sm:inset-x-0 max-sm:bottom-20 max-sm:max-h-[45dvh] max-sm:w-auto">
+        <aside className="thin-scroll flex w-80 shrink-0 flex-col gap-5 overflow-y-auto bg-shade p-5 text-white max-sm:absolute max-sm:inset-x-0 max-sm:bottom-20 max-sm:max-h-[45dvh] max-sm:w-auto">
           <p className="text-2xl font-semibold tabular-nums">{formatTime(elapsed)}</p>
           {deck[i + 1] ? <div><p className="mb-2 text-[13px] text-white/70">Next: {deck[i + 1].name}</p><Preview page={deck[i + 1]} w={width} h={height} /></div> : <p className="text-[13px] text-white/70">This is the last page</p>}
           <p className="whitespace-pre-wrap text-lg leading-relaxed">{deck[i].notes || <span className="text-sm text-white/70">No notes for this page</span>}</p>

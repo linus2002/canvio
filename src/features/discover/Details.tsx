@@ -69,7 +69,7 @@ export function Details({ f: piece, onClose, onOther }: { f: Found; onClose: () 
       {file && <Button icon={Download} disabled={busy} onClick={() => void load()}>Download</Button>}
       {place && <Button variant="primary" icon={Plus} disabled={busy} onClick={() => void run(async () => { if (await putToUse(f)) onClose() })}>{busy ? 'Adding' : 'Add'}</Button>}
     </>}>
-      <div className="mb-4 grid h-64 place-items-center overflow-hidden rounded-xl bg-ground p-4">
+      <div className="paper mb-4 grid h-64 place-items-center overflow-hidden rounded-xl bg-ground p-4">
         {piece.type === 'video' && piece.file ? <video key={piece.id} src={piece.file} poster={piece.preview || piece.thumb} controls muted playsInline preload="none" className="max-h-full max-w-full rounded-lg" />
           : piece.type === 'audio' ? <Button icon={playing ? Pause : Play} onClick={() => void playSound(piece)}>{playing ? 'Stop' : 'Play'}</Button>
             : <Preview key={piece.id} f={f} large className="[&_img]:!object-contain" />}

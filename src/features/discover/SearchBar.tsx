@@ -73,7 +73,7 @@ export function SearchBar({ filter, placeholder = 'Search elements' }: { filter?
   let n = -1
   return (
     <div ref={box} className="relative" onKeyUp={(e) => e.stopPropagation()}>
-      <div role="search" className="flex h-9 items-center rounded-lg border border-field bg-white pl-1 pr-1 focus-within:border-brand focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-brand">
+      <div role="search" className="flex h-9 items-center rounded-lg border border-field bg-card pl-1 pr-1 focus-within:border-brand focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-brand">
         <button type="button" aria-label="Search" className="grid size-7 shrink-0 place-items-center rounded-lg text-soft hover:bg-ground hover:text-ink" onClick={() => (text.trim() ? go(text) : input.current?.focus())}><Search size={15} /></button>
         <input
           ref={input} type="text" role="combobox" aria-label={placeholder} aria-expanded={list} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined} autoComplete="off" spellCheck={false} maxLength={80}
@@ -84,7 +84,7 @@ export function SearchBar({ filter, placeholder = 'Search elements' }: { filter?
         {filter}
       </div>
       {list && (
-        <div id={`${id}-list`} role="listbox" aria-label="Search suggestions" className="thin-scroll absolute inset-x-0 top-full z-30 mt-1.5 max-h-[min(420px,60dvh)] overflow-y-auto overscroll-contain rounded-xl border border-line bg-white p-1.5 shadow-pop">
+        <div id={`${id}-list`} role="listbox" aria-label="Search suggestions" className="thin-scroll absolute inset-x-0 top-full z-30 mt-1.5 max-h-[min(420px,60dvh)] overflow-y-auto overscroll-contain rounded-xl border border-line bg-card p-1.5 shadow-pop">
           {shown.map((g) => (
             <div key={g.title} role="group" aria-label={g.title}>
               <div className="flex items-center justify-between px-2 pb-0.5 pt-1.5 text-xs text-soft"><span>{g.title}</span>{g.clear && <button type="button" className="rounded px-1 text-brand-deep hover:underline" onClick={() => { setAt(-1); forgetSearches() }}>Clear all</button>}</div>
@@ -95,7 +95,7 @@ export function SearchBar({ filter, placeholder = 'Search elements' }: { filter?
                     <div id={`${id}-${i}`} role="option" aria-selected={i === active} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2 py-2 text-[13px]" onPointerMove={() => i !== active && at !== -1 && setAt(-1)} onClick={r.run}>
                       <Icon size={15} className="shrink-0 text-soft" /><span className="truncate"><Marked text={r.text} typed={typed} /></span>{r.note && <span className="ml-auto shrink-0 text-xs text-soft">{r.note}</span>}
                     </div>
-                    {r.past && <button type="button" aria-label={`Remove ${r.past} from recent searches`} className="mr-1 grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-white hover:text-ink" onClick={() => { setAt(-1); forgetSearch(r.past!) }}><X size={13} /></button>}
+                    {r.past && <button type="button" aria-label={`Remove ${r.past} from recent searches`} className="mr-1 grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-raise hover:text-ink" onClick={() => { setAt(-1); forgetSearch(r.past!) }}><X size={13} /></button>}
                   </div>
                 )
               })}

@@ -11,6 +11,7 @@ import { joinOnline } from '@/features/online/live'
 import type { CommentThread } from '@/types'
 import { useEditor, type InspectorId, type PanelId } from '@/stores/editor'
 import { useLibrary } from '@/stores/library'
+import { useTheme } from '@/services/theme'
 import { uploadFiles } from '@/stores/uploads'
 import { droppedAssets, hasAssets } from '@/features/assets/workspace'
 import { cx } from '@/utils'
@@ -114,6 +115,8 @@ export function Stage({ designId, onMissing }: { designId: string; onMissing: ()
       void c.dispose().finally(() => holder.replaceChildren(...[...holder.children].filter((n) => !n.contains(el))))
     }
   }, [designId])
+  const dark = useTheme((s) => s.dark)
+  useEffect(() => editorOrNull()?.canvas.requestRenderAll(), [dark])
 
   return (
     <div
@@ -138,9 +141,9 @@ export function Stage({ designId, onMissing }: { designId: string; onMissing: ()
       <Pins designId={designId} />
       <PageBars />
       {overview && <PageOverview />}
-      {loading && <div className="late absolute right-4 top-3 rounded-lg bg-white px-3 py-1.5 shadow-sm"><Spinner label="Loading page" /></div>}
+      {loading && <div className="late absolute right-4 top-3 rounded-lg bg-card px-3 py-1.5 shadow-sm"><Spinner label="Loading page" /></div>}
       {/* Until the shared document has arrived there is nothing yet that an edit could be written into. */}
-      {joining && <div className="absolute inset-0 grid place-items-center bg-stage/60"><div className="rounded-lg bg-white px-4 py-2.5 shadow-sm"><Spinner label="Opening the shared project" /></div></div>}
+      {joining && <div className="absolute inset-0 grid place-items-center bg-stage/60"><div className="rounded-lg bg-card px-4 py-2.5 shadow-sm"><Spinner label="Opening the shared project" /></div></div>}
       <div className={cx('pointer-events-none absolute inset-2 rounded-xl border-2 border-dashed border-brand transition-opacity', over ? 'opacity-100' : 'opacity-0')} />
     </div>
   )

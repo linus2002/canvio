@@ -1,3 +1,4 @@
+import { ThemeItems } from '@/components/ui/ThemePicker'
 import { CopyPlus, Download, FileDown, FilePlus2, History, Maximize, Menu as MenuIcon, MessageSquare, Minus, Plus, Redo2, Share2, Trash2, Undo2 } from 'lucide-react'
 import type { Editor } from '@tiptap/core'
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -90,7 +91,7 @@ function StatusBar({ editor: e, page }: { editor: Editor; page: number }) {
   const picked = from === to ? 0 : (doc.textBetween(from, to, ' ', ' ').match(/[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*/gu) ?? []).length
   const set = (z: number) => useDoc.setState({ zoom: clamp(Math.round(z * 100) / 100, 0.25, 3), fit: false })
   return (
-    <footer className="flex h-11 shrink-0 items-center gap-4 border-t border-line bg-white px-3 text-[13px] text-soft">
+    <footer className="flex h-11 shrink-0 items-center gap-4 border-t border-line bg-card px-3 text-[13px] text-soft">
       <span data-testid="pages">Page {Math.min(page + 1, pages)} of {pages}</span>
       <span data-testid="words">{picked ? `${picked} of ${words}` : words} {words === 1 ? 'word' : 'words'}</span>
       <span className="ml-auto flex items-center gap-0.5">
@@ -181,6 +182,7 @@ function Writer({ id, setMissing }: { id: string; setMissing: (m: boolean) => vo
           {account && <MenuItem icon={History} onSelect={() => void saveNow().then(() => setDialog('history'))}>History</MenuItem>}
           <MenuDivider />
           {(!design?.online || design.online.level === 'manage') && <MenuItem icon={Trash2} danger onSelect={() => void saveNow().then(() => trashDesign(id)).then(() => go('/'))}>Delete document</MenuItem>}
+          <ThemeItems />
         </Menu>
         <TitleField value={title} onCommit={rename} />
         <UndoRedo editor={editor} />

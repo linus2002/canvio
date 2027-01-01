@@ -48,7 +48,7 @@ export function Toolbar({ comments, onComments }: { comments: boolean; onComment
   }
   const order = (desc: boolean) => act(s, () => { const a = s.get().active, t = many && box.r2 > box.r1 ? box : tableAround(v, a.r, a.c); sort(v, t, [{ c: a.c, desc }], hasHeader(v, t)) })
   return (
-    <div role="toolbar" aria-label="Spreadsheet tools" className="thin-scroll flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line bg-white px-2" onMouseDown={(e) => { if (editing && (e.target as HTMLElement).closest('button')) e.preventDefault() }}>
+    <div role="toolbar" aria-label="Spreadsheet tools" className="thin-scroll flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line bg-card px-2" onMouseDown={(e) => { if (editing && (e.target as HTMLElement).closest('button')) e.preventDefault() }}>
       <Painter s={s} />
       <Tool icon={Eraser} label="Clear formatting" onClick={act(s, () => clear(v, s.get().ranges, 'format'))} />
       <Bar />

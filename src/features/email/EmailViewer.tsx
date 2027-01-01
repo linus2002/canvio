@@ -12,7 +12,7 @@ export default function EmailViewer({ email, width }: { email: EmailDoc; width: 
   const doc = useMemo(() => cleanEmail(email), [email]), tag = forPerson(samplePerson(doc))
   return (
     <div className="w-full shrink-0" style={{ maxWidth: Math.min(width, doc.style.width + 80) }}>
-      <dl className="mb-3 rounded-xl bg-white px-4 py-3 text-[13px] shadow-sm">
+      <dl className="mb-3 rounded-xl bg-card px-4 py-3 text-[13px] shadow-sm">
         <div className="flex gap-2"><dt className="shrink-0 text-soft">Subject</dt><dd className="min-w-0 font-medium">{fill(doc, doc.subject, tag, 'subject') || 'No subject yet'}</dd></div>
         {doc.preview && <div className="mt-1 flex gap-2"><dt className="shrink-0 text-soft">Preview</dt><dd className="min-w-0">{fill(doc, doc.preview, tag, 'subject')}</dd></div>}
       </dl>

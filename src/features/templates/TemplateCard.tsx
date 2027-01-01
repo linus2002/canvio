@@ -20,7 +20,7 @@ function Preview({ template: t, page = 0, className }: { template: Template; pag
 }
 
 const TierNote = ({ tier }: { tier: Template['tier'] }) =>
-  tier === 'premium' ? <span className="rounded-md bg-[#ffd3f1] px-1.5 py-0.5 text-[11px] font-medium">Premium</span> : null
+  tier === 'premium' ? <span className="rounded-md bg-[#ffd3f1] text-[#1b1226] px-1.5 py-0.5 text-[11px] font-medium">Premium</span> : null
 
 export function TemplateDetails({ template: t, onClose }: { template: Template; onClose: () => void }) {
   const go = useNavigate()
@@ -71,7 +71,7 @@ export function TemplateCard({ template: t, onOpen }: { template: Template; onOp
       </button>
       <div className={cx('absolute right-2 top-2', !fav && 'opacity-0 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100')}><IconButton
         icon={({ size }) => <Heart size={size} className={fav ? 'fill-danger text-danger' : ''} />} size={16} tip="none" label={fav ? `Remove ${t.name} from favourites` : `Save ${t.name} to favourites`}
-        className="size-8 bg-white shadow-sm"
+        className="size-8 bg-card shadow-sm"
         onClick={() => useProfile.getState().toggleFavorite(t.id)}
       /></div>
       <div className="mt-2 flex items-center justify-between gap-2 px-0.5">

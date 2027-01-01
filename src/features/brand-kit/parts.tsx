@@ -44,7 +44,7 @@ export function KitFiles({ kit, onUse, accepts = () => true }: { kit: BrandKit; 
   const groups = SLOTS.map((s) => ({ ...s, list: kit.files[s.id].map((id) => assets.find((a) => a.id === id)).filter((a): a is Asset => !!a && !a.trashedAt && accepts(a)) })).filter((g) => g.list.length)
   if (!groups.length) return <Group title="Logos and assets"><p className="text-[13px] text-soft">This kit has no files yet. <Link to="/brand" className="text-brand-deep underline">Add a logo</Link></p></Group>
   return <>{groups.map((g) => (
-    <Group key={g.id} title={g.name}><div className="grid grid-cols-3 gap-2">{g.list.map((a) => <button key={a.id} type="button" aria-label={`Add ${a.name}`} title={a.name} onClick={() => onUse(a)} {...assetDrag([a.id])} className="aspect-square overflow-hidden rounded-lg bg-ground ring-1 ring-inset ring-ink/6 hover:ring-brand"><AssetFace asset={a} /></button>)}</div></Group>
+    <Group key={g.id} title={g.name}><div className="grid grid-cols-3 gap-2">{g.list.map((a) => <button key={a.id} type="button" aria-label={`Add ${a.name}`} title={a.name} onClick={() => onUse(a)} {...assetDrag([a.id])} className="aspect-square overflow-hidden rounded-lg paper bg-ground ring-1 ring-inset ring-ink/6 hover:ring-brand"><AssetFace asset={a} /></button>)}</div></Group>
   ))}</>
 }
 

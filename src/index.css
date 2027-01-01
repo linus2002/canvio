@@ -24,6 +24,21 @@
   --color-rose: #ffb9c6;
   --color-mint: #b5e3c8;
   --color-danger: #c2312b;
+  --color-card: #ffffff;
+  --color-raise: #ffffff;
+  --color-shade: #1b1226;
+  --color-scrim: #1b1226;
+  --color-brand-soft: #e6d0ff;
+  --color-warn: #84500a;
+  --color-warn-tint: #fff2dc;
+  --color-good: #17653a;
+  --color-good-tint: #e3f5ea;
+  --color-bad-tint: #fdecef;
+  --color-info: #1a5a7d;
+  /* Fills that carry white words stay dark in both themes, while lines and words in the brand colour get lighter in the dark one. */
+  --background-color-brand: #7100d6;
+  --background-color-brand-deep: #4b00a8;
+  --background-color-danger: #c2312b;
   --shadow-pop: 0 1px 2px rgb(43 14 74 / 0.06), 0 10px 28px -8px rgb(43 14 74 / 0.2);
   --shadow-lift: 0 6px 18px -8px rgb(43 14 74 / 0.24);
   --animate-in: rise 160ms cubic-bezier(0.2, 0.8, 0.3, 1);
@@ -35,7 +50,7 @@
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { font-family: var(--font-sans); color: var(--color-ink); background: #fff; font-size: 14px; line-height: 1.5; }
+  body { font-family: var(--font-sans); color: var(--color-ink); background: var(--color-card); font-size: 14px; line-height: 1.5; }
   button:not(:disabled), [role='button'], select, summary { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
   input, textarea, select { font: inherit; }
@@ -48,7 +63,7 @@
   .brand-action { background: linear-gradient(135deg, #4b00a8 0%, #7100d6 45%, #a000e8 100%); background-size: 160% 100%; transition: background-position 220ms ease; }
   .brand-action:hover:not(:disabled) { background-position: 60% 0; }
   .brand-text { background: linear-gradient(100deg, #4b00a8 0%, #7100d6 30%, #a000e8 50%, #d000d9 70%, #ff4fcb 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .field { @apply w-full rounded-lg border border-field bg-white px-3 py-[7px] text-[13px] text-ink placeholder:text-soft/80; }
+  .field { @apply w-full rounded-lg border border-field bg-card px-3 py-[7px] text-[13px] text-ink placeholder:text-soft/80; }
   .field:focus { outline: 2px solid var(--color-brand); outline-offset: -1px; }
   .check { background: repeating-conic-gradient(#e6e0ee 0 25%, #fff 0 50%) 0 0 / 14px 14px; }
   .thin-scroll { scrollbar-width: thin; scrollbar-color: #cbbfdb transparent; }
@@ -59,18 +74,18 @@
  * end only carries solid buttons, because white is hard to read on it. Outside the layers, so it wins over utilities.
  */
 .brand-bar { background: linear-gradient(100deg, #4b00a8 0%, #7100d6 34%, #a000e8 58%, #c400cf 80%, #ff4fcb 100%); border-color: transparent; color: #fff; }
-.brand-bar button:not(.brand-action, .bg-white, .bg-brand-tint):hover:not(:disabled) { background: rgb(255 255 255 / 0.18); }
+.brand-bar button:not(.brand-action, .bg-card, .bg-brand-tint):hover:not(:disabled) { background: rgb(255 255 255 / 0.18); }
 .brand-bar button:disabled { opacity: 0.5; }
-.brand-bar button.bg-brand-tint { background: #fff; color: var(--color-brand-deep); }
-.brand-bar button.bg-white { border-color: transparent; color: var(--color-ink); }
-.brand-bar button.bg-white:hover { background: #f2e6ff; }
+.brand-bar button.bg-brand-tint { background: #fff; color: #4b00a8; }
+.brand-bar button.bg-card { border-color: transparent; background: #fff; color: #1b1226; }
+.brand-bar button.bg-card:hover { background: #f2e6ff; }
 .brand-bar button.brand-action { background: #4b00a8; }
 .brand-bar button.brand-action:hover:not(:disabled) { background: #38007f; }
 .brand-bar input[aria-label='Design name'] { color: #fff; }
 .brand-bar input[aria-label='Design name']:hover { background: rgb(255 255 255 / 0.18); }
-.brand-bar input[aria-label='Design name']:focus { background: #fff; color: var(--color-ink); }
+.brand-bar input[aria-label='Design name']:focus { background: #fff; color: #1b1226; }
 .brand-bar .text-soft { color: rgb(255 255 255 / 0.92); }
-.brand-bar [data-status='error'] { border-radius: 6px; background: #fff; color: var(--color-danger); }
+.brand-bar [data-status='error'] { border-radius: 6px; background: #fff; color: #c2312b; }
 .brand-bar a[aria-label='CANVIO home'] { display: inline-flex; align-items: center; border-radius: 9px; background: #fff; padding: 3px 5px; }
 .brand-bar a[aria-label='CANVIO home'] img:first-child { height: 28px; }
 .brand-bar a[aria-label='CANVIO home'] img + img { height: 19px; }
@@ -88,6 +103,33 @@ input[type='range']::-webkit-slider-thumb {
 input[type='range']::-moz-range-track { height: 4px; border-radius: 4px; background: var(--color-line); }
 input[type='range']::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--color-brand); }
 input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--color-brand); }
+
+/*
+ * The dark theme gives the same names other values. What people make keeps its own colours: anything marked "paper"
+ * (a document, a sheet of cells, an email, the tile behind a drawing) goes back to the light values inside it.
+ */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-ink: #f3eef9; --color-soft: #b6aac6; --color-line: #352b43; --color-field: #5a4c70; --color-ground: #231b30; --color-stage: #110c19;
+  --color-card: #181121; --color-raise: #3b304e; --color-shade: #3b304e; --color-scrim: #000000;
+  --color-brand: #b98aff; --color-brand-deep: #dcc6ff; --color-brand-tint: #362153; --color-brand-soft: #462c6a; --color-danger: #ff938c;
+  --color-warn: #ffc988; --color-warn-tint: #422f19; --color-good: #93e2b3; --color-good-tint: #1b3a2a; --color-bad-tint: #45202b; --color-info: #94d3f6;
+  --background-color-brand: #8a2cf0; --background-color-brand-deep: #7414d6;
+}
+[data-theme='dark'] .paper {
+  color-scheme: light; color: #1b1226;
+  --color-ink: #1b1226; --color-soft: #5f5570; --color-line: #e8e2f0; --color-field: #d0c6de; --color-ground: #f8f5fc; --color-stage: #eeeaf4;
+  --color-card: #ffffff; --color-raise: #ffffff; --color-shade: #1b1226;
+  --color-brand: #7100d6; --color-brand-deep: #4b00a8; --color-brand-tint: #f2e6ff; --color-brand-soft: #e6d0ff; --color-danger: #c2312b;
+  --color-warn: #84500a; --color-warn-tint: #fff2dc; --color-good: #17653a; --color-good-tint: #e3f5ea; --color-bad-tint: #fdecef; --color-info: #1a5a7d;
+  --background-color-brand: #7100d6; --background-color-brand-deep: #4b00a8;
+}
+/* Tiles that show the page behind them in the light theme. */
+:where([data-theme='dark'] .tile) { background: #f8f5fc; }
+[data-theme='dark'] :not(.brand-bar a) > .logo img { filter: brightness(1.75) saturate(0.9); }
+/* A name in the colour of its picture, lightened until it reads well on a dark card. */
+.tinted { color: var(--tint); }
+[data-theme='dark'] .tinted { color: color-mix(in oklab, var(--tint) 55%, white); }
 
 /* Shown only when something takes longer than a moment, so quick work does not flicker. */
 .late { animation: late 0s 0.45s both; }

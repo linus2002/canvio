@@ -118,7 +118,7 @@ export function ProjectViewer({ p, seen, notice }: { p: Shown; seen: Seen; notic
         {mine && <Button size="sm" className="h-9 max-sm:px-2.5" aria-label="Share" onClick={() => setSharing(true)}><Share2 size={15} /><span className="hidden md:inline">Share</span></Button>}
         {pages.length > 0 && <Button size="sm" variant="primary" className="h-9 max-sm:px-2.5" aria-label="Present" onClick={() => void present()}><MonitorPlay size={15} /><span className="hidden md:inline">Present</span></Button>}
       </header>
-      {(notice || (seen.link === 'offline' && c)) && <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-white px-4 py-2 text-[13px]">{notice ?? 'No connection. You see the project as it was, and it updates by itself when the connection is back.'}</div>}
+      {(notice || (seen.link === 'offline' && c)) && <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-card px-4 py-2 text-[13px]">{notice ?? 'No connection. You see the project as it was, and it updates by itself when the connection is back.'}</div>}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <main ref={box} className={cx('thin-scroll flex min-h-0 min-w-0 flex-1 flex-col items-center gap-3 overflow-y-auto', !c?.sheet && 'p-4')}>
           {!c && <div className="grid flex-1 place-items-center"><Spinner label="Opening the project" /></div>}
@@ -127,10 +127,10 @@ export function ProjectViewer({ p, seen, notice }: { p: Shown; seen: Seen; notic
           {c?.email && <Suspense fallback={<PageLoader />}><EmailViewer email={c.email} width={room} /></Suspense>}
           {c?.sheet && <Suspense fallback={<PageLoader />}><SheetViewer sheet={c.sheet} people={seen.peers} threads={threads} onOpen={setBook} onPlace={setCell} /></Suspense>}
           {c && page && <LivePage key={page.id} page={page} width={sizeOf(page, c).width} height={sizeOf(page, c).height} board={p.kind === 'whiteboard'} seen={seen} threads={threads} label={`${c.title}, page ${at + 1}`} onOpen={openThread} />}
-          {pages.length > 1 && <div className="flex shrink-0 items-center gap-2 rounded-xl bg-white px-2 py-1 text-sm shadow-sm"><IconButton icon={ChevronLeft} label="Previous page" tip="none" disabled={at === 0} onClick={() => setI(at - 1)} /><span className="tabular-nums">{at + 1} of {pages.length}</span><IconButton icon={ChevronRight} label="Next page" tip="none" disabled={at === pages.length - 1} onClick={() => setI(at + 1)} /></div>}
+          {pages.length > 1 && <div className="flex shrink-0 items-center gap-2 rounded-xl bg-card px-2 py-1 text-sm shadow-sm"><IconButton icon={ChevronLeft} label="Previous page" tip="none" disabled={at === 0} onClick={() => setI(at - 1)} /><span className="tabular-nums">{at + 1} of {pages.length}</span><IconButton icon={ChevronRight} label="Next page" tip="none" disabled={at === pages.length - 1} onClick={() => setI(at + 1)} /></div>}
         </main>
         {panel && (
-          <aside aria-label="Comments" className="thin-scroll max-h-[42dvh] w-full shrink-0 overflow-y-auto border-line bg-white p-4 max-lg:border-t lg:max-h-none lg:w-80 lg:border-l">
+          <aside aria-label="Comments" className="thin-scroll max-h-[42dvh] w-full shrink-0 overflow-y-auto border-line bg-card p-4 max-lg:border-t lg:max-h-none lg:w-80 lg:border-l">
             <h2 className="mb-3 font-semibold">Comments</h2>
             {!me && <p className="mb-4 rounded-xl bg-ground p-3 text-[13px] text-soft"><Link className="font-medium text-brand-deep hover:underline" to={`/signin?next=${encodeURIComponent(pathname)}`}>Sign in</Link> to comment or edit, if this link allows it.</p>}
             <CommentsPanel designId={p.id} pages={pages} pageId={cell?.sheet ?? pageId} objectId={cell?.id} objectName={cell?.name} readOnly={!says} manage={p.level === 'manage'} canMark={!!page} onJump={jump} placeOf={c?.sheet ? book?.placeOf : undefined} />

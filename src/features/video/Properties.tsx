@@ -160,7 +160,7 @@ export function Properties({ onClose }: { onClose: () => void }) {
   const title = index >= 0 ? 'Clip' : o ? { text: 'Text', image: o.art ? 'Sticker' : 'Image', video: 'Video on top', shape: 'Shape' }[o.kind] : a ? 'Audio' : 'Video'
   const locked = isLocked(doc, o ?? a), row = o ?? a ? trackOf(doc, (o ?? a)!) : undefined
   return (
-    <aside aria-label={`${title} settings`} className="thin-scroll shrink-0 overflow-y-auto border-line bg-white p-4 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-72 max-lg:shadow-pop lg:w-76 lg:border-l">
+    <aside aria-label={`${title} settings`} className="thin-scroll shrink-0 overflow-y-auto border-line bg-card p-4 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-72 max-lg:shadow-pop lg:w-76 lg:border-l">
       <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">{title}</h2><button type="button" className="rounded text-[13px] text-brand-deep lg:hidden" onClick={onClose}>Done</button></div>
       {locked && row && <div className="mb-4 rounded-lg bg-ground p-3 text-[13px]"><p>{row.name} is locked.</p><button type="button" className="mt-1 rounded font-medium text-brand-deep hover:underline" onClick={() => setRow(row.id, { locked: false })}>Unlock to edit</button></div>}
       <fieldset key={selected?.id} disabled={locked} className="min-w-0 space-y-4 disabled:opacity-60">

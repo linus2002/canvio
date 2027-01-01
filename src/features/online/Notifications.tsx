@@ -77,7 +77,7 @@ export default function NotificationsPage() {
       <h1 className="text-xl font-semibold">Notifications</h1>
       <div className="my-5 flex flex-wrap items-center gap-2"><select aria-label="Kind of notification" className="field h-9 w-auto" value={group} onChange={(e) => setGroup(e.target.value)}>{Object.entries(GROUPS).map(([k, g]) => <option key={k} value={k}>{g.label}</option>)}</select><select aria-label="Read or unread" className="field h-9 w-auto" value={unread ? 'unread' : 'all'} onChange={(e) => setUnread(e.target.value === 'unread')}><option value="all">Read and unread</option><option value="unread">Unread only</option></select><Button icon={CheckCheck} className="ml-auto" onClick={() => void mark({ all: true }).then(load)}>Mark all read</Button></div>
       {error && <p className="mb-3 text-sm text-danger">{error}</p>}
-      {!shown ? <Spinner label="Loading notifications" /> : shown.length ? <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">{shown.map((n) => <Row key={n.id} n={n} onChange={load} />)}</ul> : <EmptyState icon={Bell} title="Nothing here" body="Invitations, comments, mentions and changes to your access are kept here." />}
+      {!shown ? <Spinner label="Loading notifications" /> : shown.length ? <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">{shown.map((n) => <Row key={n.id} n={n} onChange={load} />)}</ul> : <EmptyState icon={Bell} title="Nothing here" body="Invitations, comments, mentions and changes to your access are kept here." />}
       {more && <Button className="mt-4" onClick={older}>Show older</Button>}
     </div>
   )

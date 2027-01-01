@@ -42,7 +42,7 @@ function SortMenu({ type, feed }: { type: FoundType; feed: FeedState }) {
   const sort = useDiscover((s) => s.sort), list = sortsFor(type)
   return (
     <div className="mb-2.5 flex items-center justify-between gap-2 text-xs text-soft"><span>{feed.done || feed.items.length ? `${many(feed)} ${feed.total === 1 ? 'result' : 'results'}` : 'Searching'}</span>
-      <label className="flex items-center gap-1.5">Sort by<select className="rounded-md border border-field bg-white py-1 pl-2 pr-1 text-xs text-ink" value={list.includes(sort) ? sort : 'best'} onChange={(e) => setSort(e.target.value as Sort)}>{list.map((s) => <option key={s} value={s}>{SORTS[s]}</option>)}</select></label>
+      <label className="flex items-center gap-1.5">Sort by<select className="rounded-md border border-field bg-card py-1 pl-2 pr-1 text-xs text-ink" value={list.includes(sort) ? sort : 'best'} onChange={(e) => setSort(e.target.value as Sort)}>{list.map((s) => <option key={s} value={s}>{SORTS[s]}</option>)}</select></label>
     </div>
   )
 }
@@ -79,8 +79,8 @@ const Topics = ({ c, topic }: { c: Category; topic: Topic | null }) => (
 function Feature({ f }: { f: Feature }) {
   const [ref, near] = useNear<HTMLButtonElement>('100px'), ask = useMemo(() => askFor(f, f.topic), [f]), { items } = useFeed(ask, near, 3).state
   return (
-    <button ref={ref} type="button" onClick={() => browse(f.type, f.topic)} className="group w-[148px] shrink-0 overflow-hidden rounded-xl border border-line bg-white text-left hover:border-field">
-      <span aria-hidden className="grid h-[72px] grid-cols-3 gap-1 bg-ground p-2">{[0, 1, 2].map((i) => <span key={i} className="grid min-w-0 place-items-center overflow-hidden rounded-md">{items[i] && <Preview f={items[i]} />}</span>)}</span>
+    <button ref={ref} type="button" onClick={() => browse(f.type, f.topic)} className="group w-[148px] shrink-0 overflow-hidden rounded-xl border border-line bg-card text-left hover:border-field">
+      <span aria-hidden className="paper grid h-[72px] grid-cols-3 gap-1 bg-ground p-2">{[0, 1, 2].map((i) => <span key={i} className="grid min-w-0 place-items-center overflow-hidden rounded-md">{items[i] && <Preview f={items[i]} />}</span>)}</span>
       <span className="block px-2.5 py-2"><span className="block truncate text-[13px] font-medium group-hover:text-brand-deep">{f.title}</span><span className="block truncate text-xs text-soft">{f.about}</span></span>
     </button>
   )
@@ -229,7 +229,7 @@ export default function Discover() {
   const c = !q && type ? categoryOf(type) : null
   return (
     <div ref={top}>
-      <div className="sticky -top-2 z-20 -mx-4 bg-white px-4 pb-3 pt-2"><SearchBar filter={<FilterMenu />} /></div>
+      <div className="sticky -top-2 z-20 -mx-4 bg-card px-4 pb-3 pt-2"><SearchBar filter={<FilterMenu />} /></div>
       {q ? <Search q={q} type={type} onInfo={about} /> : c ? <Browse c={c} topic={topic ?? c.peek} onInfo={about} /> : <>
         <div className="mb-3"><Segmented<View> label="Library" value={view} options={[{ value: 'browse', label: 'Browse' }, { value: 'you', label: 'For you' }, { value: 'saved', label: 'Saved' }]} onChange={(v) => useDiscover.setState({ view: v })} /></div>
         {view === 'saved' ? <Saved onInfo={about} /> : view === 'you' ? <ForYou onInfo={about} /> : <><Prices /><Featured /><Chosen onInfo={about} />{CATEGORIES.map((x) => <Shelf key={x.id} c={x} onInfo={about} />)}</>}

@@ -16,7 +16,7 @@ const Bar = memo(function Bar({ page: p, index, count, live, aside }: { page: Pa
   const ed = editor, n = index + 1, small = { size: 15, tip: 'top' as const, className: 'size-7' }
   return (
     <div role="group" aria-label={`Page ${n}`} data-page-bar={p.id} className={cx('flex h-full items-center transition-opacity', aside && 'opacity-30')}>
-      <button type="button" aria-current={live ? 'page' : undefined} onClick={() => void ed().goToPage(p.id)} className={cx('pointer-events-auto h-7 shrink-0 whitespace-nowrap rounded-md px-1 text-[13px] font-medium tabular-nums hover:bg-white', !live && 'text-soft')}>Page {n}</button>
+      <button type="button" aria-current={live ? 'page' : undefined} onClick={() => void ed().goToPage(p.id)} className={cx('pointer-events-auto h-7 shrink-0 whitespace-nowrap rounded-md px-1 text-[13px] font-medium tabular-nums hover:bg-raise', !live && 'text-soft')}>Page {n}</button>
       <PageName page={p} index={index} className="pointer-events-auto flex-1" />
       <div className={cx('flex shrink-0 items-center text-ink', !aside && 'pointer-events-auto')}>
         <IconButton icon={ChevronUp} label="Move page up" disabled={index === 0} onClick={() => ed().movePage(p.id, index - 1)} {...small} />

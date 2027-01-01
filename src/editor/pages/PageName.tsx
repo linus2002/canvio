@@ -12,7 +12,7 @@ export function PageName({ page, index, className }: { page: PageDoc; index: num
   return (
     <input
       aria-label={`Title of page ${index + 1}`} placeholder="Add a title" value={text} maxLength={80} spellCheck={false} title={title || undefined}
-      className={cx('h-7 min-w-0 truncate rounded-md border border-transparent bg-transparent px-1.5 text-[13px] placeholder:text-soft hover:bg-white focus:border-brand focus:bg-white focus:outline-none', className)}
+      className={cx('h-7 min-w-0 truncate rounded-md border border-transparent bg-transparent px-1.5 text-[13px] placeholder:text-soft hover:bg-raise focus:border-brand focus:bg-card focus:outline-none', className)}
       onChange={(e) => setText(e.target.value)} onBlur={keep}
       onKeyDown={(e) => {
         e.stopPropagation()

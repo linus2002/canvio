@@ -86,7 +86,7 @@ function TextTile({ t }: { t: TextPreset }) {
   const { o } = t, [first, second] = o.text.split('\n')
   const dark = !o.background && o.color !== '#1b1226'
   return (
-    <button type="button" aria-label={`Add ${t.name.toLowerCase()}`} onClick={() => addOverlay({ kind: 'text', ...o })} className={`grid h-20 min-w-0 place-items-center overflow-hidden rounded-xl px-2 ring-brand hover:ring-2 ${dark ? 'bg-ink' : 'bg-ground'}`}>
+    <button type="button" aria-label={`Add ${t.name.toLowerCase()}`} onClick={() => addOverlay({ kind: 'text', ...o })} className={`grid h-20 min-w-0 place-items-center overflow-hidden rounded-xl px-2 ring-brand hover:ring-2 ${dark ? 'bg-shade' : 'bg-ground'}`}>
       <span className="max-w-full truncate rounded px-1.5 py-0.5 leading-tight" style={{ fontFamily: `"${o.fontFamily}"`, fontWeight: o.fontWeight, fontStyle: o.italic ? 'italic' : undefined, color: o.color, background: o.background, textAlign: o.align, fontSize: Math.min(22, 10 + (o.fontSize ?? 60) / 10) }}>{second ? first : t.name}{second && <span className="block text-[11px] font-normal">{second}</span>}</span>
     </button>
   )
@@ -107,7 +107,7 @@ function Texts() {
 }
 
 const CARDS = ['#1b1226', '#7100d6', '#ff4fcb', '#ffd84d', '#cdbbff', '#ffffff']
-const ArtGrid = ({ list }: { list: ArtDef[] }) => <div className="grid grid-cols-4 gap-2">{list.map((a) => <button key={a.id} type="button" aria-label={`Add ${a.name}`} title={a.name} onClick={() => addOverlay({ kind: 'image', art: a.id, name: a.name, width: 0.3, ratio: a.h / a.w, effect: 'pop' })} className="grid aspect-square place-items-center rounded-lg bg-ground p-1.5 hover:bg-stage"><img src={artUrl(a.id)} alt="" loading="lazy" className="max-h-full max-w-full" /></button>)}</div>
+const ArtGrid = ({ list }: { list: ArtDef[] }) => <div className="grid grid-cols-4 gap-2">{list.map((a) => <button key={a.id} type="button" aria-label={`Add ${a.name}`} title={a.name} onClick={() => addOverlay({ kind: 'image', art: a.id, name: a.name, width: 0.3, ratio: a.h / a.w, effect: 'pop' })} className="paper grid aspect-square place-items-center rounded-lg bg-ground p-1.5 hover:bg-stage"><img src={artUrl(a.id)} alt="" loading="lazy" className="max-h-full max-w-full" /></button>)}</div>
 
 function Elements() {
   const [q, setQ] = useState('')
@@ -156,7 +156,7 @@ export function Library() {
   const box = useRef<HTMLElement>(null)
   useEffect(() => { box.current?.scrollTo(0, 0) }, [tab])
   return (
-    <aside ref={box} aria-label="Media" className="thin-scroll max-h-[30dvh] shrink-0 overflow-y-auto border-line bg-white p-4 max-md:border-t md:max-h-none md:w-76 md:border-r">
+    <aside ref={box} aria-label="Media" className="thin-scroll max-h-[30dvh] shrink-0 overflow-y-auto border-line bg-card p-4 max-md:border-t md:max-h-none md:w-76 md:border-r">
       <div className="mb-4"><Segmented label="Library" value={tab} onChange={setTab} options={[{ value: 'media', label: 'Media' }, { value: 'text', label: 'Text' }, { value: 'elements', label: 'Elements' }, { value: 'brand', label: 'Brand' }]} /></div>
       {tab === 'media' ? <Media /> : tab === 'text' ? <Texts /> : tab === 'brand' ? <Brand /> : <Elements />}
     </aside>

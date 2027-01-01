@@ -127,11 +127,11 @@ export function Panels() {
   const Body = panel && BODY[panel]
   return (
     <div className="flex shrink-0 flex-col-reverse border-line max-md:border-t md:flex-row md:border-r">
-      <nav aria-label="Tools" className="flex shrink-0 justify-around bg-white p-1.5 md:w-20 md:flex-col md:justify-start md:gap-1">
+      <nav aria-label="Tools" className="flex shrink-0 justify-around bg-card p-1.5 md:w-20 md:flex-col md:justify-start md:gap-1">
         {TABS.map((t) => <button key={t.id} type="button" aria-pressed={panel === t.id} onClick={() => useDoc.setState({ panel: panel === t.id ? null : t.id })} className={cx('flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px]', panel === t.id ? 'bg-brand-tint font-medium text-brand-deep' : 'text-soft hover:bg-ground hover:text-ink')}><t.icon size={19} />{t.name}</button>)}
       </nav>
       {Body && (
-        <aside aria-label={TABS.find((t) => t.id === panel)!.name} className="flex min-h-0 flex-col border-line bg-white max-md:h-[46dvh] max-md:border-b md:w-74 md:border-l">
+        <aside aria-label={TABS.find((t) => t.id === panel)!.name} className="flex min-h-0 flex-col border-line bg-card max-md:h-[46dvh] max-md:border-b md:w-74 md:border-l">
           <header className="flex shrink-0 items-center justify-between py-2 pl-4 pr-2"><h2 className="text-sm font-semibold">{TABS.find((t) => t.id === panel)!.name}</h2><IconButton icon={X} label="Close panel" tip="none" onClick={() => useDoc.setState({ panel: null })} /></header>
           {/* oxlint-disable-next-line react/static-components -- picked from a fixed list, not made here */}
           <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6"><Body /></div>
