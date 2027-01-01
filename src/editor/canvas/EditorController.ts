@@ -1556,7 +1556,9 @@ export class EditorController {
   private redrawn(old: CObject, spec: BlockSpec): CObject {
     const next = drawBlock(spec), c = old.getRelativeCenterPoint()
     next.set({ id: old.id, name: old.name === old.block?.title ? spec.title : old.name, animation: old.animation, exit: old.exit, loop: old.loop, keys: old.keys, act: old.act, startHidden: old.startHidden, angle: old.angle, opacity: old.opacity })
-    next.setPositionByOrigin(c, 'center', 'center')
+    // Words that need more room than asked push the lower edge down; the upper one stays where it is.
+    const more = (next.height - spec.h) / 2, a = util.degreesToRadians(old.angle)
+    next.setPositionByOrigin(new Point(c.x - Math.sin(a) * more, c.y + Math.cos(a) * more), 'center', 'center')
     return next
   }
 

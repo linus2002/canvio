@@ -35,7 +35,9 @@ export function pageHtml(c: Pick<Compiled, 'show'>, files: Record<string, string
 <script type="module" nonce="${nonce}">
 ${player}
 const read = (id) => JSON.parse(document.getElementById(id).textContent)
-play(document.getElementById('play'), read('show'), { files: read('files') })
+const place = 'canvio-play:' + location.pathname
+const keep = { read: () => JSON.parse(localStorage.getItem(place) ?? 'null'), write: (v) => localStorage.setItem(place, JSON.stringify(v)) }
+play(document.getElementById('play'), read('show'), { files: read('files'), keep, note: 'Your answers stay on this device. They are not sent to anybody.' })
 </script>
 </body>
 </html>

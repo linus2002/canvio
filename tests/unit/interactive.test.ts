@@ -27,7 +27,7 @@ describe('addresses in a project', () => {
 
 describe('settings', () => {
   it('keeps what is known and replaces the rest', () => {
-    expect(cleanPlay({ kind: 'infographic', nav: 'buttons', progress: 'none', menu: false, auto: true })).toEqual({ kind: 'infographic', nav: 'buttons', progress: 'none', menu: false, auto: true })
+    expect(cleanPlay({ kind: 'infographic', nav: 'buttons', progress: 'none', menu: false, auto: true })).toEqual({ ...PLAY_DEFAULTS, kind: 'infographic', nav: 'buttons', progress: 'none', menu: false, auto: true })
     expect(cleanPlay({ kind: '<img>', nav: 3, auto: 'yes', extra: 'x' })).toEqual(PLAY_DEFAULTS)
     for (const none of [null, undefined, 'x', [], 4]) expect(cleanPlay(none)).toBeNull()
   })

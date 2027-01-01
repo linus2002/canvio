@@ -1,44 +1,25 @@
 import { Eye, MousePointerClick, Plus, Trash2, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PLAY_DEFAULTS } from '@shared/play.mjs'
 import { safeUrl, videoFrame } from '@shared/player.mjs'
 import { Button, IconButton, Segmented, Slider, Toggle } from '@/components/ui'
 import { PaintButton } from '@/components/ui/ColorPicker'
 import { editor } from '@/editor/canvas/EditorController'
 import { pageName } from '@/editor/pages/layout'
-import { UploadButton } from '@/features/uploads/DropZone'
 import { useEditor, type SelectionInfo } from '@/stores/editor'
-import { useLibrary } from '@/stores/library'
-import type { BlockSpec, Interaction, PageDoc, PlaySpec, PopupSpec, Trigger } from '@/types'
+import type { AudioBlock, BlockSpec, Interaction, PageDoc, PlaySpec, PopupSpec, Trigger, VideoBlock } from '@/types'
+import { WordedFields } from './AskInspector'
+import { openEnds, questionsIn } from './ask'
 import { aims, deedLabel, deedsFor, newAct, triggersFor, wants, withDeed } from './deeds'
+import { FilePick, Row, Typed, useChanging } from './fields'
+import { blockOf } from './links'
 import { POPUP, popupPage } from './pieces'
 import { makeInteractive } from './setup'
 import { elementName } from './words'
 
-const Row = ({ label, children }: { label: string; children: React.ReactNode }) => <label className="block text-[13px]"><span className="mb-1 block text-soft">{label}</span>{children}</label>
-/** Typed text is kept when leaving the field, so every letter is not a change of its own. */
-function Typed({ label, value, onCommit, placeholder, long, max = 2000, check }: { label: string; value: string; onCommit: (v: string) => void; placeholder?: string; long?: boolean; max?: number; check?: (v: string) => string | null }) {
-  const [draft, setDraft] = useState(value), wrong = check?.(draft.trim())
-  useEffect(() => setDraft(value), [value])
-  // Selecting something else can take the field away before it is left, so what was typed is kept then too.
-  const last = useRef({ draft, value, onCommit })
-  useEffect(() => { last.current = { draft, value, onCommit } })
-  useEffect(() => () => { const l = last.current; if (l.draft.trim() !== l.value) l.onCommit(l.draft.trim()) }, [])
-  const shared = { className: `field ${long ? 'min-h-20 resize-y' : ''}`, value: draft, placeholder, maxLength: max, 'aria-invalid': wrong ? true : undefined, onBlur: () => { if (draft.trim() !== value) onCommit(draft.trim()) } }
-  return <Row label={label}>{long ? <textarea {...shared} onChange={(e) => setDraft(e.target.value)} /> : <input {...shared} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />}{wrong && <span className="mt-1 block text-xs text-danger">{wrong}</span>}</Row>
-}
-
-function FilePick({ label, type, value, onPick }: { label: string; type: 'audio' | 'video'; value?: string; onPick: (id: string | undefined) => void }) {
-  const all = useLibrary((s) => s.assets), files = all.filter((a) => a.type === type && !a.trashedAt)
-  return <div className="space-y-2">
-    <Row label={label}><select className="field" value={files.some((a) => a.id === value) ? value : ''} onChange={(e) => onPick(e.target.value || undefined)}><option value="">{files.length ? 'Choose from your library' : 'Nothing in your library yet'}</option>{files.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Row>
-    <UploadButton size="sm" variant="outline" multiple={false} label="Upload a file" accept={type === 'audio' ? 'audio/*' : 'video/mp4,video/webm'} onDone={(a) => { const f = a.find((x) => x.type === type); if (f) onPick(f.id) }} />
-  </div>
-}
-
 function Act({ a, n, s, page, pages, put, drop }: { a: Interaction; n: number; s: SelectionInfo; page: PageDoc; pages: PageDoc[]; put: (a: Interaction) => void; drop: () => void }) {
   const triggers = triggersFor(s), deeds = deedsFor(s, page, pages), missing = wants(a, page, pages), popups = pages.filter((p) => p.popup), self = s.ids[0]
-  const list = page.objects.filter((o) => o.id && (a.do !== 'video' || o.block)), chosen = a.ids?.length ? a.ids : a.do === 'video' ? [] : [self]
+  const list = page.objects.filter((o) => o.id && (a.do !== 'video' || ['video', 'audio'].includes((o.block as BlockSpec | undefined)?.kind ?? ''))), chosen = a.ids?.length ? a.ids : a.do === 'video' ? [] : [self]
   const pick = (id: string, on: boolean) => { const ids = on ? [...chosen, id] : chosen.filter((x) => x !== id); put({ ...a, ids: ids.length && !(ids.length === 1 && ids[0] === self) ? ids : undefined }) }
   return (
     <li className="space-y-3 rounded-xl border border-line p-3" aria-label={`Interaction ${n}`}>
@@ -73,7 +54,7 @@ function Element({ s, page, pages }: { s: SelectionInfo; page: PageDoc; pages: P
   useEffect(() => setActs(s.act), [s.act])
   const ed = editor(), save = (act: Interaction[]) => { setActs(act); ed.setInteractive(s.ids[0], { act }) }, fallback = triggersFor(s)[0].value
   return <div className="space-y-5">
-    {s.block && <><Control b={s.block} id={s.ids[0]} /><hr className="border-line" /></>}
+    {s.block && <>{s.block.kind === 'video' || s.block.kind === 'audio' ? <Control b={s.block} id={s.ids[0]} /> : <WordedFields b={s.block} id={s.ids[0]} pages={pages} />}<hr className="border-line" /></>}
     <section><h3 className="mb-2 text-[13px] font-medium">What it does</h3>
       {acts.length > 0 && <ul className="mb-3 space-y-3">{acts.map((a, i) => <Act key={a.id} {...{ a, s, page, pages }} n={i + 1} put={(next) => save(acts.map((x) => (x.id === a.id ? next : x)))} drop={() => save(acts.filter((x) => x.id !== a.id))} />)}</ul>}
       <Button size="sm" icon={Plus} variant={acts.length ? 'outline' : 'soft'} className={acts.length ? '' : 'w-full'} onClick={() => save([...acts, newAct({ on: fallback, do: s.block ? 'next' : pages.filter((p) => !p.popup).length > 1 ? 'next' : 'toggle' })])}>{acts.length ? 'Add another' : 'Add an interaction'}</Button>
@@ -84,8 +65,8 @@ function Element({ s, page, pages }: { s: SelectionInfo; page: PageDoc; pages: P
   </div>
 }
 
-function Control({ b, id }: { b: BlockSpec; id: string }) {
-  const put = (patch: Partial<BlockSpec>) => void editor().setBlock(id, patch), own = b.kind === 'video' && b.link !== undefined && !b.assetId
+function Control({ b: given, id }: { b: VideoBlock | AudioBlock; id: string }) {
+  const [b, put] = useChanging(given, id), own = b.kind === 'video' && b.link !== undefined && !b.assetId
   return <section className="space-y-3">
     <h3 className="text-[13px] font-medium">{b.kind === 'video' ? 'Video' : 'Sound'}</h3>
     {b.kind === 'video' && <Segmented label="Where the video is" value={own ? 'link' : 'file'} onChange={(v) => put(v === 'link' ? { link: '', assetId: undefined } : { link: undefined })} options={[{ value: 'file', label: 'My library' }, { value: 'link', label: 'YouTube or Vimeo' }]} />}
@@ -114,11 +95,11 @@ function PopupSettings({ page, p }: { page: PageDoc; p: PopupSpec }) {
 
 function Whole({ page, pages, play }: { page: PageDoc; pages: PageDoc[]; play: PlaySpec }) {
   const ed = editor(), put = (p: Partial<PlaySpec>) => ed.setPlay({ ...play, ...p }), i = pages.indexOf(page)
-  const open = pages.flatMap((p, n) => p.objects.flatMap((o) => ((o.act as Interaction[] | undefined) ?? []).flatMap((a) => { const w = wants(a, p, pages); return w ? [{ p, n, o, a, w }] : [] })))
+  const open = openEnds(pages), asks = questionsIn(pages), marked = asks.some((q) => q.b.graded)
   const stuck = play.nav === 'buttons' && !page.popup && !page.hidden && i < pages.filter((p) => !p.popup).length - 1 && !page.objects.some((o) => (o.act as Interaction[] | undefined)?.some((a) => ['next', 'page', 'section'].includes(a.do)))
   return <div className="space-y-6">
     <p className="flex gap-2 rounded-lg bg-ground p-3 text-[13px] text-soft"><MousePointerClick size={15} className="mt-0.5 shrink-0" />Select an element to say what it does when someone clicks it or points at it.</p>
-    {open.length > 0 && <section><h3 className="mb-2 text-[13px] font-medium">Still to finish</h3><ul className="space-y-1">{open.slice(0, 20).map(({ p, n, o, a, w }) => <li key={a.id}><button type="button" className="w-full rounded-lg bg-warn-tint px-3 py-2 text-left text-xs text-warn" onClick={() => void ed.goToPage(p.id).then(() => ed.select([o.id!]))}><span className="font-medium">{elementName(o)}</span>, page {n + 1}: {w}</button></li>)}</ul></section>}
+    {open.length > 0 && <section><h3 className="mb-2 text-[13px] font-medium">Still to finish</h3><ul className="space-y-1">{open.slice(0, 20).map(({ page: p, n, o, key, why }) => <li key={key}><button type="button" className="w-full rounded-lg bg-warn-tint px-3 py-2 text-left text-xs text-warn" onClick={() => void ed.goToPage(p.id).then(() => ed.select([o.id!]))}><span className="font-medium">{elementName(o)}</span>, page {n + 1}: {why}</button></li>)}</ul></section>}
     {page.popup ? <PopupSettings page={page} p={page.popup} /> : <section className="space-y-3"><h3 className="text-[13px] font-medium">This page</h3>
       <Typed label="Lesson or section" value={page.section ?? ''} max={80} placeholder="None" onCommit={(section) => ed.patchPage(page.id, { section: section || undefined })} /><p className="text-xs text-soft">Pages with the same section stand together in the list of pages.</p>
       {stuck && <p className="flex gap-1.5 text-xs text-warn"><TriangleAlert size={13} className="mt-0.5 shrink-0" />Nothing on this page leads to another one, and the arrows are off.</p>}
@@ -129,6 +110,13 @@ function Whole({ page, pages, play }: { page: PageDoc; pages: PageDoc[]; play: P
       <Row label="Progress"><select className="field" value={play.progress} onChange={(e) => put({ progress: e.target.value as PlaySpec['progress'] })}><option value="bar">Page number and a bar</option><option value="numbers">Page number</option><option value="none">Not shown</option></select></Row>
       {play.nav === 'free' && <Toggle label="List of pages" hint="A menu to jump to any page" checked={play.menu} onChange={(menu) => put({ menu })} />}
       <Toggle label="Turn the pages by itself" hint="After the time each page has in Page settings" checked={play.auto} onChange={(auto) => put({ auto })} /></section>
+    {asks.length > 0 && <section aria-label="Questions" className="space-y-3 border-t border-line pt-5"><h3 className="text-[13px] font-medium">Questions</h3>
+      {marked && <Slider label="Needed to pass" min={0} max={100} step={5} value={play.pass} format={(v) => (v ? `${v}%` : 'No limit')} onChange={(pass) => put({ pass })} />}
+      <Slider label="Time for all questions" min={0} max={120} value={play.minutes} format={(v) => (v ? `${v} min` : 'No limit')} onChange={(minutes) => put({ minutes })} />
+      <Toggle label="Answer before going on" hint="Required questions hold people on their page" checked={play.gate} onChange={(gate) => put({ gate })} />
+      <Toggle label="Mix the questions" hint="Pages with questions come in another order every time" checked={play.mix} onChange={(mix) => put({ mix })} />
+      {!pages.some((p) => p.objects.some((o) => blockOf(o)?.kind === 'finish')) && <p className="flex gap-1.5 text-xs text-warn"><TriangleAlert size={13} className="mt-0.5 shrink-0" />Nothing ends the questions yet. Add &ldquo;Finish and result&rdquo; to the last page.</p>}</section>}
+    <Toggle label="Remember people's progress" hint="Answers and progress stay in their own browser until they start again" checked={play.remember} onChange={(remember) => put({ remember })} />
   </div>
 }
 

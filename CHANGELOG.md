@@ -7,6 +7,9 @@
 - Elements can do something when they are clicked or pointed at, when a page opens, when the project starts or after their animation: go to pages and sections, open links, show and hide things, open popups and tooltips, play sounds and videos, and start or stop animations.
 - Ready-made buttons, side paths, information spots, cards and popups, and players for your own sound and video or one from YouTube and Vimeo.
 - A preview at the size of a computer, tablet and phone, and a download as one web page or as files for a website.
+- Questions in eleven types, with points, feedback, explanations, other wordings that count, questions that depend on an earlier answer, a passing score, a time limit, pages in a mixed order, and a result page that says what to look at again.
+- Flashcards, folding panels, progress, numbers that count up and bars that grow, and ready-made starts for a quiz and a lesson.
+- Answers stay on the device of whoever fills them in for now. CANVIO does not collect them yet, and the project says so.
 
 ## 0.13.0: Print
 

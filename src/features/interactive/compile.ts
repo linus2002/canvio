@@ -1,11 +1,11 @@
-import type { FabricObject } from 'fabric'
+import { util, type FabricObject } from 'fabric'
 import type { Show, ShowLayer, ShowMove, ShowPage } from '@shared/player.mjs'
 import { PLAY_DEFAULTS } from '@shared/play.mjs'
 import { objectText } from './words'
 import type { CObject } from '@/editor/canvas/fabric'
 import { PageScene, materialize } from '@/editor/canvas/render'
 import { TRANSITION_SECONDS, exitPose, isAnimated, keysAt, loopPose, poseAt } from '@/features/animation/engine'
-import { getAsset } from '@/services/assets'
+import { assetUrl, getAsset } from '@/services/assets'
 import { pageTitle } from '@/editor/pages/layout'
 import type { Interaction, PageDoc, PlaySpec, SerializedObject } from '@/types'
 import { canvasToBlob } from '@/utils'
@@ -97,14 +97,22 @@ export async function compilePage(page: PageDoc, w: number, h: number, keep: (ke
   return out
 }
 
+async function shrink(url: string, most = 900): Promise<Blob> {
+  const img = await util.loadImage(url), w = img.naturalWidth || most, h = img.naturalHeight || most, k = Math.min(1, most / Math.max(w, h)), c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) })
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+  return canvasToBlob(c, 'image/webp', 0.88)
+}
 /** Sounds and films that the pages play, by their name in the library. */
 async function media(show: Show, keep: (key: string, blob: Blob) => void, missing: (name: string) => void): Promise<void> {
-  const seen = new Set<string>()
+  const seen = new Set<string>(), small = new Set<string>()
   for (const p of show.pages) for (const l of p.layers) {
     for (const a of l.act ?? []) if (a.do === 'sound' && a.assetId) seen.add(a.assetId)
     if (l.block && 'assetId' in l.block && l.block.assetId) seen.add(l.block.assetId)
+    for (const x of l.block?.kind === 'question' ? l.block.options ?? [] : l.block?.kind === 'flash' ? l.block.cards : []) if (x.assetId) small.add(x.assetId)
   }
   for (const id of seen) { const a = await getAsset(id).catch(() => undefined); if (a?.blob) keep(id, a.blob); else missing(a?.name ?? 'A file') }
+  // Pictures in choices and on cards are small, so a large photo does not have to travel whole.
+  for (const id of small) { const url = await assetUrl(id).catch(() => undefined), blob = url && (await shrink(url).catch(() => undefined)); if (blob) keep(id, blob); else missing('A picture') }
 }
 
 export async function compile(pages: PageDoc[], o: CompileOptions): Promise<Compiled & { missing: string[] }> {

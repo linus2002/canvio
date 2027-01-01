@@ -1,4 +1,5 @@
-import type { Deed, Interaction, PageDoc, Trigger } from '@/types'
+import { canGrade } from '@shared/player.mjs'
+import type { BlockSpec, Deed, Interaction, PageDoc, Trigger } from '@/types'
 import type { SelectionInfo } from '@/stores/editor'
 import { uid } from '@/utils'
 
@@ -18,17 +19,30 @@ const AIMED: Deed[] = ['show', 'hide', 'toggle', 'play', 'stop', 'video']
 /** Deeds that are about other elements. */
 export const aims = (d: Deed): boolean => AIMED.includes(d)
 
+/** What can come of a block. */
+function endings(b: BlockSpec): { value: Trigger; label: string }[] {
+  const done = (label: string) => ({ value: 'done' as const, label })
+  switch (b.kind) {
+    case 'question': return [done('When it has been answered'), ...(canGrade(b) && b.tell ? [{ value: 'right' as const, label: 'When the answer is right' }, { value: 'wrong' as const, label: 'When the answer is wrong' }] : [])]
+    case 'finish': return [done('When they finish'), { value: 'right', label: 'When they pass' }, { value: 'wrong', label: 'When they do not pass' }]
+    case 'flash': return [done('When all cards are known')]
+    case 'fold': return [done('When everything has been opened')]
+    case 'path': return [done('When everything is done')]
+    case 'chart': return []
+    default: return [done('When it has finished')]
+  }
+}
 export function triggersFor(s: Pick<SelectionInfo, 'block' | 'animation' | 'keys'>): { value: Trigger; label: string }[] {
   const moves = (s.animation && s.animation.effect !== 'none') || s.keys.length > 0
   return [
     // A control has buttons of its own, so pressing it is not something else as well.
     ...(s.block ? [] : [{ value: 'click' as const, label: 'When it is clicked' }, { value: 'hover' as const, label: 'When someone points at it' }]),
     { value: 'enter', label: 'When its page opens' }, { value: 'load', label: 'When the project starts' },
-    ...(s.block ? [{ value: 'done' as const, label: 'When it has finished' }] : moves ? [{ value: 'done' as const, label: 'After its animation' }] : []),
+    ...(s.block ? endings(s.block) : moves ? [{ value: 'done' as const, label: 'After its animation' }] : []),
   ]
 }
 export function deedsFor(s: Pick<SelectionInfo, 'block'>, page: PageDoc, pages: PageDoc[]): typeof DEEDS {
-  const media = page.objects.some((o) => o.block), sections = pages.some((p) => p.section)
+  const media = page.objects.some((o) => ['video', 'audio'].includes((o.block as BlockSpec | undefined)?.kind ?? '')), sections = pages.some((p) => p.section)
   return DEEDS.filter((d) => (d.value === 'video' ? media : d.value === 'close' ? !!page.popup : d.value === 'section' ? sections : d.value === 'zoom' ? !s.block : true))
 }
 

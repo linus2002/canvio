@@ -4,30 +4,40 @@ import { assetUrl, getAsset } from '@/services/assets'
 import { ensureFonts } from '@/services/fonts'
 import type { BlockSpec } from '@/types'
 import { uid } from '@/utils'
+import { drawSheet } from './sheet'
 
 /* Working controls, drawn. The canvas and every picture or PDF show this drawing; the player puts the real thing in its place. */
 
 const LOOK = { color: '#7100d6', fill: '#ffffff', ink: '#2a1140', radius: 16 }
-export const newBlock = (kind: BlockSpec['kind'], page: { width: number; height: number }): BlockSpec => {
+export const newBlock = (kind: 'video' | 'audio', page: { width: number; height: number }): BlockSpec => {
   const short = Math.min(page.width, page.height), w = Math.round(Math.min(page.width * 0.6, short * 1.1))
   if (kind === 'video') return { kind, ...LOOK, fill: '#16091f', ink: '#ffffff', w, h: Math.round((w * 9) / 16), title: 'Video', controls: true, auto: false, loop: false, muted: false }
   return { kind, ...LOOK, w, h: Math.round(short * 0.13), title: 'Sound', auto: false, loop: false }
 }
 
-/** Stills of videos that have been seen, so redrawing a block does not have to wait for them. */
+/** Stills of videos and pictures that have been seen, so redrawing a block does not have to wait for them. */
 const stills = new Map<string, HTMLImageElement>()
 export async function prepareBlock(b: BlockSpec): Promise<void> {
   await ensureFonts(['400', '500', '600'].map((weight) => ({ family: 'Poppins', weight, style: 'normal', text: 'Aa0' })))
-  if (b.kind !== 'video' || !b.assetId || stills.has(b.assetId)) return
-  const a = await getAsset(b.assetId).catch(() => undefined), url = a?.poster ? URL.createObjectURL(a.poster) : a?.type === 'image' ? await assetUrl(a.id) : undefined
-  if (url) await util.loadImage(url).then((img) => { stills.set(b.assetId!, img) }, () => undefined)
+  const wanted = b.kind === 'video' ? [b.assetId] : b.kind === 'question' ? (b.options ?? []).map((o) => o.assetId) : []
+  await Promise.all(wanted.map(async (id) => {
+    if (!id || stills.has(id)) return
+    const a = await getAsset(id).catch(() => undefined), url = a?.poster ? URL.createObjectURL(a.poster) : a?.type === 'image' ? await assetUrl(a.id) : undefined
+    if (url) await util.loadImage(url).then((img) => { stills.set(id, img) }, () => undefined)
+  }))
 }
 
 const words = (text: string, left: number, top: number, width: number, fontSize: number, fill: string, extra: object = {}) =>
   new Textbox(text, { left, top, width, fontSize, fill, fontFamily: 'Poppins', fontWeight: 500, lineHeight: 1.2, ...extra })
 const arrow = (cx: number, cy: number, r: number, fill: string) => new Path(`M ${cx - r * 0.32} ${cy - r * 0.45} L ${cx + r * 0.5} ${cy} L ${cx - r * 0.32} ${cy + r * 0.45} Z`, { fill })
 
+/** The height may come out larger than asked: words need the room they need. */
 export function drawBlock(b: BlockSpec): CObject {
+  if (b.kind !== 'video' && b.kind !== 'audio') {
+    const { list, h } = drawSheet(b, stills), back = new Rect({ left: 0, top: 0, width: b.w, height: h, rx: b.radius, ry: b.radius, fill: b.fill, strokeWidth: 0 })
+    const g = new Group([back, ...list], { subTargetCheck: false, interactive: false, clipPath: new Rect({ width: b.w, height: h, rx: b.radius, ry: b.radius, originX: 'center', originY: 'center', left: 0, top: 0 }), width: b.w, height: h })
+    return Object.assign(g, { kind: 'block' as const, block: { ...b, h }, id: uid(), name: b.title })
+  }
   const { w, h } = b, list: FabricObject[] = [new Rect({ left: 0, top: 0, width: w, height: h, rx: b.radius, ry: b.radius, fill: b.fill, strokeWidth: 0 })]
   if (b.kind === 'video') {
     const still = b.assetId ? stills.get(b.assetId) : undefined

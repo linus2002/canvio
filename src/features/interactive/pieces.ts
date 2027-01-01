@@ -9,7 +9,7 @@ import { newAct } from './deeds'
 
 interface Look { fill?: string; color?: string; width?: number; size?: number; stroke?: string; align?: string; name?: string; weight?: number; height?: number; hidden?: boolean }
 /** Sizes follow the page: `u` is a hundredth of its shorter side. */
-const button = (words: string, x: number, y: number, u: number, act: Interaction[], o: Look = {}): SerializedObject => ({
+export const button = (words: string, x: number, y: number, u: number, act: Interaction[], o: Look = {}): SerializedObject => ({
   ...card(uid(), words, x, y, { shape: 'rounded', fill: o.fill ?? '#7100D6', color: o.color ?? '#FFFFFF', size: (o.size ?? 2.9) * u, weight: o.weight ?? 600, width: (o.width ?? 26) * u, height: (o.height ?? 7.4) * u, pad: 1.9 * u, corner: 1.7 * u, name: o.name ?? words, ...(o.stroke ? { stroke: o.stroke, strokeWidth: u * 0.25 } : {}) }),
   ...(o.align ? { textAlign: o.align } : {}), ...(act.length ? { act } : {}), ...(o.hidden ? { startHidden: true, animation: { effect: 'fade', delay: 0, duration: 0.3 } } : {}),
 })

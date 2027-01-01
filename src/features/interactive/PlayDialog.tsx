@@ -5,10 +5,9 @@ import { play, type PlayHandle, type Show } from '@shared/player.mjs'
 import { Button, IconButton, Menu, MenuItem, Spinner } from '@/components/ui'
 import { useEditor } from '@/stores/editor'
 import { toast } from '@/stores/ui'
-import type { Interaction } from '@/types'
 import { cx, downloadBlob, errorMessage, formatBytes } from '@/utils'
 import { compile, type Compiled } from './compile'
-import { wants } from './deeds'
+import { openEnds } from './ask'
 
 type Screen = 'desktop' | 'tablet' | 'phone'
 const SCREENS: { id: Screen; label: string; icon: LucideIcon; w?: number; h?: number }[] = [
@@ -28,7 +27,7 @@ function Player({ show, files, screen, start, turn }: { show: Show; files: Recor
   // Another screen size starts the player again, on the page it was on.
   const first = useRef(start)
   useEffect(() => {
-    const box = host.current!, h: PlayHandle = play(box, show, { files, start: first.current, on: (kind, d) => { if (kind === 'view' && !d.popup) first.current = d.page as string } })
+    const box = host.current!, h: PlayHandle = play(box, show, { files, start: first.current, note: 'This is a preview, so nothing was sent.', on: (kind, d) => { if (kind === 'view' && !d.popup) first.current = d.page as string } })
     const el = box as HTMLElement & { player?: PlayHandle }
     el.player = h
     return () => { h.destroy(); delete el.player }
@@ -41,7 +40,7 @@ function Player({ show, files, screen, start, turn }: { show: Show; files: Recor
 export default function PlayDialog({ onClose }: { onClose: () => void }) {
   const [{ title, pages, pageId, base }] = useState(() => useEditor.getState()), [screen, setScreen] = useState<Screen>('desktop'), [busy, setBusy] = useState(''), [done, setDone] = useState(0), [bad, setBad] = useState<string | null>(null)
   const [work, setWork] = useState<(Compiled & { missing: string[] }) | null>(null), [from, setFrom] = useState<{ start?: string; turn: number }>({ turn: 0 }), dialog = useRef<HTMLDivElement>(null)
-  const open = useMemo(() => pages.reduce((n, p) => n + p.objects.reduce((m, o) => m + ((o.act as Interaction[] | undefined) ?? []).filter((a) => wants(a, p, pages)).length, 0), 0), [pages])
+  const open = useMemo(() => openEnds(pages).length, [pages])
   useEffect(() => {
     const stop = new AbortController()
     compile(pages, { title, width: base.width, height: base.height, play: base.play, signal: stop.signal, onProgress: (f) => setDone(f) }).then((c) => { if (!stop.signal.aborted) setWork(c) }, (e) => { if (!stop.signal.aborted) setBad(errorMessage(e)) })
