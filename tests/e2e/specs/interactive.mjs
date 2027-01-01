@@ -63,6 +63,7 @@ export default async function ({ page, ctx }, step) {
     await one(1).getByRole('textbox', { name: 'Web address' }).press('Enter')
     await one(1).getByRole('button', { name: 'Ask for confirmation first' }).click()
     await pieces('Next page button')
+    await until(async () => (await side.getByLabel('Name for screen readers').inputValue()) === 'Next', 'its settings')
     await one(1).getByRole('combobox', { name: 'Do this' }).selectOption('popup')
     await one(1).getByRole('button', { name: 'Make a new popup' }).click()
     await until(async () => (await state(page)).pages.length === 4, 'the popup page')

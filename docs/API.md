@@ -136,7 +136,7 @@ Only for administrators of the collection:
 
 | Route | Needs |
 | --- | --- |
-| `GET`, `POST /projects/:id/review` | `view` to read, `edit` to ask or withdraw, `comment` to answer |
+| `GET`, `POST /projects/:id/review` | Emails and designs only. `view` to read, `edit` to ask or withdraw, `comment` to answer |
 | `GET /email/services?team=` | An account, and for a team the right to create there. Keys are never part of an answer |
 | `POST /email/services` | `{ service, key, teamId?, eu?, replace? }`. Asks the service whether the key works. For a team: its owner or an administrator |
 | `DELETE /email/services/:id` | The same people. Only CANVIO forgets the key. Delete it at the service too |

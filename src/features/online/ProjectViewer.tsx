@@ -1,6 +1,6 @@
 import { sizeOf } from '@/editor/pages/layout'
-import { ChevronLeft, ChevronRight, Copy, MessageSquare, MonitorPlay, Share2 } from 'lucide-react'
-import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, Copy, MessageSquare, MonitorPlay, Play, Share2 } from 'lucide-react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Button, IconButton, Logo, PageLoader, Spinner } from '@/components/ui'
 import { PageScene, boardPage, boxesOf } from '@/editor/canvas/render'
@@ -23,6 +23,7 @@ const DocumentViewer = lazy(() => import('@/features/documents/DocumentViewer'))
 const EmailViewer = lazy(() => import('@/features/email/EmailViewer'))
 const ReviewButton = lazy(() => import('@/features/email/Review'))
 const SheetViewer = lazy(() => import('@/features/sheets/SheetViewer'))
+const PlayDialog = lazy(() => import('@/features/interactive/PlayDialog'))
 const Presenter = lazy(() => import('@/features/presentations/Presenter'))
 const ShareDialog = lazy(() => import('@/features/collaboration/ShareDialog').then((m) => ({ default: m.ShareDialog })))
 
@@ -91,7 +92,7 @@ function LivePage({ page, width, height, board, seen, threads, label, onOpen }: 
 export function ProjectViewer({ p, seen, notice }: { p: Shown; seen: Seen; notice?: ReactNode }) {
   const go = useNavigate(), { pathname } = useLocation()
   const me = useWorkspace((s) => s.me), mine = useLibrary((s) => s.designs.some((d) => d.id === p.id))
-  const [i, setI] = useState(0), [panel, setPanel] = useState(() => innerWidth >= 1024), [presenting, setPresenting] = useState<{ pages: PageDoc[]; width: number; height: number } | null>(null), [sharing, setSharing] = useState(false)
+  const [i, setI] = useState(0), [panel, setPanel] = useState(() => innerWidth >= 1024), [presenting, setPresenting] = useState<{ pages: PageDoc[]; width: number; height: number } | null>(null), [sharing, setSharing] = useState(false), [trying, setTrying] = useState(false)
   const box = useRef<HTMLElement>(null), [room, setRoom] = useState(() => Math.min(980, innerWidth - 32))
   const threads = useComments(p.id)
   const [book, setBook] = useState<SheetHandle | null>(null), [cell, setCell] = useState<{ sheet: string; id: string; name: string } | null>(null)
@@ -105,6 +106,7 @@ export function ProjectViewer({ p, seen, notice }: { p: Shown; seen: Seen; notic
   const jump = (t: CommentThread) => { if (c?.sheet) return book?.go(t.pageId, t.objectId); const n = pages.findIndex((x) => x.id === t.pageId); if (n >= 0) setI(n) }
   const openThread = (t: CommentThread) => { useCommentStore.setState({ active: t.id }); setPanel(true); jump(t) }
   useCommentLink(c && (!c.sheet || book) ? threads : NONE, openThread)
+  const stopTrying = useCallback(() => setTrying(false), [])
   const present = async () => { const b = p.kind === 'whiteboard' && pages[0] ? await boardPage(pages[0]) : null; setPresenting(b ? { pages: [b.page], width: b.width, height: b.height } : { pages, width: c!.width, height: c!.height }) }
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-stage">
@@ -112,11 +114,12 @@ export function ProjectViewer({ p, seen, notice }: { p: Shown; seen: Seen; notic
         <Link to="/" aria-label="CANVIO home" className="rounded-lg"><Logo compact /></Link>
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{c?.title ?? p.title} <span className="font-normal text-soft">{p.owner ? `by ${p.owner.name}, ` : ''}{atLeast(p.level, 'edit') ? 'watching' : p.level === 'comment' ? 'you can comment' : 'view only'}</span></h1>
         <PeersBar peers={seen.peers} pages={c?.sheet ? book?.sheets ?? [] : pages} named={!!c?.sheet} holder={seen.turn?.holder?.id} onGo={(id) => c?.sheet ? book?.go(id, seen.peers.find((x) => x.pageId === id)?.selected?.[0]) : setI(Math.max(0, pages.findIndex((x) => x.id === id)))} />
-        {p.kind === 'email' && mine && <Suspense><ReviewButton id={p.id} /></Suspense>}
+        {(p.kind === 'email' || p.kind === 'design') && mine && <Suspense><ReviewButton id={p.id} quiet={p.kind === 'design'} /></Suspense>}
         <IconButton icon={MessageSquare} label="Comments" active={panel} onClick={() => setPanel(!panel)} />
         {mine && <Button size="sm" className="h-9 max-sm:px-2.5" aria-label="Make a copy" onClick={() => void duplicateDesign(p.id).then((d) => d && go(designPath(d)))}><Copy size={15} /><span className="hidden md:inline">Make a copy</span></Button>}
         {mine && <Button size="sm" className="h-9 max-sm:px-2.5" aria-label="Share" onClick={() => setSharing(true)}><Share2 size={15} /><span className="hidden md:inline">Share</span></Button>}
-        {pages.length > 0 && <Button size="sm" variant="primary" className="h-9 max-sm:px-2.5" aria-label="Present" onClick={() => void present()}><MonitorPlay size={15} /><span className="hidden md:inline">Present</span></Button>}
+        {pages.length > 0 && (c?.play ? <Button size="sm" variant="primary" className="h-9 max-sm:px-2.5" aria-label="Try it" onClick={() => setTrying(true)}><Play size={15} /><span className="hidden md:inline">Try it</span></Button>
+          : <Button size="sm" variant="primary" className="h-9 max-sm:px-2.5" aria-label="Present" onClick={() => void present()}><MonitorPlay size={15} /><span className="hidden md:inline">Present</span></Button>)}
       </header>
       {(notice || (seen.link === 'offline' && c)) && <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-card px-4 py-2 text-[13px]">{notice ?? 'No connection. You see the project as it was, and it updates by itself when the connection is back.'}</div>}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -138,6 +141,7 @@ export function ProjectViewer({ p, seen, notice }: { p: Shown; seen: Seen; notic
         )}
       </div>
       {presenting && <Suspense><Presenter {...presenting} start={at} onClose={() => setPresenting(null)} /></Suspense>}
+      {trying && c && <Suspense><PlayDialog sample={{ title: c.title, pages, base: c }} onClose={stopTrying} /></Suspense>}
       {sharing && <Suspense><ShareDialog designId={p.id} onClose={() => setSharing(false)} /></Suspense>}
     </div>
   )

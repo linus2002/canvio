@@ -6,6 +6,7 @@ import { readPages, seed, writeMeta, writePages } from '../../shared/pages.mjs'
 import { cleanSheets, seedSheets, writeSheets } from '../../shared/sheets.mjs'
 import { locksFor } from './sheets.mjs'
 import { LEVELS, atLeast } from './access.mjs'
+import { REVIEWED } from './review.mjs'
 import { Refused, denied, email, id, isId, missing, num, oneOf, readJson, text } from './http.mjs'
 import { knownType, matches } from './filetypes.mjs'
 import { isShared } from './live.mjs'
@@ -25,7 +26,7 @@ export function projects({ db, routes, access, events, live, files, sign, mail, 
   const card = (p) => ({
     id: p.id, title: p.title, kind: p.kind, categoryId: p.category_id, width: p.width, height: p.height, pageCount: p.page_count, createdAt: p.created_at, updatedAt: p.updated_at, trashedAt: p.trashed_at,
     teamId: p.team_id, teamAccess: p.team_access, folderId: p.folder_id, isTemplate: !!p.is_template, thumbnail: p.thumbnail, rev: p.rev, level: p.level, expires: p.expires ?? null,
-    ...(p.kind === 'email' ? { review: db.get('SELECT state FROM project_reviews WHERE project_id = ?', p.id)?.state ?? 'none' } : {}),
+    ...(REVIEWED.includes(p.kind) ? { review: db.get('SELECT state FROM project_reviews WHERE project_id = ?', p.id)?.state ?? 'none' } : {}),
     owner: people.publicUser(p.owner_id), media: db.all('SELECT asset_id AS id FROM project_assets WHERE project_id = ?', p.id).map((a) => a.id),
     here: live.presence(p.id).map(({ userId, name, picture, color }) => ({ userId, name, picture, color })),
   })
@@ -74,15 +75,18 @@ export function projects({ db, routes, access, events, live, files, sign, mail, 
       if (by) events.record('edited', { actor: by, team: p.team_id, project: pid })
       const last = db.get('SELECT MAX(created_at) AS at FROM versions WHERE project_id = ?', pid).at ?? 0
       if (Date.now() - last > (options.autoEvery ?? AUTO_EVERY)) { keepVersion(p, 'auto', { authors: [...authors] }); authors.clear() }
+      // Designs are edited live, so every change that is kept counts as one.
+      if (p.kind === 'design' && lapse(pid)) live.toProject(pid, { type: 'review' })
       spread(pid)
     },
     idle(pid, authors) { const p = row(pid); if (p) keepVersion(p, 'auto', { authors: [...authors] }) },
   }
 
+  const lapse = (pid) => db.run("UPDATE project_reviews SET state = 'outdated' WHERE project_id = ? AND state = 'approved'", pid).changes > 0
   /** An approval is for the email as it was. Once its content is different, the approval no longer counts. */
   function outdate(p, before, after) {
     if (p.kind !== 'email' || JSON.stringify(before) === JSON.stringify(after)) return false
-    return db.run("UPDATE project_reviews SET state = 'outdated' WHERE project_id = ? AND state = 'approved'", p.id).changes > 0
+    return lapse(p.id)
   }
 
   /* Projects */

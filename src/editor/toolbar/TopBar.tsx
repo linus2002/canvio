@@ -1,5 +1,5 @@
-import { CalendarClock, ChartColumn, Check, CircleAlert, Clapperboard, CloudOff, SendToBack, CopyPlus, Download, FileDown, FilePlus2, Globe, Grid3x3, History, Keyboard, Layers, LoaderCircle, Magnet, Menu as MenuIcon, MessageSquare, MonitorPlay, MousePointerClick, Printer, Redo2, Ruler, Scaling, Share2, Trash2, Undo2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { CalendarClock, ChartColumn, Check, CircleAlert, Clapperboard, ClipboardCheck, CloudOff, SendToBack, CopyPlus, Download, FileDown, FilePlus2, Globe, Grid3x3, History, Keyboard, Layers, LoaderCircle, Magnet, Menu as MenuIcon, MessageSquare, MonitorPlay, MousePointerClick, Printer, Redo2, Ruler, Scaling, Share2, Trash2, Undo2 } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useShallow } from 'zustand/react/shallow'
 import { Button, IconButton, Logo, Menu, MenuDivider, MenuItem } from '@/components/ui'
@@ -15,6 +15,8 @@ import { makeInteractive } from '@/features/interactive/setup'
 import { PeersBar } from '@/features/online/layers'
 import { useWorkspace } from '@/stores/workspace'
 import { CreateDialog } from '@/features/projects/CreateDialog'
+
+const ReviewButton = lazy(() => import('@/features/email/Review'))
 
 export function SaveState({ status }: { status: SaveStatus }) {
   const [Icon, label] = status === 'saved' ? [Check, 'Saved'] : status === 'error' ? [CircleAlert, 'Not saved'] : status === 'offline' ? [CloudOff, 'Offline, saved here'] : [LoaderCircle, 'Saving']
@@ -68,6 +70,7 @@ export function TopBar() {
         <MenuItem icon={MonitorPlay} onSelect={present}>{plays ? 'Preview' : 'Present'}</MenuItem>
         {plays && designId && <MenuItem icon={Globe} onSelect={publish}>Publish</MenuItem>}
         {plays && online && <MenuItem icon={ChartColumn} onSelect={() => { editor().flush(); void go(`/interactive/${designId}/results`) }}>Answers and visits</MenuItem>}
+        {kind === 'design' && online && <MenuItem icon={ClipboardCheck} onSelect={() => useEditor.setState({ dialog: 'review' })}>Review</MenuItem>}
         {kind === 'design' && !plays && <MenuItem icon={MousePointerClick} onSelect={makeInteractive}>Make interactive</MenuItem>}
         <MenuItem icon={MessageSquare} onSelect={() => toggleInspector('comments')}>Comments</MenuItem>
         {account && <MenuItem icon={History} onSelect={() => { editor().flush(); open('history') }}>History</MenuItem>}
@@ -88,6 +91,7 @@ export function TopBar() {
       <SaveState status={status} />
       <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
         {peers.length > 0 && <PeersBar peers={peers} pages={useEditor.getState().pages} onGo={(p) => editor().goToPage(p)} />}
+        {kind === 'design' && online && designId && <Suspense><span className="hidden sm:inline-flex"><ReviewButton id={designId} quiet before={async () => editorOrNull()?.flush()} /></span></Suspense>}
         <IconButton icon={Layers} label="Layers" active={inspector === 'layers'} onClick={() => toggleInspector('layers')} />
         <IconButton icon={MessageSquare} label="Comments" className="hidden sm:inline-flex" active={inspector === 'comments'} onClick={() => toggleInspector('comments')} />
         {!board && <Button variant="ghost" size="sm" icon={Scaling} className="hidden h-9 lg:inline-flex" onClick={size}>Resize</Button>}

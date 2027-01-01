@@ -196,7 +196,7 @@ shared/sheets.mjs            how a spreadsheet becomes a shared document, used b
 shared/pages.mjs             how a design becomes a shared document, used by both sides
 server/collab.mjs            simple relay without accounts
 server/social/               planning and sending posts, one file per platform
-server/email/                sending services, link check and review of emails
+server/email/                sending services and link check
 server/print/                groundwork for print companies
 shared/social.mjs            what each platform accepts, used by both sides
 server/library/              outside libraries and the shared collection: keys, licences, limits

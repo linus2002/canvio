@@ -74,7 +74,7 @@ Plain Node: no framework, and `ws` and `yjs` as its only packages.
 
 | File in `server/email` | Does |
 | --- | --- |
-| `index.mjs` | Routes and their rules, and the review of an email |
+| `index.mjs` | Routes and their rules. The review is in `server/workspace/review.mjs`, which designs use too |
 | `providers.mjs` | One object per sending service |
 | `links.mjs` | Opens the links of an email, on public addresses only |
 

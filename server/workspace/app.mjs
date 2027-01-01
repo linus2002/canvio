@@ -8,6 +8,7 @@ import { ai } from './ai.mjs'
 import { comments } from './comments.mjs'
 import { sheetRoutes } from './sheets.mjs'
 import { email } from '../email/index.mjs'
+import { reviews } from './review.mjs'
 import { play } from '../play/index.mjs'
 import { printShop } from '../print/index.mjs'
 import { openDatabase } from './db.mjs'
@@ -82,6 +83,7 @@ export function createWorkspace({ dir, env = {}, options = {}, log = logger({ le
   comments({ ...shared, people })
   sheetRoutes({ ...shared, people })
   const social = socialPosts({ ...shared, people, projects, secret, publicOrigin })
+  reviews({ ...shared, people, projects })
   email({ ...shared, people, projects, secret })
   printShop({ ...shared, secret })
   const pages = play({ ...shared, people, secret, publicOrigin })

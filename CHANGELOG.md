@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0: Interactive
 
 ### Added
 - Interactive projects (`/interactive`): presentations, infographics and stories that people click through. Any design can become one with **File menu > Make interactive**.
@@ -15,6 +15,8 @@
 - A question that asks for files, and a ready-made start for a form in steps.
 - 13 interactive templates, one for each kind from business presentations to marketing. Try one before using it, search them, and keep favourites.
 - Pictures of their own for the quiz, form and lesson starts.
+- Review of designs and interactive projects, as emails already had: ask people to look, and they approve or ask for changes. A later change takes the approval back. Publishing does not wait for it.
+- People who may only look at or comment on an interactive project can try it, instead of seeing still pages.
 
 ### Changed
 - The database gains the tables for published pages and their answers (step 9). Make a backup before updating, as always.

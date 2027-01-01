@@ -39,7 +39,7 @@ function Player({ show, files, screen, start, turn }: { show: Show; files: Recor
 }
 
 /** Something to try that is not open in the editor. */
-export interface Sample { title: string; pages: PageDoc[]; base: { width: number; height: number; play?: PlaySpec }; onUse: () => void }
+export interface Sample { title: string; pages: PageDoc[]; base: { width: number; height: number; play?: PlaySpec }; /** Without this there is nothing to use: somebody is only looking. */ onUse?: () => void }
 
 export default function PlayDialog({ onClose, sample }: { onClose: () => void; sample?: Sample }) {
   const [{ title, pages, pageId, base }] = useState(() => (sample ? { ...sample, pageId: null } : useEditor.getState())), [screen, setScreen] = useState<Screen>('desktop'), [busy, setBusy] = useState(''), [done, setDone] = useState(0), [bad, setBad] = useState<string | null>(null)
@@ -81,7 +81,7 @@ export default function PlayDialog({ onClose, sample }: { onClose: () => void; s
         <IconButton icon={RotateCcw} label="Start again" disabled={!work} onClick={() => setFrom((f) => ({ start: undefined, turn: f.turn + 1 }))} />
         {here && !here.popup && <IconButton icon={MapPin} label="Start from the page you are on" disabled={!work} className="hidden sm:inline-grid" onClick={() => setFrom((f) => ({ start: pageId!, turn: f.turn + 1 }))} />}
         <IconButton icon={Expand} label="Full screen" className="hidden sm:inline-grid" onClick={() => void dialog.current!.requestFullscreen?.().catch(() => toast('This browser cannot fill the screen', 'error'))} />
-        {sample ? <Button size="sm" variant="primary" className="h-9" onClick={sample.onUse}>Use<span className="-ml-0.5 hidden sm:inline">this template</span></Button> : <>
+        {sample ? sample.onUse && <Button size="sm" variant="primary" className="h-9" onClick={sample.onUse}>Use<span className="-ml-0.5 hidden sm:inline">this template</span></Button> : <>
         <Menu width={270} trigger={({ open: o, toggle }) => <Button size="sm" className="h-9" icon={Download} aria-label="Download" aria-expanded={o} disabled={!work || !!busy} onClick={toggle}><span className="hidden sm:inline">Download</span></Button>}>
           <MenuItem icon={Download} onSelect={() => void save('html')}>{`One web page (.html${work ? `, ${formatBytes(Math.round(weight * 1.34))}` : ''})`}</MenuItem>
           <MenuItem icon={Link} onSelect={() => void save('zip')}>{`For a website (.zip${work ? `, ${formatBytes(weight)}` : ''})`}</MenuItem>

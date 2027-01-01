@@ -62,7 +62,7 @@ Protection is about who may change cells, not who may see them. Everyone who can
 | Who may use a service | Only its owner, or the team it belongs to. Checked on each request | `email-server.test.ts`, `email-team` |
 | What goes to a service | The server refuses HTML with scripts, frames, forms or event handlers | `email-server.test.ts` |
 | Link check | Public addresses on ports 80 and 443 only, checked again at each redirect, so it cannot be used to look into your network | `email-server.test.ts`, `email-team` |
-| Review | Only people who may comment on the email can answer, not the one who asked while someone else can. A change takes an approval back | `email-server.test.ts`, `email-team` |
+| Review | Emails and designs. Only people who may comment can answer, not the one who asked while someone else can. A change takes an approval back | `email-server.test.ts`, `email-team`, `play-review` |
 
 ## Print
 

@@ -26,7 +26,7 @@ It runs with write-ahead logging, foreign keys on, `synchronous = NORMAL` and a 
 | `notifications`, `activity` | Notices and history | notices: user |
 | `audit` | Sign-ins, permission changes, removals, refused requests | |
 | `sheet_changes` | Who changed which cell of a spreadsheet, from what to what. The latest 5,000 per project | project |
-| `project_reviews` | Who asked for the review of an email, who was asked, and the answer | project |
+| `project_reviews` | Who asked for the review of an email or a design, who was asked, and the answer | project |
 | `email_services` | Connected sending services. Their keys are encrypted | user or team |
 | `print_orders` | Prices and orders at a print company. Empty until a company is connected. Addresses are encrypted | user |
 | `plays` | The page of an interactive project: address, access, settings and the published pages, compressed | project |

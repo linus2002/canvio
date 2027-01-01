@@ -8,6 +8,7 @@ import { api, atLeast } from '@/services/workspace/api'
 import { editorOrNull } from '@/editor/canvas/EditorController'
 import { useEditor } from '@/stores/editor'
 import { useLibrary } from '@/stores/library'
+import { REVIEW } from '@/features/email/reviewState'
 import { askConfirm, toast } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
 import type { DesignMeta } from '@/types'
@@ -52,6 +53,7 @@ function There({ p, d, title, set }: { p: PlayCard; d: DesignMeta; title: string
 function Settings({ p, d, set }: { p: PlayCard | null; d: DesignMeta; set: (p: PlayCard) => void }) {
   const { pages, title } = useEditor(), had = p ? wishesOf(p) : DEFAULTS, [w, setW] = useState<Wishes>(had), [doing, setDoing] = useState(''), [bad, setBad] = useState(''), stop = useRef<AbortController | null>(null), stamp = useMemo(() => stampNow(), [p]) // eslint-disable-line react-hooks/exhaustive-deps
   const put = (x: Partial<Wishes>) => { setW((o) => ({ ...o, ...x })); setBad('') }, asks = questionsIn(pages).length, ends = pages.some((x) => x.objects.some((o) => blockOf(o)?.kind === 'finish')), open = openEnds(pages).length
+  const state = useLibrary((s) => s.designs.find((x) => x.id === d.id)?.online?.review) ?? 'none'
   const changed = !p || p.stamp !== stamp, dirty = !same(w, had)
   useEffect(() => () => stop.current?.abort(), [])
   const ready = (): boolean => { if (w.mode !== 'password' || w.password || p?.hasPassword) return true; setBad('Choose a password first.'); document.getElementById('play-password')?.focus(); return false }
@@ -73,6 +75,7 @@ function Settings({ p, d, set }: { p: PlayCard | null; d: DesignMeta; set: (p: P
   return (
     <>
       {p && <There p={p} d={d} title={title} set={(x) => { set(x) }} />}
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-soft"><span className={cx('rounded-full px-2.5 py-0.5 font-medium', REVIEW[state].tone)}>{REVIEW[state].name}</span><button type="button" className="rounded font-medium text-brand-deep hover:underline" onClick={() => useEditor.setState({ dialog: 'review' })}>{state === 'none' ? 'Ask someone to look first' : 'Open the review'}</button></p>
       <fieldset disabled={!!doing} className="space-y-6">
         <section><h3 className="mb-2 font-medium" id="play-who">Who can open it</h3>
           <div role="radiogroup" aria-labelledby="play-who" className="grid gap-2 sm:grid-cols-2">{MODES.map((m) => (

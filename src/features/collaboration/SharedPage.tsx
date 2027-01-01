@@ -1,5 +1,5 @@
-import { ChevronLeft, ChevronRight, Copy, MonitorPlay } from 'lucide-react'
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight, Copy, MonitorPlay, Play } from 'lucide-react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { useShallow } from 'zustand/react/shallow'
 import { Button, IconButton, Logo, PageLoader } from '@/components/ui'
@@ -13,7 +13,7 @@ import { api, setLinkInUse, type ProjectCard } from '@/services/workspace/api'
 import { useWorkspace } from '@/stores/workspace'
 import { errorMessage } from '@/utils'
 import { duplicateDesign, loadContent, useLibrary } from '@/stores/library'
-import type { DocumentDoc, EmailDoc, PageDoc, VideoDoc, WorkbookDoc } from '@/types'
+import type { DocumentDoc, EmailDoc, PageDoc, PlaySpec, VideoDoc, WorkbookDoc } from '@/types'
 import { designPath } from '@/features/projects/actions'
 import { CommentsPanel } from './CommentsPanel'
 
@@ -21,6 +21,7 @@ const VideoViewer = lazy(() => import('@/features/video/Preview').then((m) => ({
 const DocumentViewer = lazy(() => import('@/features/documents/DocumentViewer'))
 const EmailViewer = lazy(() => import('@/features/email/EmailViewer'))
 const SheetViewer = lazy(() => import('@/features/sheets/SheetViewer'))
+const PlayDialog = lazy(() => import('@/features/interactive/PlayDialog'))
 const Presenter = lazy(() => import('@/features/presentations/Presenter'))
 
 const Dead = ({ text }: { text: string }) => {
@@ -78,6 +79,8 @@ function LocalShared({ token }: { token: string }) {
   const [i, setI] = useState(0)
   const [src, setSrc] = useState<string>()
   const [presenting, setPresenting] = useState(false)
+  const [play, setPlay] = useState<PlaySpec>()
+  const stop = useCallback(() => setPresenting(false), [])
   useTitle(design?.title ?? 'Shared design')
   const id = design?.id
   useEffect(() => {
@@ -92,6 +95,7 @@ function LocalShared({ token }: { token: string }) {
       setText(c?.document)
       setSheet(c?.sheet)
       setMail(c?.email)
+      setPlay(c?.play)
       setSize(board ?? d)
       setPages(board ? [board.page] : c?.pages ?? [])
     })()
@@ -120,7 +124,7 @@ function LocalShared({ token }: { token: string }) {
         <Link to="/" aria-label="CANVIO home"><Logo compact /></Link>
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{design.title} <span className="font-normal text-soft">by {design.owner}, {access === 'view' ? 'view only' : 'you can comment'}</span></h1>
         <Button size="sm" icon={Copy} onClick={() => void duplicateDesign(design.id, undefined, { shares: [], collaborators: [] }).then((d) => d && go(designPath(d)))}>Make a copy</Button>
-        {!video && !text && !sheet && !mail && <Button size="sm" variant="primary" icon={MonitorPlay} onClick={() => setPresenting(true)}>Present</Button>}
+        {!video && !text && !sheet && !mail && <Button size="sm" variant="primary" icon={play ? Play : MonitorPlay} onClick={() => setPresenting(true)}>{play ? 'Try it' : 'Present'}</Button>}
       </header>
       <div className="flex flex-1 flex-col lg:flex-row">
         <main className="flex min-h-[50dvh] flex-1 flex-col items-center justify-center gap-4 p-4 sm:p-6">
@@ -133,7 +137,7 @@ function LocalShared({ token }: { token: string }) {
         </main>
         {page && <aside className="w-full border-line bg-card p-4 lg:w-80 lg:border-l"><h2 className="mb-3 font-medium">Comments</h2><CommentsPanel designId={design.id} pages={pages} pageId={page.id} readOnly={access === 'view'} onJump={(t) => setI(Math.max(0, pages.findIndex((p) => p.id === t.pageId)))} /></aside>}
       </div>
-      {presenting && <Suspense><Presenter pages={pages} width={size.width} height={size.height} start={i} onClose={() => setPresenting(false)} /></Suspense>}
+      {presenting && <Suspense>{play ? <PlayDialog sample={{ title: design.title, pages, base: { ...size, play } }} onClose={stop} /> : <Presenter pages={pages} width={size.width} height={size.height} start={i} onClose={stop} />}</Suspense>}
     </div>
   )
 }

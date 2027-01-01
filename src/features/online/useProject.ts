@@ -6,7 +6,7 @@ import { api } from '@/services/workspace/api'
 import type { Peer } from '@/stores/editor'
 import { loadContent } from '@/stores/library'
 import { toast } from '@/stores/ui'
-import type { DesignContent, DocumentDoc, EmailDoc, OnlineLevel, PageDoc, PrintSpec, ProjectKind, PublicUser, VideoDoc, WorkbookDoc } from '@/types'
+import type { DesignContent, DocumentDoc, EmailDoc, OnlineLevel, PageDoc, PlaySpec, PrintSpec, ProjectKind, PublicUser, VideoDoc, WorkbookDoc } from '@/types'
 import { debounce } from '@/utils'
 import { setLevel } from './live'
 import { dropCopy, find, getFiles, isLiveKind, revs } from './projects'
@@ -16,7 +16,7 @@ import { sendWaiting, useWhole } from './whole'
 /** What a viewer needs to know about a project. Guests do not have it in their library. */
 export interface Shown { id: string; title: string; kind: ProjectKind; width: number; height: number; level: OnlineLevel; owner: PublicUser | null }
 export interface Seen {
-  content: { pages: PageDoc[]; video?: VideoDoc; document?: DocumentDoc; /** Whole, or the shared document itself, which goes on changing. */ sheet?: WorkbookDoc | Y.Doc; email?: EmailDoc; print?: PrintSpec; title: string; width: number; height: number } | null
+  content: { pages: PageDoc[]; video?: VideoDoc; document?: DocumentDoc; /** Whole, or the shared document itself, which goes on changing. */ sheet?: WorkbookDoc | Y.Doc; email?: EmailDoc; print?: PrintSpec; play?: PlaySpec; title: string; width: number; height: number } | null
   peers: Peer[]
   link: 'joining' | 'live' | 'offline'
   /** Documents and videos only. */
@@ -46,7 +46,7 @@ export function useProject(p: Shown, edit: boolean): Seen {
     const read = async () => {
       const c = find(id) ? await loadContent(id) : (await api<{ content: DesignContent }>('GET', `/projects/${id}/content`)).content
       if (!find(id)) await files()
-      if (c) put({ content: { ...size(), pages: c.pages ?? [], video: c.video, document: c.document, sheet: c.sheet, email: c.email, print: c.print } })
+      if (c) put({ content: { ...size(), pages: c.pages ?? [], video: c.video, document: c.document, sheet: c.sheet, email: c.email, print: c.print, play: c.play } })
     }
     /** Work from a time without connection goes out first. If someone else has the turn by now, it is kept beside theirs. */
     const waiting = async (yours: boolean) => { if (edit) await sendWaiting(id).catch(() => undefined); if (!yours) readSoon() }

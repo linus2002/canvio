@@ -114,7 +114,7 @@ interface EditorState extends ViewPrefs {
   panel: PanelId | null
   inspector: InspectorId | null
   fullscreen: boolean
-  dialog: 'export' | 'resize' | 'resizePage' | 'share' | 'shortcuts' | 'crop' | 'cutout' | 'transfer' | 'history' | 'print' | 'play' | 'publish' | null
+  dialog: 'export' | 'resize' | 'resizePage' | 'share' | 'shortcuts' | 'crop' | 'cutout' | 'transfer' | 'history' | 'print' | 'play' | 'publish' | 'review' | null
   presenting: boolean
   /** The moment of the animation that is shown, or null for the page as designed. */
   time: number | null

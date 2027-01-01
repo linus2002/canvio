@@ -114,6 +114,18 @@ const steps = {
     await ben.getByRole('button', { name: 'Comments' }).click(); await ben.getByLabel('Add a comment').fill('Looks good'); await ben.getByRole('button', { name: 'Comment', exact: true }).click()
     await ana.getByRole('button', { name: 'Comments' }).click(); await ana.locator('li[data-thread]', { hasText: 'Looks good' }).waitFor()
   },
+  // Made in the team, so it is online already.
+  'publish a form and get an answer': async () => {
+    await ana.goto(`${BASE}/interactive`); await ana.getByRole('region', { name: 'Templates' }).getByRole('listitem').first().waitFor(); await ana.getByRole('button', { name: /^Form/ }).click(); await ana.waitForURL(/\/design\//); await ana.locator('[data-status="saved"]').first().waitFor()
+    await ana.getByRole('banner').getByRole('button', { name: 'Publish' }).click(); const d = ana.getByRole('dialog', { name: 'Publish' }); await d.getByText('Anyone with the link').waitFor({ timeout: 30000 })
+    await d.getByRole('button', { name: 'Publish', exact: true }).click(); await d.getByText('Your page is online').waitFor({ timeout: 60000 })
+    const guest = await visitor('Guest'), q = guest.locator('.q'), next = () => guest.getByRole('button', { name: 'Next page' }).click()
+    await guest.goto(await d.getByLabel('Address of the page').inputValue()); await guest.getByRole('button', { name: 'Sign up' }).click()
+    await guest.getByRole('textbox', { name: /your name/ }).fill('Zoe'); await guest.getByRole('textbox', { name: /email address/ }).fill('zoe@example.com'); await next()
+    await q.getByText('No, not this time').click(); await next(); await guest.getByRole('button', { name: 'Send', exact: true }).click(); await guest.getByText(/Your reference is/).filter({ visible: true }).first().waitFor()
+    await guest.context().close(); await ana.goto(`${BASE}/interactive`); await ana.getByRole('region', { name: 'Results' }).getByText('1 answer').waitFor()
+    await ana.goto(url)
+  },
   'use AI': async () => {
     await tool(ana, 'Apps'); await ana.getByRole('button', { name: /^AI assistant/ }).click(); await ana.getByLabel('What do you need?').fill('A headline'); await ana.getByRole('button', { name: 'Write text' }).click()
     await ana.getByText('1 of 100 requests used').waitFor(); await openLayers(ana); await until(async () => (await layers(ana).count()) === 5, 'the text is on the page')

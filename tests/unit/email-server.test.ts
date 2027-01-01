@@ -171,7 +171,18 @@ describe('approval of an email', () => {
     await act(ann, id, { action: 'ask', reviewers: [bob.me.id] })
     expect((await act(bob, id, { action: 'changes', rev: (await bob.get(`/projects/${id}`)).body.rev, text: 'Say when' })).body.state).toBe('changes')
     expect((await eve.get(`/projects/${id}/review`)).status).toBe(404)
-    expect((await ann.get(`/projects/${await ann.project()}/review`)).status).toBe(409) // designs have none
+    expect((await ann.get(`/projects/${await ann.project({ kind: 'document', content: { pages: [], document: { type: 'doc' } } })}/review`)).status).toBe(409) // documents have none
+  })
+  it('works for designs too, where every live change counts', async () => {
+    const bob = await Person.join(at, 'Bob'), team = await ann.team(); await ann.bring(team, bob, 'commenter')
+    const id = await ann.project({ teamId: team }); await act(ann, id, { action: 'ask', reviewers: [bob.me.id] })
+    const seen = await state(bob, id); expect(seen).toMatchObject({ state: 'waiting', canDecide: true })
+    expect((await act(bob, id, { action: 'approve', rev: seen.rev - 1 })).body).toMatchObject({ code: 'changed', error: expect.stringContaining('This project was changed') })
+    expect((await act(bob, id, { action: 'approve', rev: seen.rev })).body.state).toBe('approved')
+    const tab = ann.live(id); await tab.ready(); await new Promise((ok) => setTimeout(ok, 1000)); expect((await state(ann, id)).state).toBe('approved') // only opened
+    tab.doc.transact(() => { tab.doc.getMap('meta').set('title', 'Another name') })
+    await until(async () => (await state(ann, id)).state === 'outdated', 'the approval lapses'); expect((await bob.get(`/projects/${id}`)).body.review).toBe('outdated')
+    tab.leave()
   })
   it('lets someone who works alone approve their own', async () => {
     const id = await emailOf(ann), { rev } = (await ann.get(`/projects/${id}`)).body

@@ -59,6 +59,12 @@ Publishing, settings and deleting answers need full access to the project. Readi
 
 Other people can only reach the page when CANVIO runs at a public address, see [DEPLOYMENT.md](DEPLOYMENT.md).
 
+## Review
+
+An online project can be sent to people for review, from **File menu > Review** or from the Publish window. Whoever may comment on it can try it and approve it or ask for changes. Who asked cannot approve it while there is someone else who can. Any change to the project takes an approval back. The Publish window shows the state, but publishing does not wait for an approval.
+
+People who may only look or comment get the same player with **Try it**, both in the project and behind a share link. What they fill in there is not sent.
+
 ## Answers
 
 - The server marks them. It builds the questions from what was published and does not believe points, or a missing required answer, that a browser sends.
