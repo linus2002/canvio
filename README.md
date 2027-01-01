@@ -12,6 +12,7 @@ A creative suite that runs in the browser. Projects and files are saved in the b
 | Document | `/document/:id` | PDF, DOCX, HTML |
 | Spreadsheet | `/sheet/:id`, all of them at `/sheets` | XLSX, CSV, PDF, PNG, web table |
 | Email | `/email/:id`, all of them at `/emails` | HTML, ZIP with pictures, test message (EML), pictures |
+| Print | `/design/:id`, all products at `/print` | Print-ready PDF in inks, PNG, JPG, SVG, package for the print shop |
 
 Every project can also be saved as a `.canvio` file that includes its media and fonts.
 
@@ -57,6 +58,7 @@ On phones and tablets you can open, view, comment and make simple edits. Use a c
 | [SECURITY.md](docs/SECURITY.md) | Protections, limits, what you must take care of |
 | [SHEETS.md](docs/SHEETS.md) | How spreadsheets work, functions, Excel files, limits |
 | [EMAIL.md](docs/EMAIL.md) | How emails are made, fields, sending services, what mailboxes do with them |
+| [PRINT.md](docs/PRINT.md) | Print products, colours, the check, print files and their limits |
 | [SOCIAL.md](docs/SOCIAL.md) | Connecting social platforms, what works where, how posts are sent |
 | [STORAGE.md](docs/STORAGE.md) | Where files are kept, uploads, clean-up |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Installing, updating, going back, watching |
@@ -75,6 +77,7 @@ These need a service that you choose and host. The app says so where it matters.
 | Notices by email | Invitations and notices appear in CANVIO, and invitation links can be copied | `CANVIO_MAIL_URL` |
 | Google and other sign-in | Email and password | Your own client ID and secret |
 | Mailchimp, Brevo, SendGrid | Designing, checking and downloading emails. Saving templates and sending tests is only tested against stand-ins | An account there and its API key, see [EMAIL.md](docs/EMAIL.md#sending-services) |
+| Ordering prints | Designing, checking and downloading print files. There is no ordering | A print company, see [PRINT.md](docs/PRINT.md#print-companies) |
 | Browser push notices | Notices appear while CANVIO is open | A push service |
 | Team billing | The owner can keep billing details. Nothing is charged | A payment provider |
 | AI text, images and busy-background removal | Off. Plain backgrounds can be removed without it | `CANVIO_AI_URL`, see [API.md](docs/API.md#ai-service) |
@@ -171,6 +174,7 @@ src/features/video/          Video Studio
 src/features/documents/      Document Studio
 src/features/sheets/         Sheets: engine, grid, charts, files, templates
 src/features/email/          Email Studio: blocks, templates, checks, downloads
+src/features/print/          Print: products, colours, check, previews, PDF
 src/features/transfer/       sending elements and pages to another project
 src/features/discover/       Elements library: search, suggestions, sources, saved lists, credits
 src/features/library-admin/  looking after the shared collection
@@ -190,6 +194,7 @@ shared/pages.mjs             how a design becomes a shared document, used by bot
 server/collab.mjs            simple relay without accounts
 server/social/               planning and sending posts, one file per platform
 server/email/                sending services, link check and review of emails
+server/print/                groundwork for print companies
 shared/social.mjs            what each platform accepts, used by both sides
 server/library/              outside libraries and the shared collection: keys, licences, limits
 shared/words.mjs             related words for search

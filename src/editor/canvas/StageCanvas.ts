@@ -207,12 +207,12 @@ export class StageCanvas extends Canvas {
     ctx.restore()
     if (p.margin) this.dashed(ctx, inner(p.margin), LINE_COLORS.margin, [3, 3])
     if (p.safe) this.dashed(ctx, inner(p.safe), LINE_COLORS.safe, [6, 4])
-    if (p.trim) this.dashed(ctx, [x, y, w, h], LINE_COLORS.trim, [])
+    // The cut is dark with a light edge, so it shows on any artwork and in both themes.
+    if (p.trim) { ctx.save(); ctx.lineWidth = 3; this.dashed(ctx, [x, y, w, h], 'rgba(255,255,255,0.75)', []); ctx.restore(); this.dashed(ctx, [x, y, w, h], LINE_COLORS.trim, []) }
     if (p.showBleed && p.bleed > 0) this.dashed(ctx, this.paperRect(), LINE_COLORS.bleed, [])
     if (p.marks) {
       const k = p.marks.mm * zoom, W = w / k, H = h / k, bleed = p.bleed / p.marks.mm
       ctx.save()
-      ctx.strokeStyle = LINE_COLORS.trim
       ctx.beginPath()
       if (p.marks.crop) for (const [x1, y1, x2, y2] of cropMarks(W, H, bleed)) { ctx.moveTo(x + x1 * k, y + y1 * k); ctx.lineTo(x + x2 * k, y + y2 * k) }
       if (p.marks.registration) for (const [cx, cy] of targets(W, H, bleed)) {
@@ -220,7 +220,8 @@ export class StageCanvas extends Canvas {
         ctx.moveTo(px + 1.5 * k, py); ctx.arc(px, py, 1.5 * k, 0, Math.PI * 2)
         ctx.moveTo(px - 2.5 * k, py); ctx.lineTo(px + 2.5 * k, py); ctx.moveTo(px, py - 2.5 * k); ctx.lineTo(px, py + 2.5 * k)
       }
-      ctx.stroke()
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.stroke()
+      ctx.lineWidth = 1; ctx.strokeStyle = LINE_COLORS.trim; ctx.stroke()
       ctx.restore()
     }
     ctx.save()

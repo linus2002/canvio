@@ -238,8 +238,10 @@ class Maker {
 
   private draw(rec: Recorder, o: FabricObject, at: { canvas: StaticCanvas; size: Size; number: number }): void {
     if (!o.visible || o.opacity <= 0 || o.excludeFromExport) return
-    const whole = () => { if (o.shadow) this.shadow(rec, o, at); this.shape(rec, o, at) }
-    if (o.opacity < 1) rec.faded(o.opacity, whole); else whole()
+    // The shadow is faded on its own, so it shows through a see-through element as it does on the screen.
+    const fade = (draw: () => void) => { if (o.opacity < 1) rec.faded(o.opacity, draw); else draw() }
+    if (o.shadow) fade(() => this.shadow(rec, o, at))
+    fade(() => this.shape(rec, o, at))
   }
 
   private shape(rec: Recorder, o: FabricObject, at: { canvas: StaticCanvas; size: Size; number: number }): void {

@@ -40,7 +40,7 @@ const SECTIONS: { id: SectionId; name: string; icon: IconType; empty: [string, s
   { id: 'trash', name: 'Trash', icon: Trash2, empty: ['The trash is empty', 'Files you remove wait here until you delete them for good.'] },
 ]
 const SORTS: [SortKey, string][] = [['date', 'Upload date'], ['name', 'Name'], ['type', 'File type'], ['size', 'File size'], ['used', 'Last used']]
-const TYPES: [Query['type'], string][] = [['', 'Any type'], ['image', 'Pictures'], ['svg', 'SVG'], ['gif', 'GIF'], ['video', 'Video'], ['audio', 'Audio'], ['pdf', 'PDF'], ['docx', 'Word'], ['pptx', 'PowerPoint'], ['font', 'Fonts']]
+const TYPES: [Query['type'], string][] = [['', 'Any type'], ['image', 'Pictures'], ['svg', 'SVG'], ['gif', 'GIF'], ['video', 'Video'], ['audio', 'Audio'], ['pdf', 'PDF'], ['docx', 'Word'], ['pptx', 'PowerPoint'], ['font', 'Fonts'], ['icc', 'Colour profiles']]
 const DATES: [DateBand, string][] = [['', 'Any date'], ['day', 'Last 24 hours'], ['week', 'Last 7 days'], ['month', 'Last 30 days'], ['year', 'Last year']]
 const SIZES: [SizeBand, string][] = [['', 'Any size'], ['small', 'Under 1 MB'], ['medium', '1 to 10 MB'], ['large', 'Over 10 MB']]
 

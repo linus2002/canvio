@@ -26,6 +26,7 @@ const RULES: Record<string, { type: AssetType; max: number; ext: string[] }> = {
   'font/otf': { type: 'font', max: 10 * MB, ext: ['otf'] },
   'font/woff': { type: 'font', max: 10 * MB, ext: ['woff'] },
   'font/woff2': { type: 'font', max: 10 * MB, ext: ['woff2'] },
+  'application/vnd.iccprofile': { type: 'icc', max: 10 * MB, ext: ['icc', 'icm'] },
 }
 
 export const MEDIA_ACCEPT = '.png,.jpg,.jpeg,.svg,.gif,.webp,.mp4,.webm,.pdf,.mp3,.wav,.m4a'
@@ -34,6 +35,7 @@ export const LIBRARY_ACCEPT = Object.values(RULES).flatMap((r) => r.ext.map((e) 
 export const extensionOf = (a: Pick<Asset, 'mime'>): string => RULES[a.mime]?.ext[0] ?? ''
 export const isPicture = (a: Pick<Asset, 'type'>): boolean => a.type === 'image' || a.type === 'svg' || a.type === 'gif'
 export const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.svg,.gif,.webp'
+export const PROFILE_ACCEPT = '.icc,.icm'
 export const FONT_ACCEPT = '.ttf,.otf,.woff,.woff2'
 
 /** File signatures, so a renamed file is caught before it reaches the library. */
@@ -53,6 +55,7 @@ async function signatureMatches(file: Blob, type: AssetType, mime: string): Prom
     case 'font/ttf': case 'font/otf': return ascii.startsWith('OTTO') || ascii.startsWith('true') || (b[0] === 0 && b[1] === 1 && b[2] === 0 && b[3] === 0)
     case 'font/woff': return ascii.startsWith('wOFF')
     case 'font/woff2': return ascii.startsWith('wOF2')
+    case 'application/vnd.iccprofile': return (await file.slice(36, 40).text()) === 'acsp'
   }
   if (type === 'docx' || type === 'pptx') return ascii.startsWith('PK')
   return type !== 'svg' || /<svg[\s>]/i.test(await file.slice(0, 4096).text())
@@ -155,6 +158,8 @@ async function prepare(file: Blob, name: string, type: AssetType, mime: string):
   if (type === 'video' || type === 'audio') return { ...base, ...(await probeMedia(blob, type)), blob }
   if (type === 'pdf') return { ...base, ...(await pdfFacts(blob)), blob }
   if (type === 'docx' || type === 'pptx') return { ...base, ...(await officeFacts(blob, type)), blob }
+  // Opened by the same engine that will print with it, so a profile in the library always works. Its own name is kept as the description.
+  if (type === 'icc') return { ...base, description: await (await import('@/features/print/color')).testProfile(new Uint8Array(await blob.arrayBuffer())), blob }
   // The browser has the last word on whether a font works. A font that says little about itself is still fine.
   const font = await fontFacts(new Uint8Array(await file.arrayBuffer())).catch(() => undefined)
   return { ...base, family: familyFromFile(name), ...(font ? { font } : {}), blob }

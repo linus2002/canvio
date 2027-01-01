@@ -88,7 +88,7 @@ function Workspace({ design, onMissing }: { design: DesignMeta; onMissing: () =>
   useTitle(title || design.title)
   useShortcuts()
   useEffect(() => holdProject(id), [id])
-  useEffect(() => joinWorkspace({ label: 'Add to design', accepts: (a) => !['audio', 'font', 'docx'].includes(a.type), insert: (l) => placeAssets(l), found: placeInDesign }), [])
+  useEffect(() => joinWorkspace({ label: 'Add to design', accepts: (a) => !['audio', 'font', 'docx', 'icc'].includes(a.type), insert: (l) => placeAssets(l), found: placeInDesign }), [])
   return (
     <div className="flex h-dvh flex-col overflow-hidden overscroll-none">
       <TopBar />

@@ -1,4 +1,4 @@
-import { FileUp, Search } from 'lucide-react'
+import { FileUp, Printer, Search } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button, Modal, NumberField, Segmented } from '@/components/ui'
@@ -63,6 +63,11 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
             <div className="my-3"><Segmented label="Unit" value={unit} onChange={change} options={(['px', 'in', 'cm', 'mm'] as const).map((u) => ({ value: u, label: u }))} /></div>
             {!valid && <p className="mb-3 text-xs text-danger">Each side must be between {MIN_SIZE} and {MAX_SIZE} pixels. This is {px(w)} × {px(h)}.</p>}
             <Button variant="primary" className="w-full" disabled={!valid} onClick={() => void startBlank(go, 'custom', { width: px(w), height: px(h) })}>Create blank</Button>
+          </section>
+          <section>
+            <h3 className="mb-1 font-medium">For paper</h3>
+            <p className="mb-3 text-[13px] text-soft">25 products in real paper sizes, with bleed and printing inks.</p>
+            <Button icon={Printer} className="w-full" onClick={() => { onClose(); void go('/print') }}>Choose a print product</Button>
           </section>
           <section>
             <h3 className="mb-1 font-medium">Open a file</h3>

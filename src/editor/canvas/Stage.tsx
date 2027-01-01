@@ -1,5 +1,5 @@
 import type { Point } from 'fabric'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Spinner } from '@/components/ui'
 import { DRAG_TYPE, insert, type Insert } from '@/editor/elements/insert'
@@ -75,13 +75,15 @@ function Pins({ designId }: { designId: string }) {
 }
 const NONE: CommentThread[] = []
 
+const RulerGuides = lazy(() => import('@/features/print/RulerGuides').then((m) => ({ default: m.RulerGuides })))
+
 /** A design that goes online is opened afresh. What was open around it, such as the share dialog, stays. */
 let around: { id: string; at: number; dialog: 'share' | 'history' | null; inspector: InspectorId | null; panel: PanelId | null; pageId: string } | null = null
 
 export function Stage({ designId, onMissing }: { designId: string; onMissing: () => void }) {
   const host = useRef<HTMLDivElement>(null)
   const loading = useEditor((s) => s.loading)
-  const rulers = useEditor((s) => s.rulers)
+  const rulers = useEditor((s) => s.rulers), paper = useEditor((s) => !!s.base.print)
   const overview = useEditor((s) => s.overview)
   const joining = useEditor((s) => s.link === 'joining')
   const [over, setOver] = useState(false)
@@ -137,6 +139,7 @@ export function Stage({ designId, onMissing }: { designId: string; onMissing: ()
     >
       <div ref={host} id="workspace" data-testid="stage" className="absolute inset-0 overflow-hidden" />
       {rulers && <Rulers />}
+      {rulers && paper && !loading && <Suspense><RulerGuides /></Suspense>}
       <Cursors />
       <Pins designId={designId} />
       <PageBars />

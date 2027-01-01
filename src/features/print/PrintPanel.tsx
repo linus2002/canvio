@@ -5,12 +5,16 @@ import { Button, IconButton, NumberField, Segmented, Toggle } from '@/components
 import { PaintButton } from '@/components/ui/ColorPicker'
 import { editor } from '@/editor/canvas/EditorController'
 import { useEditor } from '@/stores/editor'
-import { patchDesign, useLibrary } from '@/stores/library'
+import { PROFILE_ACCEPT } from '@/services/assets'
+import { markUsed, patchDesign, useLibrary } from '@/stores/library'
+import { useRight, useWork } from '@/stores/work'
+import type { Asset } from '@/types'
 import type { PrintLine, PrintSpec, PrintUnit } from '@/types/print'
 import { cx } from '@/utils'
 import { cleanPrint } from '../../../shared/print.mjs'
 import { InkList } from './InkList'
 import { change } from './change'
+import { UploadButton } from '@/features/uploads/DropZone'
 import { PROFILE_LIST } from './color'
 import { boxSheet } from './geometry'
 import { PRODUCTS, paperOf, product, sizeOfPage, specFor, type PrintSize } from './products'
@@ -69,6 +73,18 @@ function Lines({ kind, list, print: p, w, h, onChange }: { kind: 'Fold' | 'Guide
       ))}
       <div className="flex gap-2"><Button size="sm" icon={Plus} onClick={() => onChange([...list, { axis: 'x', at: w / 2 }])}>Upright {kind.toLowerCase()}</Button><Button size="sm" icon={Plus} onClick={() => onChange([...list, { axis: 'y', at: h / 2 }])}>Level {kind.toLowerCase()}</Button></div>
     </div>
+  )
+}
+
+/** The profiles that come with CANVIO and the ones in the library. A print shop that has its own can be asked for it. */
+function Profile({ color: c }: { color: PrintSpec['color'] }) {
+  const mine = useWork().assets.filter((a) => a.type === 'icc' && !a.trashedAt), may = useRight('upload'), nameOf = (a: Asset) => a.description || a.name
+  const choose = (v: string) => { const own = mine.find((a) => `asset:${a.id}` === v); if (own) markUsed([own.id]); setColor({ profile: v, profileName: own ? nameOf(own) : v === c.profile ? c.profileName : '' }) }
+  return (
+    <>
+      <Pick label="Paper and press" value={c.profile} onChange={choose}>{PROFILE_LIST.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}{mine.map((a) => <option key={a.id} value={`asset:${a.id}`}>{nameOf(a)}</option>)}{c.profile.startsWith('asset:') && !mine.some((a) => `asset:${a.id}` === c.profile) && <option value={c.profile}>{c.profileName || 'Your profile'}</option>}</Pick>
+      {may && <UploadButton size="sm" variant="outline" multiple={false} accept={PROFILE_ACCEPT} label="Add your printer's profile" onDone={([a]) => { if (a) setColor({ profile: `asset:${a.id}`, profileName: nameOf(a) }) }} />}
+    </>
   )
 }
 
@@ -137,11 +153,11 @@ function Settings({ print: p }: { print: PrintSpec }) {
         <p className="text-xs text-soft">These only help you place things. They are never printed as part of your design.</p>
       </Part>
       {flat && <Part title="Folds" note={p.folds.length ? String(p.folds.length) : 'None'}><Lines kind="Fold" list={p.folds} print={p} w={w} h={h} onChange={(folds) => patch({ folds, look: folds.length ? (p.look === 'flat' || p.look === 'sides' ? 'folded' : p.look) : p.look === 'folded' ? 'sides' : p.look })} />{pages.length > 1 && <p className="text-xs text-soft">On the back they are mirrored by themselves.</p>}</Part>}
-      <Part title="Guides" note={p.guides.length ? String(p.guides.length) : 'None'}><Lines kind="Guide" list={p.guides} print={p} w={w} h={h} onChange={(guides) => patch({ guides })} /><p className="text-xs text-soft">Elements snap to guides, folds and the safe area.</p></Part>
+      <Part title="Guides" note={p.guides.length ? String(p.guides.length) : 'None'}><p className="text-xs text-soft">With the rulers on, you can also drag a guide out of a ruler, and back into it to remove it.</p><Lines kind="Guide" list={p.guides} print={p} w={w} h={h} onChange={(guides) => patch({ guides })} /><p className="text-xs text-soft">Elements snap to guides, folds and the safe area.</p></Part>
       <Part title="Colours" note={p.color.mode === 'cmyk' ? 'CMYK' : 'RGB'} open>
         <Segmented label="Colours in the file" value={p.color.mode} onChange={(mode) => setColor({ mode })} options={[{ value: 'cmyk', label: 'CMYK inks' }, { value: 'rgb', label: 'RGB' }]} />
         {p.color.mode === 'cmyk' ? <>
-          <Pick label="Paper and press" value={p.color.profile} onChange={(profile) => setColor({ profile })}>{PROFILE_LIST.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}{p.color.profile.startsWith('asset:') && <option value={p.color.profile}>{p.color.profileName || 'Your profile'}</option>}</Pick>
+          <Profile color={p.color} />
           <p className="text-xs text-soft">{PROFILE_LIST.find((x) => x.id === p.color.profile)?.about ?? 'A profile you added.'} You design in screen colours. They are turned into inks when you download.</p>
           <Pick label="Pure black prints as" value={p.color.black} onChange={(v) => setColor({ black: v as PrintSpec['color']['black'] })}><option value="k">Black ink only, for sharp text</option><option value="rich">Deep black on large areas</option><option value="profile">Whatever the profile says</option></Pick>
           <p className="text-xs text-soft">{p.color.black === 'rich' ? 'Areas larger than about 10 mm use C60 M40 Y40 K100. Text stays in black ink only.' : p.color.black === 'k' ? 'Large areas in one ink can look dark grey. Choose deep black for them if your printer agrees.' : 'Black text in four inks can look blurred when the inks are a little out of line.'}</p>

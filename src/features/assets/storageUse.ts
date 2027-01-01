@@ -2,7 +2,7 @@ import { files, room, storage, type Room } from '@/services/storage'
 import type { Asset, AssetType, DesignMeta, DesignContent } from '@/types'
 
 export type Pile = 'images' | 'videos' | 'audio' | 'documents' | 'other'
-export const PILE: Record<AssetType, Pile> = { image: 'images', svg: 'images', gif: 'images', video: 'videos', audio: 'audio', pdf: 'documents', docx: 'documents', pptx: 'documents', font: 'other' }
+export const PILE: Record<AssetType, Pile> = { image: 'images', svg: 'images', gif: 'images', video: 'videos', audio: 'audio', pdf: 'documents', docx: 'documents', pptx: 'documents', font: 'other', icc: 'other' }
 
 export interface StorageReport {
   piles: Record<Pile, { bytes: number; count: number }>

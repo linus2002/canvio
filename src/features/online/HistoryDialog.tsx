@@ -2,6 +2,8 @@ import { ChevronLeft, ChevronRight, Pencil, RotateCcw } from 'lucide-react'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, EmptyState, IconButton, Modal, PageLoader, Segmented, Spinner, Toggle } from '@/components/ui'
 import { boardPage, renderPage } from '@/editor/canvas/render'
+import { bleedPx } from '@/features/print/units'
+import type { PrintSpec } from '@/types/print'
 import { GoOnline } from '@/features/collaboration/ShareDialog'
 import { api, type Version } from '@/services/workspace/api'
 import { useLibrary } from '@/stores/library'
@@ -20,7 +22,7 @@ const DocumentViewer = lazy(() => import('@/features/documents/DocumentViewer'))
 const EmailViewer = lazy(() => import('@/features/email/EmailViewer'))
 const SheetViewer = lazy(() => import('@/features/sheets/SheetViewer'))
 
-interface State { title: string; width: number; height: number; pages?: PageDoc[]; video?: VideoDoc; document?: DocumentDoc; sheet?: WorkbookDoc; email?: EmailDoc }
+interface State { title: string; width: number; height: number; pages?: PageDoc[]; video?: VideoDoc; document?: DocumentDoc; sheet?: WorkbookDoc; email?: EmailDoc; print?: PrintSpec | null }
 
 function Sheet({ c, page, board, label }: { c: State; page: PageDoc; board: boolean; label: string }) {
   const host = useRef<HTMLDivElement>(null)
@@ -28,7 +30,7 @@ function Sheet({ c, page, board, label }: { c: State; page: PageDoc; board: bool
     let live = true
     void (async () => {
       const b = board ? await boardPage(page) : { page, ...sizeOf(page, c) }
-      const el = await renderPage(b.page, b.width, b.height, Math.min(1.5, 1100 / Math.max(b.width, b.height)))
+      const el = await renderPage(b.page, b.width, b.height, Math.min(1.5, 1100 / Math.max(b.width, b.height)), false, { bleed: bleedPx(c.print) })
       if (!live) return
       el.setAttribute('role', 'img'); el.setAttribute('aria-label', label); el.className = 'max-h-full max-w-full bg-white shadow-lift'
       host.current?.replaceChildren(el)

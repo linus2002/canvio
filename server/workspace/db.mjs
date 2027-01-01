@@ -157,6 +157,15 @@ CREATE TABLE email_services (
 );
 CREATE INDEX email_services_user ON email_services(user_id);
 CREATE INDEX email_services_team ON email_services(team_id);
+`, `
+CREATE TABLE print_orders (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, project_id TEXT REFERENCES projects(id) ON DELETE SET NULL, provider TEXT NOT NULL,
+  item TEXT NOT NULL, country TEXT NOT NULL, quote TEXT NOT NULL, currency TEXT NOT NULL, shipping TEXT, total INTEGER, address BLOB,
+  status TEXT NOT NULL CHECK (status IN ('quoted','sending','placed','printing','shipped','delivered','cancelled','refused','unsure')),
+  remote_id TEXT, pay_at TEXT, tracking TEXT, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE INDEX print_orders_user ON print_orders(user_id, created_at);
+CREATE INDEX print_orders_state ON print_orders(status, updated_at);
 `]
 export const SCHEMA = MIGRATIONS.length
 

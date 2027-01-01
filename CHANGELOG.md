@@ -8,9 +8,14 @@
 - Print previews: after the cut, with bleed, in estimated print colours, and as a folded, stapled, bound, boxed or two-sided piece.
 - Print downloads as PNG, JPG and SVG in their real size, and a package with everything a print shop may ask for.
 - 29 new print templates in real sizes, in ten groups: business, education, healthcare, restaurants, events, marketing, retail, personal use, packaging and publishing.
+- Guides for print designs: drag one out of a ruler, move it with the mouse or the arrow keys, and things snap to it.
+- Your printer's own colour profile (`.icc`, CMYK) for the PDF and the colour estimates.
+- Version history shows print designs with their bleed edge, and the **Create a design** window leads to the Print page.
+- Groundwork on the server for connecting a print company. None is connected, so CANVIO offers no ordering.
 - A light and a dark theme, or the same as the device. Choose it at the bottom of the sidebar or in an editor's File menu. Designs, documents, cells and emails keep their own colours, and downloads do not change.
 
 ### Changed
+- The database gains `print_orders` (step 8). Make a backup before updating, as always.
 - The studios on the home page are two rows of wide cards with arrows. The sizes lost their scrollbar and have arrows too.
 
 ## 0.12.0: Email

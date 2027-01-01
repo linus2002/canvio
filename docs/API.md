@@ -146,6 +146,19 @@ Only for administrators of the collection:
 
 "Accepted" in an answer means that the service confirmed it. It does not mean that an email arrived.
 
+### Print companies
+
+All need an account. Without a connected company the list is empty and the rest answers 404. Orders belong to one person and nobody else can see them.
+
+| Route | Does |
+| --- | --- |
+| `GET /print/providers`, `/print/providers/:id/products` | The companies, and what one prints |
+| `POST /print/quotes` | `{ provider, item, to, projectId? }`. Asks the company for a price and keeps it |
+| `PATCH /print/orders/:id` | `{ address, shipping }`. The address is encrypted and never sent back |
+| `POST /print/orders/:id/submit?total=` | Places the order with the PDF as its content. `total` is the price that was shown, such as `2490EUR` |
+| `GET /print/orders`, `/print/orders/:id` | Orders, and how far one is |
+| `POST /print/orders/:id/cancel` | Asks the company to cancel |
+
 ### Social media
 
 All under `/social`. Add `?team=<id>`, or `team` in the body, for the posts of a team. What a team role may do is in [SOCIAL.md](SOCIAL.md#in-a-team).

@@ -34,7 +34,12 @@ export function profileData(id: string): Promise<Uint8Array> {
 }
 
 const lcms = () => loadLcms({ locateFile: () => wasm })
-export const inspectProfile = async (data: Uint8Array): Promise<{ name: string; space: string }> => readProfile(await lcms(), data)
+/** Tries a profile with real colours. Gives its name, or says why it cannot be used. */
+export async function testProfile(data: Uint8Array): Promise<string> {
+  const cms = await lcms(), { name } = readProfile(cms, data), e = new ColorEngine(cms, data, 'relative')
+  try { e.shift(new Uint8Array([200, 40, 90])) } finally { e.close() }
+  return name
+}
 
 let engine: { key: string; made: Promise<ColorEngine> } | null = null
 /** For single colours, where waiting for the worker would be slower than the sum. */

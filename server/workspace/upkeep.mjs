@@ -17,6 +17,9 @@ export function upkeep({ db, files, log }) {
     ['social numbers', "DELETE FROM social_numbers WHERE at < ?", 730 * DAY],
     ['elements never finished', 'DELETE FROM library_items WHERE hash IS NULL AND created_at < ?', DAY],
     ['element counts', 'DELETE FROM library_uses WHERE day * 86400000 < ?', 120 * DAY],
+    ['print prices', "DELETE FROM print_orders WHERE status = 'quoted' AND updated_at < ?", 7 * DAY],
+    // Nobody needs to know where a parcel went once it has been there for a while.
+    ['print addresses', "UPDATE print_orders SET address = NULL WHERE address IS NOT NULL AND status IN ('delivered','cancelled','refused') AND updated_at < ?", 30 * DAY],
     // Files of projects that are gone. A file is only kept by a team, or by a project or social post that uses it.
     ['files', 'DELETE FROM assets WHERE team_id IS NULL AND updated_at < ? AND id NOT IN (SELECT asset_id FROM kept_assets)', DAY],
   ]

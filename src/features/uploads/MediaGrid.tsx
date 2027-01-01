@@ -1,4 +1,4 @@
-import { Ellipsis, FileText, Info, Music, Pencil, Play, Presentation, Star, StarOff, Trash2, Type } from 'lucide-react'
+import { Ellipsis, FileText, Palette, Info, Music, Pencil, Play, Presentation, Star, StarOff, Trash2, Type } from 'lucide-react'
 import type { HTMLAttributes } from 'react'
 import { IconButton, Menu, MenuItem } from '@/components/ui'
 import { showDetails } from '@/features/assets/opened'
@@ -27,8 +27,8 @@ export async function renameAsset(a: Asset): Promise<void> {
   if (name) await patchAsset(a.id, { name })
 }
 
-const KIND = { audio: Music, pdf: FileText, docx: FileText, pptx: Presentation } as const
-const LABEL = { audio: '', pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint' } as const
+const KIND = { audio: Music, pdf: FileText, docx: FileText, pptx: Presentation, icc: Palette } as const
+const LABEL = { audio: '', pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint', icc: 'ICC' } as const
 
 export function AssetFace({ asset: a, className }: { asset: Asset; className?: string }) {
   const url = useThumb(a)

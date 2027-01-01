@@ -523,10 +523,10 @@ export class EditorController {
   }
 
   /** Changes how the design is printed, and with it its size or its pages when those are given. One undo step; quick runs of small changes are merged. */
-  setPrint(print: PrintSpec | null, next: { size?: Size; pages?: PageDoc[] } = {}): void {
+  setPrint(print: PrintSpec | null, next: { size?: Size; pages?: PageDoc[]; /** Always a step of its own in the history. */ step?: boolean } = {}): void {
     this.commitText()
     const s = store.getState(), base: Base = { width: next.size?.width ?? s.base.width, height: next.size?.height ?? s.base.height, print: print ?? undefined }, pages = next.pages ?? s.pages
-    const sized = base.width !== s.base.width || base.height !== s.base.height, tag = next.size || next.pages || !print !== !s.base.print ? undefined : 'print'
+    const sized = base.width !== s.base.width || base.height !== s.base.height, tag = next.step || next.size || next.pages || !print !== !s.base.print ? undefined : 'print'
     const pageId = pages.some((p) => p.id === s.pageId) ? s.pageId : pages[0].id
     store.setState({ pages, base })
     this.history.push({ pages, pageId, ...base }, tag)

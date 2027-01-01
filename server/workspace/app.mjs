@@ -8,6 +8,7 @@ import { ai } from './ai.mjs'
 import { comments } from './comments.mjs'
 import { sheetRoutes } from './sheets.mjs'
 import { email } from '../email/index.mjs'
+import { printShop } from '../print/index.mjs'
 import { openDatabase } from './db.mjs'
 import { events as eventLog } from './events.mjs'
 import { diskFiles } from './files.mjs'
@@ -77,6 +78,7 @@ export function createWorkspace({ dir, env = {}, options = {}, log = logger({ le
   sheetRoutes({ ...shared, people })
   const social = socialPosts({ ...shared, people, projects, secret, publicOrigin })
   email({ ...shared, people, projects, secret })
+  printShop({ ...shared, secret })
 
   /** For whoever watches over the server. It says that things work and nothing about what is in them. */
   routes.add('GET', '/health', { guest: true }, () => { db.get('SELECT 1'); return { ok: true, uptime: Math.round(process.uptime()) } })

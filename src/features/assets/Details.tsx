@@ -27,7 +27,7 @@ export async function downloadAsset(a: Asset): Promise<void> {
   downloadBlob(f.blob, /\.[a-z0-9]{2,5}$/i.test(a.name) ? a.name : `${a.name}.${extensionOf(a)}`)
 }
 
-const TYPE: Record<Asset['type'], string> = { image: 'Picture', svg: 'SVG drawing', gif: 'GIF', video: 'Video', audio: 'Audio', pdf: 'PDF', docx: 'Word document', pptx: 'PowerPoint', font: 'Font' }
+const TYPE: Record<Asset['type'], string> = { image: 'Picture', svg: 'SVG drawing', gif: 'GIF', video: 'Video', audio: 'Audio', pdf: 'PDF', docx: 'Word document', pptx: 'PowerPoint', font: 'Font', icc: 'Colour profile' }
 export const formatOf = (a: Asset): string => `${TYPE[a.type]}${isPicture(a) && a.type === 'image' ? `, ${extensionOf(a).toUpperCase()}` : ['video', 'audio', 'font'].includes(a.type) ? `, ${extensionOf(a).toUpperCase()}` : ''}`
 
 function PdfView({ asset }: { asset: Asset }) {
@@ -133,6 +133,7 @@ export function Preview({ asset: a }: { asset: Asset }) {
   if (a.type === 'docx') return <WordView asset={a} />
   if (a.type === 'pptx') return <SlidesView asset={a} />
   if (a.type === 'font') return <FontView asset={a} />
+  if (a.type === 'icc') return <div className="max-w-sm px-6 text-center"><div className="mx-auto mb-4 size-24"><AssetFace asset={a} /></div><p className="font-medium">{a.description || a.name}</p><p className="mt-1 text-[13px] text-soft">A description of a press and its paper. Choose it under Print, Colours in any design that is set up for print.</p></div>
   if (!url) return <Spinner label="Opening" />
   if (a.type === 'video') return <video src={url} controls className="max-h-full min-h-0 max-w-full rounded-lg bg-shade" />
   if (a.type === 'audio') return <div className="w-full max-w-md px-6"><div className="mx-auto mb-5 size-28"><AssetFace asset={a} /></div><audio src={url} controls className="w-full" /></div>

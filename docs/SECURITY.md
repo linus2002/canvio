@@ -64,6 +64,16 @@ Protection is about who may change cells, not who may see them. Everyone who can
 | Link check | Public addresses on ports 80 and 443 only, checked again at each redirect, so it cannot be used to look into your network | `email-server.test.ts`, `email-team` |
 | Review | Only people who may comment on the email can answer, not the one who asked while someone else can. A change takes an approval back | `email-server.test.ts`, `email-team` |
 
+## Print
+
+| Protection | How | Checked by |
+| --- | --- | --- |
+| Colour profiles | Known by their content, up to 10 MB, and tried before they are kept | `print` |
+| Orders | Only the person who made one can see or change it | `print-shop.test.ts` |
+| Price | The server compares the price that was agreed to with the one it kept | `print-shop.test.ts` |
+| Ordering twice | An order is taken before it is sent. An uncertain one is never sent again | `print-shop.test.ts` |
+| Addresses | Encrypted, bound to the order, never sent to a browser, deleted 30 days after the end | `print-shop.test.ts` |
+
 ## Attacks
 
 | Risk | Protection |

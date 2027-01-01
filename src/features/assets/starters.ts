@@ -9,7 +9,7 @@ import type { Asset, DesignMeta } from '@/types'
 import { clamp, errorMessage } from '@/utils'
 
 const nameOf = (a: Asset) => a.name.replace(/\.[^.]+$/, '')
-export const canStart = (a: Asset): boolean => a.type !== 'font'
+export const canStart = (a: Asset): boolean => a.type !== 'font' && a.type !== 'icc'
 
 /** Starts the project that suits a file: slides become a presentation, Word a document, video and sound a video. */
 async function begin(a: Asset): Promise<DesignMeta | undefined> {

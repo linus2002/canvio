@@ -45,6 +45,10 @@ React 19, TypeScript, Vite, Tailwind CSS, Zustand, React Router and Fabric.js.
 | `video` | Video Studio | By one person at a time |
 | `email` | Email Studio, see [EMAIL.md](EMAIL.md) | By one person at a time |
 
+**Print** is not a kind of its own. It is a design with print settings, see [PRINT.md](PRINT.md).
+
+**Themes.** Screens use named colours such as `bg-card` and `text-ink`, which `src/index.css` sets for light and dark. `src/services/theme.ts` keeps the choice in this browser. What people make keeps its own colours, so pages, documents, cells and emails never use those names.
+
 ## Server
 
 Plain Node: no framework, and `ws` and `yjs` as its only packages.
@@ -73,6 +77,11 @@ Plain Node: no framework, and `ws` and `yjs` as its only packages.
 | `index.mjs` | Routes and their rules, and the review of an email |
 | `providers.mjs` | One object per sending service |
 | `links.mjs` | Opens the links of an email, on public addresses only |
+
+| File in `server/print` | Does |
+| --- | --- |
+| `index.mjs` | Prices and orders, and their rules, see [PRINT.md](PRINT.md#print-companies) |
+| `providers.mjs` | One object per print company. There is none yet |
 
 `npm run dev` and `npm run preview` run the same workspace code inside Vite.
 

@@ -10,6 +10,7 @@ const CHECKS = {
   'application/pdf': (b) => b.subarray(0, 1024).includes('%PDF-'),
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': (b) => ascii(b, 0, 'PK'), 'application/vnd.openxmlformats-officedocument.presentationml.presentation': (b) => ascii(b, 0, 'PK'),
   'font/woff2': (b) => ascii(b, 0, 'wOF2'), 'font/woff': (b) => ascii(b, 0, 'wOFF'), 'font/ttf': (b) => starts(b, 0, 1, 0, 0) || ascii(b, 0, 'true'), 'font/otf': (b) => ascii(b, 0, 'OTTO') || starts(b, 0, 1, 0, 0),
+  'application/vnd.iccprofile': (b) => ascii(b, 36, 'acsp'),
 }
 const SAME = { 'audio/x-wav': 'audio/wav', 'audio/wave': 'audio/wav', 'audio/mp3': 'audio/mpeg', 'image/jpg': 'image/jpeg' }
 export const HEAD = 1024

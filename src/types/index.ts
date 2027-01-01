@@ -422,7 +422,7 @@ export interface SheetDoc {
 }
 export interface WorkbookDoc { sheets: SheetDoc[] }
 
-export type AssetType = 'image' | 'svg' | 'gif' | 'video' | 'audio' | 'pdf' | 'docx' | 'pptx' | 'font'
+export type AssetType = 'image' | 'svg' | 'gif' | 'video' | 'audio' | 'pdf' | 'docx' | 'pptx' | 'font' | 'icc'
 
 /** What a picture is used as. It is guessed on upload and can be changed. */
 export type AssetRole = 'photo' | 'graphic' | 'illustration' | 'icon'

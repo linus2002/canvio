@@ -15,4 +15,4 @@ srgb.icc     "sRGB IEC61966-2.1" equivalent by Graeme W. Gill (Argyll Color Mana
              "Released into the public domain. No Warranty, Use at your own risk."
 
 Profiles of other publishers, such as ECI, may not be passed on with software. Add the file you got from your
-printer in CANVIO instead: Print settings, Colour, Use another profile.
+printer in CANVIO instead: Print panel, Add your printer's profile.

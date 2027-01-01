@@ -13,7 +13,7 @@ import type { Asset } from '@/types'
 
 export default function UploadsPanel() {
   const [q, setQ] = useState('')
-  const assets = useWork().assets.filter((a) => !a.hidden && !a.trashedAt && !['font', 'audio', 'docx'].includes(a.type) && a.name.toLowerCase().includes(q.toLowerCase()))
+  const assets = useWork().assets.filter((a) => !a.hidden && !a.trashedAt && !['font', 'audio', 'docx', 'icc'].includes(a.type) && a.name.toLowerCase().includes(q.toLowerCase()))
   const selection = useEditor((s) => s.selection)
   const slot = selection?.kind === 'frame' ? 'frame' : selection?.kind === 'image' ? 'image' : null
   const picture = (a: Asset) => a.type === 'image' || a.type === 'svg' || a.type === 'gif'

@@ -85,6 +85,45 @@ export default async function ({ page }, step) {
     await until(async () => { const p = (await print()).print; return p.folds[0]?.at === 50 && p.guides[0]?.axis === 'y' }, 'the lines')
   })
 
+  await step('guides come out of the rulers, move, and go back in', async () => {
+    const guides = async () => (await print()).print.guides, start = (await guides()).length
+    await page.evaluate(() => window.__editor.setView({ rulers: true }))
+    const stage = await page.getByTestId('stage').boundingBox(), view = await page.evaluate(async () => (await window.__mod('/src/stores/editor.ts')).useEditor.getState().view), ppi = (await print()).print.ppi
+    const at = (mm) => stage.x + view.x + (mm / 25.4) * ppi * view.zoom, mid = stage.y + stage.height / 2
+    await page.locator('[data-ruler-guide="x"]').waitFor()
+    await page.mouse.move(stage.x + 8, mid); await page.mouse.down(); await page.mouse.move(at(20), mid, { steps: 6 })
+    await page.getByText(/^20(\.5)? mm$|^19\.5 mm$/).waitFor()
+    await page.mouse.up()
+    await until(async () => (await guides()).length === start + 1, 'the new guide')
+    check(Math.abs((await guides()).at(-1).at - 20) <= 0.5, `the guide is at ${(await guides()).at(-1).at} mm`)
+    const handle = page.getByRole('button', { name: /^Guide .* from left$/ })
+    await handle.focus(); await page.keyboard.press('ArrowRight')
+    await until(async () => Math.abs((await guides()).at(-1).at - 21) <= 0.5, 'the arrow key')
+    const b = await handle.boundingBox()
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(stage.x + 6, mid, { steps: 6 }); await page.mouse.up()
+    await until(async () => (await guides()).length === start, 'the guide to go')
+    await page.keyboard.press('Control+z')
+    await until(async () => (await guides()).length === start + 1, 'undo')
+    await page.keyboard.press('Control+y')
+    await until(async () => (await guides()).length === start, 'redo')
+  })
+
+  await step("a printer's own profile can be added and is used", async () => {
+    const color = async () => (await print()).print.color, add = side.getByTestId('upload-input')
+    await add.setInputFiles({ name: 'broken.icc', mimeType: 'application/octet-stream', buffer: Buffer.from('not a profile at all, just some words in a file') })
+    await page.getByText('the contents do not match the file extension').first().waitFor()
+    await add.setInputFiles('public/profiles/srgb.icc')
+    await page.getByText('This colour profile is not for CMYK printing').first().waitFor()
+    equal((await color()).profile, 'fogra39', 'profile after two refusals')
+    await add.setInputFiles('public/profiles/crpc6.icc')
+    await until(async () => (await color()).profile.startsWith('asset:'), 'the profile to be chosen')
+    check((await color()).profileName.length > 3, 'the profile has no name')
+    const ink = await page.evaluate(async () => { const c = (await window.__mod('/src/stores/editor.ts')).useEditor.getState().base.print.color, m = await window.__mod('/src/features/print/color.ts'), of = async (p) => [...(await m.engineFor({ ...c, profile: p })).cmyk(new Uint8Array([200, 40, 90]))]; return [await of(c.profile), await of('crpc6'), await of('fogra39')] })
+    equal(ink[0], ink[1], 'inks of the added profile'); check(String(ink[0]) !== String(ink[2]), 'the added profile makes no difference')
+    await side.getByLabel('Paper and press').selectOption('fogra39')
+    await until(async () => (await color()).profile === 'fogra39' && !(await color()).profileName, 'the old profile')
+  })
+
   await step('everything is there after a refresh', async () => {
     await saved(page)
     await page.reload()
