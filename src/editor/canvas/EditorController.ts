@@ -225,6 +225,9 @@ export class EditorController {
     return this.canvas.infinite ? boardPage(page) : { page, ...sizeOf(page, store.getState().base) }
   }
 
+  /** A new name is kept like any other change, so leaving at once does not lose it. */
+  rename(title: string): void { store.setState({ title }); this.changed() }
+
   private changed(): void {
     this.edits++
     store.setState({ status: 'dirty', ...(this.live ? {} : { canUndo: this.history.canUndo, canRedo: this.history.canRedo }) })

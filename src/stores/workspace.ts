@@ -57,12 +57,16 @@ let socket: WebSocket | null = null, retry = 0, timer: ReturnType<typeof setTime
 function connect(): void {
   clearTimeout(timer)
   if (!get().me || socket) return
-  const s = (socket = new WebSocket(liveUrl()))
+  const s = (socket = new WebSocket(liveUrl())), asked = Date.now()
   s.onmessage = (e) => {
     let n: News
     try { n = JSON.parse(String(e.data)) as News } catch { return }
-    if (n.type === 'ready') { const again = retry > 0 || get().phase === 'away'; retry = 0; if (again) void checkSession() }
-    else if (n.type === 'notification') set((x) => ({ unread: x.unread + 1 }))
+    if (n.type === 'ready') {
+      // What happened while the connection was still being made was never told, so it is asked for.
+      const again = retry > 0 || get().phase === 'away' || Date.now() - asked > 1000
+      retry = 0
+      if (again) void checkSession()
+    } else if (n.type === 'notification') set((x) => ({ unread: x.unread + 1 }))
     else if (n.type === 'notifications') void countUnread()
     else if (n.type === 'team') void loadTeams()
     else if (n.type === 'team-gone') { set((x) => ({ teams: x.teams.filter((t) => t.id !== n.teamId), active: x.active === n.teamId ? null : x.active })); void remember() }

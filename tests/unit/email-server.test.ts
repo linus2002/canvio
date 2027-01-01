@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { isPublic, linkChecker } from '../../server/email/links.mjs'
 import { MAIL_KEYS, platforms, type Platforms } from '../platforms.mjs'
-import { Person, run, until, type Any, type Running } from './workspace.kit'
+import { Person, rewind, run, until, type Any, type Running } from './workspace.kit'
 
 /* Emails on the server: connections to sending services, the link check and approval. The services are stand-ins. */
 
@@ -184,7 +184,7 @@ it('data from before Email Studio is brought up to date with everything still in
   const id = await ann.project()
   await at.stop(true)
   const db = new DatabaseSync(join(at.dir, 'canvio.db'))
-  db.exec('DROP TABLE project_reviews; DROP TABLE email_services; PRAGMA user_version = 6'); db.close()
+  rewind(db, 6); db.close()
   at = await run({ dir: at.dir }); ann.at = at
   expect((await ann.get(`/projects/${id}`)).body.title).toBe('Poster'); expect((await ann.get('/email/services')).body).toEqual([])
 })

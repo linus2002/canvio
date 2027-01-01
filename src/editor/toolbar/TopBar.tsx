@@ -42,7 +42,7 @@ export function TopBar() {
   const go = useNavigate(), board = kind === 'whiteboard', print = useEditor((s) => !!s.base.print)
   /** The size of a printed piece is set together with its bleed and folds. */
   const size = () => (print ? useEditor.setState({ inspector: 'print' }) : open('resize'))
-  const rename = (t: string) => { useEditor.setState({ title: t }); if (designId) void patchDesign(designId, { title: t }) }
+  const rename = (t: string) => { editor().rename(t); if (designId) void patchDesign(designId, { title: t }) }
   const open = (dialog: 'export' | 'resize' | 'share' | 'shortcuts' | 'transfer' | 'history') => useEditor.setState({ dialog })
   const savePackage = () => {
     editorOrNull()?.flush()

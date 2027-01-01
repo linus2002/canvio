@@ -40,7 +40,7 @@ function Members({ team }: { team: Team }) {
   const lead = team.can.includes('members'), me = useWorkspace((s) => s.me), go = useNavigate()
   const { data, error, reload } = useOnline<Member[]>(`/teams/${team.id}/members`), open = useOnline<Invitation[]>(lead ? `/teams/${team.id}/invitations` : null)
   const [inviting, setInviting] = useState(false), [find, setFind] = useState(''), [, act] = useAct(), again = open.reload
-  useEffect(() => onNews((n) => { if (n.type === 'team' && n.teamId === team.id) { reload(); again() } }), [team.id, reload, again])
+  useEffect(() => onNews((n) => { if (n.type === 'ready' || (n.type === 'team' && n.teamId === team.id)) { reload(); again() } }), [team.id, reload, again])
   if (error && !data) return <Notice tone="error">{error.message}</Notice>
   if (!data) return <Spinner label="Loading members" />
   const q = find.trim().toLowerCase(), list = data.filter((m) => !q || `${m.name} ${m.username} ${m.email ?? ''}`.toLowerCase().includes(q))

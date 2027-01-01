@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0: Print
 
 ### Added
 - Print: a page with 25 products in real paper sizes, print settings in the editor (units, bleed, safe area, folds, guides, spine, inks) and a print-ready PDF with text as text, bleed, marks and CMYK colours.
@@ -17,6 +17,12 @@
 ### Changed
 - The database gains `print_orders` (step 8). Make a backup before updating, as always.
 - The studios on the home page are two rows of wide cards with arrows. The sizes lost their scrollbar and have arrows too.
+
+### Fixed
+- A new name for a design could be lost when its page was closed straight after typing it.
+- On a server built on Windows, the browser refused the two short start-up scripts, so the chosen theme came late and the opening animation did not play.
+- On a slow connection, news that arrived while a page was still connecting, such as somebody joining a team, only showed after a reload.
+- See-through photos with a shadow came out slightly too light in print PDFs.
 
 ## 0.12.0: Email
 

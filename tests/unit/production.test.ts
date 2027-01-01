@@ -11,7 +11,7 @@ import { createServer as createVite } from 'vite'
 import { readConfig } from '../../server/config.mjs'
 import { backup, checkData, restore } from '../../server/data.mjs'
 import { clean, logger } from '../../server/log.mjs'
-import { site } from '../../server/site.mjs'
+import { policy, site } from '../../server/site.mjs'
 import { workspacePlugin } from '../../server/workspace/plugin.mjs'
 import { Person, run, sleep, until, type Any, type Running } from './workspace.kit'
 
@@ -145,7 +145,7 @@ describe('the pages', () => {
     mkdirSync(join(dist, 'assets'), { recursive: true }); writeFileSync(join(dist, 'index.html'), '<script>splash()</script><script type="module" src="/assets/a.js"></script>'); writeFileSync(join(dist, 'assets', 'a.js'), js); writeFileSync(join(root, 'secret.txt'), 'secret')
     const serve = site(dist, { publicUrl: 'https://x.example', secure: true }), s = await listen((q, r) => void serve(q, r))
     const home = await fetch(`${s.url}/projects/abc`), rules = home.headers.get('content-security-policy')!
-    expect(rules).toContain(`'sha256-${createHash('sha256').update('splash()').digest('base64')}'`); expect(rules.match(/script-src[^;]*/)![0]).not.toContain('unsafe-inline'); expect(rules).toContain('wss://x.example')
+    expect(rules).toContain(`'sha256-${createHash('sha256').update('splash()').digest('base64')}'`); expect(policy('<script>a()\r\nb()</script>')).toContain(createHash('sha256').update('a()\nb()').digest('base64')); expect(rules.match(/script-src[^;]*/)![0]).not.toContain('unsafe-inline'); expect(rules).toContain('wss://x.example')
     expect(home.headers.get('strict-transport-security')).toBeTruthy(); expect(home.headers.get('x-content-type-options')).toBe('nosniff')
     const packed = await new Promise<{ how?: string; body: Buffer }>((ok) => { const c = connect(Number(new URL(s.url).port), '127.0.0.1', () => c.write('GET /assets/a.js HTTP/1.1\r\nHost: x\r\nAccept-Encoding: gzip, br\r\nConnection: close\r\n\r\n')); const l: Buffer[] = []; c.on('data', (d) => l.push(d as Buffer)); c.on('close', () => { const b = Buffer.concat(l), cut = b.indexOf('\r\n\r\n'); ok({ how: /content-encoding: (\w+)/i.exec(b.subarray(0, cut).toString())?.[1], body: b.subarray(cut + 4) }) }) })
     expect(packed.how).toBe('br'); expect(packed.body.length).toBeLessThan(js.length / 10); expect(brotliDecompressSync(packed.body).toString()).toBe(js)

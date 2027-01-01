@@ -14,7 +14,8 @@ const brotli = promisify(brotliCompress), zip = promisify(gzip)
  * index.html, which is named by its fingerprint. So text that sneaks into a page can never run.
  */
 export function policy(html, publicUrl = '', pictures = []) {
-  const own = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`)
+  // A browser reads every line ending as a single line feed before it takes the fingerprint.
+  const own = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1].replace(/\r\n?/g, '\n')).digest('base64')}'`)
   // Older Safari does not count wss:// as part of 'self'.
   const live = publicUrl ? ` ${publicUrl.replace(/^http/, 'ws')}` : ''
   // Previews and searches of Wikimedia Commons go straight from the browser, as it asks for.

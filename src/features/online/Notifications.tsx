@@ -21,7 +21,7 @@ const GROUPS: Record<string, { label: string; has: (t: string) => boolean }> = {
 function useNotifications(unreadOnly: boolean) {
   const [list, setList] = useState<Notification[]>(), [more, setMore] = useState(false), [error, setError] = useState('')
   const load = useCallback(() => { void api<Page>('GET', `/notifications${unreadOnly ? '?unread=1' : ''}`).then((p) => { setList(p.items); setMore(p.items.length >= 60); setError(''); useWorkspace.setState({ unread: p.unread }) }, (e) => setError(errorMessage(e))) }, [unreadOnly])
-  useEffect(() => { load(); return onNews((n) => { if (n.type === 'notification' || n.type === 'notifications') load() }) }, [load])
+  useEffect(() => { load(); return onNews((n) => { if (n.type === 'ready' || n.type === 'notification' || n.type === 'notifications') load() }) }, [load])
   const older = () => { if (list?.length) void api<Page>('GET', `/notifications?before=${list[list.length - 1].at}${unreadOnly ? '&unread=1' : ''}`).then((p) => { setList([...list, ...p.items]); setMore(p.items.length >= 60) }, (e) => setError(errorMessage(e))) }
   return { list, more, error, load, older }
 }

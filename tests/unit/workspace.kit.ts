@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs'
+import type { DatabaseSync } from 'node:sqlite'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -6,6 +7,7 @@ import { join } from 'node:path'
 import WebSocket from 'ws'
 import * as Y from 'yjs'
 import { BASE, createWorkspace, type Log, type Workspace } from '../../server/workspace/app.mjs'
+import { MIGRATIONS } from '../../server/workspace/db.mjs'
 import { readPages, writePages } from '../../shared/pages.mjs'
 import type { PageDoc } from '@/types'
 
@@ -23,6 +25,16 @@ export async function run(o: { env?: Record<string, string>; options?: Record<st
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
   const { port } = server.address() as AddressInfo
   return { url: `http://127.0.0.1:${port}`, port, dir, work, stop: async (keep) => { work.close(); server.closeAllConnections(); await new Promise((ok) => server.close(ok)); if (!keep) rmSync(dir, { recursive: true, force: true }) } }
+}
+
+/** Takes a database back to how an older release left it: whatever the later steps added is taken away again. */
+export function rewind(db: DatabaseSync, step: number): void {
+  db.exec('PRAGMA foreign_keys = OFF')
+  for (const sql of MIGRATIONS.slice(step).reverse()) {
+    for (const [, t] of [...sql.matchAll(/CREATE TABLE (\w+)/g)].reverse()) db.exec(`DROP TABLE ${t}`)
+    for (const [, t, c] of sql.matchAll(/ALTER TABLE (\w+) ADD COLUMN (\w+)/g)) db.exec(`ALTER TABLE ${t} DROP COLUMN ${c}`)
+  }
+  db.exec(`PRAGMA user_version = ${step}`)
 }
 
 let n = 0

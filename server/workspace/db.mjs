@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 /* The only file that knows the database. Each entry runs once, in order; add new ones at the end. */
-const MIGRATIONS = [`
+export const MIGRATIONS = [`
 CREATE TABLE users (
   id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, email_ok INTEGER NOT NULL DEFAULT 0, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
   name TEXT NOT NULL, bio TEXT NOT NULL DEFAULT '', picture TEXT, password TEXT, settings TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL);
