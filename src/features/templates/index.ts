@@ -4,10 +4,11 @@ import { FEEDS } from './library/feeds'
 import { PAGES } from './library/pages'
 import { PRESENTATIONS } from './library/presentations'
 import { PRINT } from './library/print'
+import { PRINT_SHOP } from './library/printShop'
 import { SOCIAL } from './library/social'
 import { STUDIO_TEMPLATES } from './library/studios'
 import { category } from './categories'
-import type { Template, TemplateStyle } from './types'
+import type { PrintGroup, Template, TemplateStyle } from './types'
 
 /** Editor's picks, best first. Everything else follows in listed order. */
 const PICKS = ['deck-studio', 'post-roast', 'poster-type', 'flyer-ramen', 'story-morning', 'invite-wedding', 'post-sale', 'card-block', 'thumb-food', 'info-steps', 'cv-clean', 'logo-seal', 'poster-jazz', 'deck-quarter', 'collage-prints']
@@ -16,9 +17,16 @@ const RECENT = ['ig-launch', 'li-milestone', 'pin-recipe', 'reel-steps', 'tok-qu
 
 const at = (list: string[], id: string, fallback: number) => (list.includes(id) ? list.indexOf(id) : fallback)
 
-export const TEMPLATES: Template[] = [...PRESENTATIONS, ...SOCIAL, ...PRINT, ...PAGES, ...DECKS, ...STUDIO_TEMPLATES, ...FEEDS].map((t, i) => ({
+export const TEMPLATES: Template[] = [...PRESENTATIONS, ...SOCIAL, ...PRINT, ...PAGES, ...DECKS, ...STUDIO_TEMPLATES, ...FEEDS, ...PRINT_SHOP].map((t, i) => ({
   ...t, rank: at(PICKS, t.id, 100 + i), added: 1000 - at(RECENT, t.id, 100 + i),
 }))
+
+/** What the older print templates are for. */
+const GROUPS: Record<string, PrintGroup[]> = {
+  'poster-jazz': ['Events'], 'poster-type': ['Events'], 'poster-beach': ['Events'], 'poster-film': ['Events'], 'flyer-ramen': ['Restaurants', 'Marketing'], 'flyer-fitness': ['Marketing', 'Events'], 'flyer-class': ['Education'], 'brochure-garden': ['Business', 'Marketing'], 'brochure-travel': ['Marketing'],
+  'card-block': ['Business'], 'card-serif': ['Business'], 'card-pop': ['Business', 'Restaurants'], 'invite-birthday': ['Personal use', 'Events'], 'invite-wedding': ['Personal use', 'Events'], 'invite-dinner': ['Restaurants', 'Events'],
+}
+export const printGroups = (t: Template): PrintGroup[] => t.group ?? GROUPS[t.id] ?? []
 
 export const template = (id: string): Template | undefined => TEMPLATES.find((t) => t.id === id)
 

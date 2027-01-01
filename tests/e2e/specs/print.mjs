@@ -19,6 +19,15 @@ export default async function ({ page }, step) {
     await page.getByLabel('Search products').fill('')
   })
 
+  await step('print templates can be narrowed by what they are for', async () => {
+    const kinds = page.getByRole('group', { name: 'What it is for' }), card = (name) => page.getByRole('button', { name: new RegExp(name) }).first()
+    await kinds.getByRole('button', { name: 'Healthcare' }).click()
+    await card('Clinic letterhead').waitFor()
+    equal(await page.getByText('Concert ticket').count(), 0, 'event templates among healthcare')
+    await kinds.getByRole('button', { name: 'All', exact: true }).click()
+    await page.getByText('Concert ticket').first().waitFor()
+  })
+
   await step('a flyer in another size starts with its bleed and inks', async () => {
     await page.getByRole('region', { name: 'Products' }).getByRole('button', { name: /^Flyers/ }).click()
     await page.getByRole('dialog').getByRole('radio', { name: /^A6/ }).click()

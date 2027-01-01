@@ -3,6 +3,10 @@ import type { PageDoc } from '@/types'
 export const STYLES = ['Minimal', 'Bold', 'Playful', 'Elegant', 'Retro', 'Corporate'] as const
 export type TemplateStyle = (typeof STYLES)[number]
 
+/** What a printed piece is for. */
+export const PRINT_GROUPS = ['Business', 'Education', 'Healthcare', 'Restaurants', 'Events', 'Marketing', 'Retail', 'Personal use', 'Packaging', 'Publishing'] as const
+export type PrintGroup = (typeof PRINT_GROUPS)[number]
+
 export interface Template {
   id: string
   name: string
@@ -15,6 +19,7 @@ export interface Template {
   rank: number
   tags: string
   colors: string[]
+  group?: PrintGroup[]
   build: () => PageDoc[]
 }
 

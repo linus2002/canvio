@@ -7,6 +7,7 @@
 - Print checks before a download: small pictures, missing bleed, text near the cut or on a fold, colours that ink cannot make, fonts, page order and more, most with a button that fixes them.
 - Print previews: after the cut, with bleed, in estimated print colours, and as a folded, stapled, bound, boxed or two-sided piece.
 - Print downloads as PNG, JPG and SVG in their real size, and a package with everything a print shop may ask for.
+- 29 new print templates in real sizes, in ten groups: business, education, healthcare, restaurants, events, marketing, retail, personal use, packaging and publishing.
 - A light and a dark theme, or the same as the device. Choose it at the bottom of the sidebar or in an editor's File menu. Designs, documents, cells and emails keep their own colours, and downloads do not change.
 
 ### Changed

@@ -4,8 +4,9 @@ import { useNavigate } from 'react-router'
 import { Button, EmptyState, Modal, NumberField, Segmented } from '@/components/ui'
 import { brandArtUrl } from '@/editor/elements/art'
 import { DesignGrid } from '@/features/projects/DesignCard'
-import { TEMPLATES } from '@/features/templates'
+import { TEMPLATES, printGroups } from '@/features/templates'
 import { TemplateGrid } from '@/features/templates/TemplateCard'
+import { PRINT_GROUPS, type PrintGroup } from '@/features/templates/types'
 import { useTitle } from '@/hooks'
 import { useRight, useWork } from '@/stores/work'
 import type { PrintUnit } from '@/types/print'
@@ -60,7 +61,7 @@ export default function PrintPage() {
   const { designs, folders } = useWork(), may = useRight('create'), [open, setOpen] = useState<Product | null>(null), [custom, setCustom] = useState(false), [find, setFind] = useState(''), [q, setQ] = useState(''), [folder, setFolder] = useState('')
   const products = PRODUCTS.filter((p) => `${p.name} ${p.hint} ${p.sizes.map((s) => s.name).join(' ')}`.toLowerCase().includes(find.trim().toLowerCase()))
   const mine = useMemo(() => designs.filter((d) => d.trashedAt === null && d.kind === 'design' && product(d.categoryId)).sort((a, b) => b.updatedAt - a.updatedAt), [designs]), shownDesigns = mine.filter((d) => (!folder || d.folderId === folder) && d.title.toLowerCase().includes(q.trim().toLowerCase()))
-  const templates = useMemo(() => TEMPLATES.filter((t) => product(t.categoryId)), [])
+  const [group, setGroup] = useState<PrintGroup | ''>(''), templates = useMemo(() => TEMPLATES.filter((t) => product(t.categoryId) && (!group || printGroups(t).includes(group))), [group])
   return (
     <div>
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -78,7 +79,9 @@ export default function PrintPage() {
           <label className="relative w-full sm:w-52"><span className="sr-only">Search print designs</span><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-soft" /><input className="field pl-9" placeholder="Search print designs" value={q} onChange={(e) => setQ(e.target.value)} /></label></div>
         {shownDesigns.length ? <DesignGrid designs={shownDesigns} /> : <EmptyState icon={Printer} title={mine.length ? 'No print designs here' : 'Nothing to print yet'} body={mine.length ? 'Try part of the name, or another folder.' : 'Pick a product above, or open any design and choose Set up for print in its File menu.'} />}
       </section>
-      {may && <section className="mt-9"><h2 className="mb-3 text-base font-semibold">Start from a template</h2><TemplateGrid templates={templates} /></section>}
+      {may && <section className="mt-9"><h2 className="mb-3 text-base font-semibold">Start from a template</h2>
+        <div role="group" aria-label="What it is for" className="mb-4 flex flex-wrap gap-1.5">{(['', ...PRINT_GROUPS] as const).map((g) => <button key={g} type="button" aria-pressed={group === g} onClick={() => setGroup(g)} className={cx('rounded-full border px-3 py-1 text-xs font-medium transition-colors', group === g ? 'border-brand bg-brand-tint text-brand-deep' : 'border-line text-soft hover:bg-brand-soft')}>{g || 'All'}</button>)}</div>
+        <TemplateGrid templates={templates} /></section>}
       <p className="mt-9 rounded-xl bg-ground p-4 text-[13px] text-soft">CANVIO prepares files for printing and does not take orders. Download the print-ready PDF and send it to any print shop.</p>
       {open && <ProductDialog p={open} onClose={() => setOpen(null)} />}
       {custom && <CustomDialog onClose={() => setCustom(false)} />}
