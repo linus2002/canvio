@@ -13,12 +13,13 @@ import { api, setLinkInUse, type ProjectCard } from '@/services/workspace/api'
 import { useWorkspace } from '@/stores/workspace'
 import { errorMessage } from '@/utils'
 import { duplicateDesign, loadContent, useLibrary } from '@/stores/library'
-import type { DocumentDoc, PageDoc, VideoDoc, WorkbookDoc } from '@/types'
+import type { DocumentDoc, EmailDoc, PageDoc, VideoDoc, WorkbookDoc } from '@/types'
 import { designPath } from '@/features/projects/actions'
 import { CommentsPanel } from './CommentsPanel'
 
 const VideoViewer = lazy(() => import('@/features/video/Preview').then((m) => ({ default: m.VideoViewer })))
 const DocumentViewer = lazy(() => import('@/features/documents/DocumentViewer'))
+const EmailViewer = lazy(() => import('@/features/email/EmailViewer'))
 const SheetViewer = lazy(() => import('@/features/sheets/SheetViewer'))
 const Presenter = lazy(() => import('@/features/presentations/Presenter'))
 
@@ -71,6 +72,7 @@ function LocalShared({ token }: { token: string }) {
   const [video, setVideo] = useState<VideoDoc>()
   const [text, setText] = useState<DocumentDoc>()
   const [sheet, setSheet] = useState<WorkbookDoc>()
+  const [mail, setMail] = useState<EmailDoc>()
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [room, setRoom] = useState(() => Math.min(980, innerWidth - 32))
   const [i, setI] = useState(0)
@@ -89,6 +91,7 @@ function LocalShared({ token }: { token: string }) {
       setVideo(c?.video)
       setText(c?.document)
       setSheet(c?.sheet)
+      setMail(c?.email)
       setSize(board ?? d)
       setPages(board ? [board.page] : c?.pages ?? [])
     })()
@@ -117,11 +120,12 @@ function LocalShared({ token }: { token: string }) {
         <Link to="/" aria-label="CANVIO home"><Logo compact /></Link>
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{design.title} <span className="font-normal text-soft">by {design.owner}, {access === 'view' ? 'view only' : 'you can comment'}</span></h1>
         <Button size="sm" icon={Copy} onClick={() => void duplicateDesign(design.id, undefined, { shares: [], collaborators: [] }).then((d) => d && go(designPath(d)))}>Make a copy</Button>
-        {!video && !text && !sheet && <Button size="sm" variant="primary" icon={MonitorPlay} onClick={() => setPresenting(true)}>Present</Button>}
+        {!video && !text && !sheet && !mail && <Button size="sm" variant="primary" icon={MonitorPlay} onClick={() => setPresenting(true)}>Present</Button>}
       </header>
       <div className="flex flex-1 flex-col lg:flex-row">
         <main className="flex min-h-[50dvh] flex-1 flex-col items-center justify-center gap-4 p-4 sm:p-6">
           {sheet && <div className="h-[76dvh] w-full overflow-hidden rounded-xl border border-line bg-white"><Suspense fallback={<PageLoader />}><SheetViewer sheet={sheet} /></Suspense></div>}
+          {mail && <Suspense fallback={<PageLoader />}><EmailViewer email={mail} width={room} /></Suspense>}
           {text && <Suspense fallback={<PageLoader />}><DocumentViewer document={text} width={room} /></Suspense>}
           {video && <Suspense><VideoViewer doc={video} width={design.width} height={design.height} /></Suspense>}
           {src && <img src={src} alt={`${design.title}, page ${i + 1}`} className="max-h-[76dvh] max-w-full bg-white shadow-lift" />}

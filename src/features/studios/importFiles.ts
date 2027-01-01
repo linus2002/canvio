@@ -35,6 +35,7 @@ async function build(s: Studio, files: File[]): Promise<DesignMeta | undefined> 
   const assets = await uploadFiles(files)
   if (!assets.length) return
   const title = nameOf(assets[0])
+  if (s.kind === 'email') return (await import('@/features/email/start')).emailFromPictures(title, assets)
   if (s.kind === 'video') return (await import('@/features/video/starters')).videoFromAssets(title, assets)
 
   const deck = assets.find((a) => a.type === 'pptx')

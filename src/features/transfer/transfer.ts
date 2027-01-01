@@ -51,6 +51,7 @@ export async function thumbnail(page: PageDoc, size: Size, board: boolean): Prom
 export async function sendTo(target: DesignMeta, p: Parcel): Promise<void> {
   if (target.kind === 'document') return (await import('@/features/documents/bridge')).appendImagesToDocument(target.id, [await pictureOf(p)])
   if (target.kind === 'video') return (await import('@/features/video/bridge')).appendToVideo(target.id, [await pictureOf(p)])
+  if (target.kind === 'email') return (await import('@/features/email/start')).appendToEmail(target.id, [await pictureOf(p)])
   await settleDraft(target.id)
   const content = await loadContent(target.id)
   if (!content) throw new Error('This project could not be opened')

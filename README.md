@@ -11,6 +11,7 @@ A creative suite that runs in the browser. Projects and files are saved in the b
 | Video | `/video/:id` | MP4, WebM, GIF |
 | Document | `/document/:id` | PDF, DOCX, HTML |
 | Spreadsheet | `/sheet/:id`, all of them at `/sheets` | XLSX, CSV, PDF, PNG, web table |
+| Email | `/email/:id`, all of them at `/emails` | HTML, ZIP with pictures, test message (EML), pictures |
 
 Every project can also be saved as a `.canvio` file that includes its media and fonts.
 
@@ -55,6 +56,7 @@ On phones and tablets you can open, view, comment and make simple edits. Use a c
 | [API.md](docs/API.md) | Server routes, live connection, AI service |
 | [SECURITY.md](docs/SECURITY.md) | Protections, limits, what you must take care of |
 | [SHEETS.md](docs/SHEETS.md) | How spreadsheets work, functions, Excel files, limits |
+| [EMAIL.md](docs/EMAIL.md) | How emails are made, fields, sending services, what mailboxes do with them |
 | [SOCIAL.md](docs/SOCIAL.md) | Connecting social platforms, what works where, how posts are sent |
 | [STORAGE.md](docs/STORAGE.md) | Where files are kept, uploads, clean-up |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Installing, updating, going back, watching |
@@ -70,8 +72,9 @@ These need a service that you choose and host. The app says so where it matters.
 | --- | --- | --- |
 | Cloud library | Everything lives in this browser's IndexedDB | A Sanity project, see below |
 | Reaching other computers | Accounts, teams and live editing work for everyone who can open the address CANVIO runs at. By default that is this computer only | A host with HTTPS, see below |
-| Email | Invitations and notices appear in CANVIO, and invitation links can be copied | `CANVIO_MAIL_URL` |
+| Notices by email | Invitations and notices appear in CANVIO, and invitation links can be copied | `CANVIO_MAIL_URL` |
 | Google and other sign-in | Email and password | Your own client ID and secret |
+| Mailchimp, Brevo, SendGrid | Designing, checking and downloading emails. Saving templates and sending tests is only tested against stand-ins | An account there and its API key, see [EMAIL.md](docs/EMAIL.md#sending-services) |
 | Browser push notices | Notices appear while CANVIO is open | A push service |
 | Team billing | The owner can keep billing details. Nothing is charged | A payment provider |
 | AI text, images and busy-background removal | Off. Plain backgrounds can be removed without it | `CANVIO_AI_URL`, see [API.md](docs/API.md#ai-service) |
@@ -127,7 +130,7 @@ The server decides all of this in `server/workspace/access.mjs`, for each reques
 
 - **Designs, animations and whiteboards** are one shared [Yjs](https://yjs.dev) document per project. Each property of each element merges on its own, so one person can move a shape while another recolours it. Edits made offline merge on return. If two people change the same property at the same moment, one value wins, the same one for everyone.
 - **Spreadsheets** work the same way, cell by cell. Rows that somebody inserts do not move what another person is typing. Protected cells are checked on the server.
-- **Documents and videos** are edited by one person at a time while others watch. If someone edited offline meanwhile, both versions are kept.
+- **Documents, videos and emails** are edited by one person at a time while others watch. If someone edited offline meanwhile, both versions are kept.
 - **Versions** are kept every 10 minutes of editing and when everyone has left: the latest 60, and all that you name. Going back to a version first keeps the present one.
 
 ### Backups
@@ -163,10 +166,11 @@ Earlier releases kept an address and key in the browser. They are removed from t
 
 ```
 src/editor/                  canvas, toolbar, side panels, layers, photo tools, export
-src/features/studios/        the twelve studios, their start pages and file import
+src/features/studios/        the studios, their start pages and file import
 src/features/video/          Video Studio
 src/features/documents/      Document Studio
 src/features/sheets/         Sheets: engine, grid, charts, files, templates
+src/features/email/          Email Studio: blocks, templates, checks, downloads
 src/features/transfer/       sending elements and pages to another project
 src/features/discover/       Elements library: search, suggestions, sources, saved lists, credits
 src/features/library-admin/  looking after the shared collection
@@ -185,6 +189,7 @@ shared/sheets.mjs            how a spreadsheet becomes a shared document, used b
 shared/pages.mjs             how a design becomes a shared document, used by both sides
 server/collab.mjs            simple relay without accounts
 server/social/               planning and sending posts, one file per platform
+server/email/                sending services, link check and review of emails
 shared/social.mjs            what each platform accepts, used by both sides
 server/library/              outside libraries and the shared collection: keys, licences, limits
 shared/words.mjs             related words for search

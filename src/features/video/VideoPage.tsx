@@ -9,7 +9,7 @@ import { isPicture } from '@/services/assets'
 import { loadDesignFonts } from '@/services/fonts'
 import { MissingProject, OnlineGate } from '@/features/online/OnlineGate'
 import { Company, WholeComments } from '@/features/online/WholeParts'
-import { useWhole } from '@/features/online/whole'
+import { useWhole, windowLeft } from '@/features/online/whole'
 import { useLibrary } from '@/stores/library'
 import { useWorkspace } from '@/stores/workspace'
 import { droppedAssets, hasAssets, joinWorkspace } from '@/features/assets/workspace'
@@ -41,7 +41,7 @@ function Cutter({ id, setMissing }: { id: string; setMissing: (m: boolean) => vo
   const [comments, setComments] = useState(false)
   useEffect(() => { if (sent && useVideo.getState().status === 'offline') useVideo.setState({ status: 'saved' }) }, [sent])
   const { title, status, canUndo, canRedo, id: open } = useVideo()
-  const [dialog, setDialog] = useState<'export' | 'share' | 'history' | null>(null)
+  const [dialog, setDialog] = useState<'export' | 'share' | 'history' | null>(() => windowLeft(id))
   const [props, setProps] = useState(false)
   const closeDialog = useCallback(() => setDialog(null), [])
   useTitle(title || 'Video')

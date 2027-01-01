@@ -33,7 +33,7 @@ function metaFrom(c: ProjectCard, user: string, old?: DesignMeta): DesignMeta {
     // Folders of a personal project are this person's own business and stay in this browser.
     folderId: inTeam ? c.folderId : old?.online && !old.online.teamId ? old.folderId : old && !old.online ? old.folderId : null,
     owner: c.owner?.name ?? 'Someone', origin: mine || inTeam ? 'own' : 'shared', sharedBy: mine ? undefined : c.owner?.name, isBrandTemplate: c.isTemplate, media: c.media,
-    online: { user, level: c.level, owner: c.owner, teamId: c.teamId, teamAccess: c.teamAccess, rev: c.rev, expires: c.expires, cover: old?.online?.cover ?? null, here: c.here },
+    online: { user, level: c.level, owner: c.owner, teamId: c.teamId, teamAccess: c.teamAccess, rev: c.rev, expires: c.expires, review: c.review, cover: old?.online?.cover ?? null, here: c.here },
   }
 }
 
@@ -180,7 +180,7 @@ export async function putOnline(id: string, teamId: string | null = null, onProg
   const ready: DesignContent = isLiveKind(d.kind) && !content.sheet ? { ...content, pages: await plainPages(content) } : content
   const comments = (await storage.list<CommentThread>('comments')).filter((c) => c.designId === id)
   const card = await api<ProjectCard>('POST', '/projects', {
-    id, title: d.title, kind: d.kind, categoryId: d.categoryId, width: d.width, height: d.height, pageCount: d.pageCount, createdAt: d.createdAt, isTemplate: !!d.isBrandTemplate, teamId, content: { pages: ready.pages, video: ready.video, document: ready.document, sheet: ready.sheet }, comments,
+    id, title: d.title, kind: d.kind, categoryId: d.categoryId, width: d.width, height: d.height, pageCount: d.pageCount, createdAt: d.createdAt, isTemplate: !!d.isBrandTemplate, teamId, content: { pages: ready.pages, video: ready.video, document: ready.document, sheet: ready.sheet, email: ready.email }, comments,
   })
   const next = await takeCard({ ...card, media: d.media ?? [] })
   for (const c of comments) await storage.remove('comments', c.id)
@@ -220,7 +220,7 @@ setOnline({
     if (here && waiting?.dirty) { if (waiting.rev !== undefined) revs.set(d.id, waiting.rev); return here }
     try {
       const { rev, content } = await api<{ rev: number; content: Omit<DesignContent, 'id'> }>('GET', `/projects/${d.id}/content`)
-      const fresh: DesignContent = { pages: content.pages ?? [], ...(content.video ? { video: content.video } : {}), ...(content.document ? { document: content.document } : {}), ...(content.sheet ? { sheet: content.sheet } : {}), id: d.id, rev }
+      const fresh: DesignContent = { pages: content.pages ?? [], ...(content.video ? { video: content.video } : {}), ...(content.document ? { document: content.document } : {}), ...(content.sheet ? { sheet: content.sheet } : {}), ...(content.email ? { email: content.email } : {}), id: d.id, rev }
       await getFiles(d.id).catch(() => undefined)
       await storage.put('contents', fresh)
       revs.set(d.id, rev)

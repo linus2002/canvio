@@ -20,6 +20,8 @@ import type { Seen, Shown } from './useProject'
 
 const VideoViewer = lazy(() => import('@/features/video/Preview').then((m) => ({ default: m.VideoViewer })))
 const DocumentViewer = lazy(() => import('@/features/documents/DocumentViewer'))
+const EmailViewer = lazy(() => import('@/features/email/EmailViewer'))
+const ReviewButton = lazy(() => import('@/features/email/Review'))
 const SheetViewer = lazy(() => import('@/features/sheets/SheetViewer'))
 const Presenter = lazy(() => import('@/features/presentations/Presenter'))
 const ShareDialog = lazy(() => import('@/features/collaboration/ShareDialog').then((m) => ({ default: m.ShareDialog })))
@@ -110,6 +112,7 @@ export function ProjectViewer({ p, seen, notice }: { p: Shown; seen: Seen; notic
         <Link to="/" aria-label="CANVIO home" className="rounded-lg"><Logo compact /></Link>
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{c?.title ?? p.title} <span className="font-normal text-soft">{p.owner ? `by ${p.owner.name}, ` : ''}{atLeast(p.level, 'edit') ? 'watching' : p.level === 'comment' ? 'you can comment' : 'view only'}</span></h1>
         <PeersBar peers={seen.peers} pages={c?.sheet ? book?.sheets ?? [] : pages} named={!!c?.sheet} holder={seen.turn?.holder?.id} onGo={(id) => c?.sheet ? book?.go(id, seen.peers.find((x) => x.pageId === id)?.selected?.[0]) : setI(Math.max(0, pages.findIndex((x) => x.id === id)))} />
+        {p.kind === 'email' && mine && <Suspense><ReviewButton id={p.id} /></Suspense>}
         <IconButton icon={MessageSquare} label="Comments" active={panel} onClick={() => setPanel(!panel)} />
         {mine && <Button size="sm" className="h-9 max-sm:px-2.5" aria-label="Make a copy" onClick={() => void duplicateDesign(p.id).then((d) => d && go(designPath(d)))}><Copy size={15} /><span className="hidden md:inline">Make a copy</span></Button>}
         {mine && <Button size="sm" className="h-9 max-sm:px-2.5" aria-label="Share" onClick={() => setSharing(true)}><Share2 size={15} /><span className="hidden md:inline">Share</span></Button>}
@@ -121,6 +124,7 @@ export function ProjectViewer({ p, seen, notice }: { p: Shown; seen: Seen; notic
           {!c && <div className="grid flex-1 place-items-center"><Spinner label="Opening the project" /></div>}
           {c?.document && <Suspense fallback={<PageLoader />}><DocumentViewer document={c.document} width={room} /></Suspense>}
           {c?.video && <Suspense><VideoViewer doc={c.video} width={c.width} height={c.height} /></Suspense>}
+          {c?.email && <Suspense fallback={<PageLoader />}><EmailViewer email={c.email} width={room} /></Suspense>}
           {c?.sheet && <Suspense fallback={<PageLoader />}><SheetViewer sheet={c.sheet} people={seen.peers} threads={threads} onOpen={setBook} onPlace={setCell} /></Suspense>}
           {c && page && <LivePage key={page.id} page={page} width={sizeOf(page, c).width} height={sizeOf(page, c).height} board={p.kind === 'whiteboard'} seen={seen} threads={threads} label={`${c.title}, page ${at + 1}`} onOpen={openThread} />}
           {pages.length > 1 && <div className="flex shrink-0 items-center gap-2 rounded-xl bg-white px-2 py-1 text-sm shadow-sm"><IconButton icon={ChevronLeft} label="Previous page" tip="none" disabled={at === 0} onClick={() => setI(at - 1)} /><span className="tabular-nums">{at + 1} of {pages.length}</span><IconButton icon={ChevronRight} label="Next page" tip="none" disabled={at === pages.length - 1} onClick={() => setI(at + 1)} /></div>}

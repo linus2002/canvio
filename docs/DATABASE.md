@@ -26,6 +26,8 @@ It runs with write-ahead logging, foreign keys on, `synchronous = NORMAL` and a 
 | `notifications`, `activity` | Notices and history | notices: user |
 | `audit` | Sign-ins, permission changes, removals, refused requests | |
 | `sheet_changes` | Who changed which cell of a spreadsheet, from what to what. The latest 5,000 per project | project |
+| `project_reviews` | Who asked for the review of an email, who was asked, and the answer | project |
+| `email_services` | Connected sending services. Their keys are encrypted | user or team |
 | `versions` | Version records. Their content is stored in the row, compressed | project |
 | `uploads` | Uploads that are under way | user |
 | `searches` | How often an ordinary word was searched for. Never who, and never other text | |
@@ -50,7 +52,7 @@ Media files are not in the database. Project content is, because it is JSON or a
 
 - All queries use placeholders. Table and column names come only from the code.
 - Changes that belong together run in `db.tx`, which is all or nothing.
-- Documents and videos are saved with the `rev` they were based on. An older `rev` is refused, so a late save never overwrites a newer version.
+- Documents, videos and emails are saved with the `rev` they were based on. An older `rev` is refused, so a late save never overwrites a newer version.
 - Every live change is written before others see it. After 200 changes, or when everyone has left, they are packed into one document.
 - Lists that can grow without end (notices, activity, audit, versions) are read in limited pages.
 
@@ -66,6 +68,7 @@ Media files are not in the database. Project content is, because it is JSON or a
 | 4 | The `social_` tables, and `kept_assets`, a view of all files that something still uses |
 | 5 | `sheet_changes` |
 | 6 | The `library_` tables, and `users.admin` for who looks after the shared collection |
+| 7 | `project_reviews` and `email_services` |
 
 To change the database, add a step at the end. Never edit one that has been released. Prefer adding over renaming or removing.
 

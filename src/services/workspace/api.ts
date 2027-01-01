@@ -1,4 +1,4 @@
-import type { AccessLevel, OnlineLevel, ProjectKind, PublicUser } from '@/types'
+import type { AccessLevel, OnlineLevel, ProjectKind, PublicUser, ReviewState } from '@/types'
 
 /* The online workspace, as the browser sees it. Every request goes through `api`. */
 
@@ -60,6 +60,8 @@ export interface ProjectCard {
   expires: number | null
   owner: PublicUser | null
   media: string[]
+  /** Emails only. */
+  review?: ReviewState
   here: { userId: string; name: string; picture: string | null; color: string }[]
 }
 export interface AssetCard {

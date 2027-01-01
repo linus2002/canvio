@@ -51,6 +51,19 @@ All of this is tested against stand-ins, never with the real platforms.
 
 Protection is about who may change cells, not who may see them. Everyone who can open a spreadsheet receives all of it, hidden sheets included.
 
+## Email
+
+| Protection | How | Checked by |
+| --- | --- | --- |
+| Text in emails | Read into a list of allowed parts and written anew, so scripts, handlers and unknown code cannot get through. Links may only be web, mail and phone addresses | `email.test.ts` |
+| Names and other values from a spreadsheet | Escaped wherever they are put in | `email.test.ts` |
+| Preview | Shown in a frame without scripts | `email` |
+| Keys of sending services | Encrypted like those of social accounts, bound to the connection, never sent to a browser | `email-server.test.ts` |
+| Who may use a service | Only its owner, or the team it belongs to. Checked on each request | `email-server.test.ts`, `email-team` |
+| What goes to a service | The server refuses HTML with scripts, frames, forms or event handlers | `email-server.test.ts` |
+| Link check | Public addresses on ports 80 and 443 only, checked again at each redirect, so it cannot be used to look into your network | `email-server.test.ts`, `email-team` |
+| Review | Only people who may comment on the email can answer, not the one who asked while someone else can. A change takes an approval back | `email-server.test.ts`, `email-team` |
+
 ## Attacks
 
 | Risk | Protection |
@@ -105,4 +118,4 @@ Checked by `production.test.ts` and `problems.test.ts`.
 - **Files in Sanity** can be opened by anyone who has their address.
 - **Updates.** Run `npm audit` regularly.
 
-If a secret leaks: change `CANVIO_SECRET`, or delete `secret` in the data folder, and restart. Links and invitations that were sent stop working, and social accounts have to be connected again. Sessions are not tied to this secret. To end them all, stop the server and run `DELETE FROM sessions` on the database.
+If a secret leaks: change `CANVIO_SECRET`, or delete `secret` in the data folder, and restart. Links and invitations that were sent stop working, and social accounts and email services have to be connected again. Sessions are not tied to this secret. To end them all, stop the server and run `DELETE FROM sessions` on the database.

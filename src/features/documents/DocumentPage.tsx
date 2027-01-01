@@ -6,7 +6,7 @@ import { Button, IconButton, Logo, Menu, MenuDivider, MenuItem, PageLoader } fro
 import { SaveState, TitleField } from '@/editor/toolbar/TopBar'
 import { MissingProject, OnlineGate } from '@/features/online/OnlineGate'
 import { Company, WholeComments } from '@/features/online/WholeParts'
-import { useWhole } from '@/features/online/whole'
+import { useWhole, windowLeft } from '@/features/online/whole'
 import { useWorkspace } from '@/stores/workspace'
 import { designPath } from '@/features/projects/actions'
 import { CreateDialog } from '@/features/projects/CreateDialog'
@@ -124,7 +124,7 @@ function Writer({ id, setMissing }: { id: string; setMissing: (m: boolean) => vo
   const { title, status, id: open } = useDoc()
   const createOpen = useUi((s) => s.createOpen)
   const [page, setPage] = useState(0)
-  const [dialog, setDialog] = useState<'export' | 'share' | 'history' | null>(null)
+  const [dialog, setDialog] = useState<'export' | 'share' | 'history' | null>(() => windowLeft(id))
   const account = useWorkspace((s) => s.phase !== 'off' && s.phase !== 'checking'), sent = useWhole((s) => s.sent)
   const [comments, setComments] = useState(false)
   useEffect(() => { if (sent && useDoc.getState().status === 'offline') useDoc.setState({ status: 'saved' }) }, [sent])

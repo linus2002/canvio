@@ -200,7 +200,7 @@ export interface PageDoc {
 }
 
 /** Which editor a project opens in. Presentations, collages and other page designs are all `design`. */
-export type ProjectKind = 'design' | 'animation' | 'whiteboard' | 'video' | 'document' | 'sheet'
+export type ProjectKind = 'design' | 'animation' | 'whiteboard' | 'video' | 'document' | 'sheet' | 'email'
 
 export type AccessLevel = 'view' | 'comment' | 'edit'
 
@@ -252,6 +252,8 @@ export interface DesignMeta {
 
 export type OnlineLevel = AccessLevel | 'manage'
 export interface PublicUser { id: string; name: string; username: string; picture: string | null }
+/** `outdated` was approved, and changed after that. */
+export type ReviewState = 'none' | 'waiting' | 'approved' | 'changes' | 'outdated'
 export interface OnlineInfo {
   /** The account this copy belongs to. It is hidden from everyone else who uses this browser. */
   user: string
@@ -261,6 +263,8 @@ export interface OnlineInfo {
   teamAccess: 'role' | 'none'
   rev: number
   expires: number | null
+  /** Emails only. */
+  review?: ReviewState
   /** Fingerprint of the cover that is kept here. */
   cover: string | null
   here: { userId: string; name: string; picture: string | null; color: string }[]
@@ -272,6 +276,7 @@ export interface DesignContent {
   video?: VideoDoc
   document?: DocumentDoc
   sheet?: WorkbookDoc
+  email?: EmailDoc
   /** Which version of an online project this copy is. */
   rev?: number
   /** Changes with every save, so one tab notices what another one stored. */
@@ -689,4 +694,47 @@ export interface VideoDoc {
   overlays: VideoOverlay[]
   audio: VideoAudio[]
   tracks?: VideoTrack[]
+}
+
+/* Emails */
+
+/** Text as the editor keeps it: paragraphs, headings, lists and quotes with simple looks. Everything else is dropped. */
+export interface RichNode { type: string; text?: string; attrs?: Record<string, unknown>; marks?: { type: string; attrs?: Record<string, unknown> }[]; content?: RichNode[] }
+/** Empty values follow the look of the whole email. */
+export interface EmailLook { fontFamily?: string; size?: number; weight?: number; color?: string; line?: number; spacing?: number; align?: 'left' | 'center' | 'right' }
+export interface EmailBox { bg?: string; top: number; right: number; bottom: number; left: number; border?: { width: number; color: string; style: 'solid' | 'dashed' | 'dotted' }; radius?: number; /** Space around the block, outside its background. */ outer?: { top: number; side: number; bottom: number } }
+export interface EmailPic { assetId: string; alt: string; w: number; h: number; /** Only there to look nice, so it needs no description. */ decor?: boolean }
+export interface EmailLink { label: string; href: string }
+export type SocialKind = 'facebook' | 'instagram' | 'x' | 'linkedin' | 'youtube' | 'tiktok' | 'pinterest' | 'whatsapp' | 'website' | 'email'
+export interface EmailButton { label: string; href: string; bg?: string; color?: string; radius?: number; size?: number; padX?: number; padY?: number; full?: boolean; border?: { width: number; color: string } }
+interface EmailBase { id: string; box: EmailBox; hide?: 'phone' | 'computer' }
+export type EmailBlock = EmailBase & (
+  | { type: 'heading'; level: 1 | 2 | 3; text: RichNode; look: EmailLook }
+  | { type: 'text'; text: RichNode; look: EmailLook }
+  | { type: 'image'; pic: EmailPic | null; width: number; align: 'left' | 'center' | 'right'; href: string; radius?: number }
+  | { type: 'logo'; pic: EmailPic | null; width: number; align: 'left' | 'center' | 'right'; href: string; radius?: number }
+  | { type: 'button'; button: EmailButton; look: EmailLook }
+  | { type: 'divider'; color: string; thick: number; width: number; style: 'solid' | 'dashed' | 'dotted' }
+  | { type: 'spacer'; height: number }
+  | { type: 'social'; links: { kind: SocialKind; href: string }[]; size: number; gap: number; align: 'left' | 'center' | 'right'; shape: 'circle' | 'square' | 'plain'; color?: string }
+  | { type: 'video'; pic: EmailPic | null; href: string; play: string; radius?: number }
+  | { type: 'product'; pic: EmailPic | null; name: string; text: string; price: string; was: string; button: EmailButton; layout: 'top' | 'side'; look: EmailLook }
+  | { type: 'gallery'; pics: (EmailPic & { href?: string })[]; columns: 2 | 3 | 4; gap: number; radius?: number }
+  | { type: 'nav'; links: EmailLink[]; gap: number; look: EmailLook }
+  | { type: 'contact'; company: string; address: string; phone: string; email: string; site: string; look: EmailLook }
+  | { type: 'unsubscribe'; note: string; label: string; href: string; prefs: string; online: string; look: EmailLook }
+  | { type: 'columns'; name: string; cols: EmailBlock[][]; /** Shares of the width, in percent. */ widths: number[]; gap: number; stack: boolean; valign: 'top' | 'middle' | 'bottom' })
+export type EmailBlockType = EmailBlock['type']
+export interface EmailField { key: string; label: string; fallback: string; sample: string; custom?: boolean }
+export interface EmailStyle {
+  width: number; page: string; body: string; text: string; heading: string; link: string; fontFamily: string; headingFont: string; size: number; line: number; headingWeight: number
+  button: string; buttonText: string; buttonRadius: number; radius: number
+}
+export interface EmailDoc {
+  subject: string; preview: string; /** Marketing mail needs a way to unsubscribe. */ marketing: boolean; lang: string
+  style: EmailStyle; blocks: EmailBlock[]; fields: EmailField[]
+  /** Where the pictures can be reached on the web, for services that do not keep them. */
+  pictures?: string
+  /** A spreadsheet with the people it goes to. The people themselves are never copied into the email. */
+  people?: { id: string; sheet: string; match: Record<string, string> }
 }

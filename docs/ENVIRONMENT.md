@@ -45,7 +45,7 @@ Staging and production follow the same rules, so a setting that fails in product
 | `PORT`, `HOST` | `4300`, `127.0.0.1` | Where the server listens. Keep the default host behind a proxy |
 | `CANVIO_PUBLIC_URL` | | The address people use. It goes in links and email, turns on `Secure` cookies and HSTS when it is https, and requests from other sites are refused |
 | `CANVIO_DATA_DIR` | `.canvio-data` | Database, files and signing secret. Back it up |
-| `CANVIO_SECRET` | made on first start | Signs links, at least 32 characters. If it changes, links and invitations that were sent stop working, and social accounts have to be connected again. People stay signed in |
+| `CANVIO_SECRET` | made on first start | Signs links, at least 32 characters. If it changes, links and invitations that were sent stop working, and social accounts and email services have to be connected again. People stay signed in |
 | `CANVIO_TRUST_PROXY` | | `1` only behind your own proxy, so limits count the visitor and not the proxy |
 | `CANVIO_QUOTA_GB` | `5` | Space for uploaded files per person and per team |
 | `CANVIO_SIGNUPS_PER_HOUR` | `10` | New accounts per network address |

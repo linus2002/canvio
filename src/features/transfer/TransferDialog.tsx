@@ -15,7 +15,7 @@ import { sendTo, sendToNew, type Parcel } from './transfer'
 
 const NEW: { kind: ProjectKind; categoryId: string; name: string }[] = [
   { kind: 'design', categoryId: 'presentation', name: 'Presentation' }, { kind: 'document', categoryId: 'writer', name: 'Document' }, { kind: 'animation', categoryId: 'animation', name: 'Animation' },
-  { kind: 'video', categoryId: 'video-wide', name: 'Video' }, { kind: 'whiteboard', categoryId: 'whiteboard', name: 'Whiteboard' },
+  { kind: 'video', categoryId: 'video-wide', name: 'Video' }, { kind: 'whiteboard', categoryId: 'whiteboard', name: 'Whiteboard' }, { kind: 'email', categoryId: 'email', name: 'Email' },
 ]
 
 function Row({ d, onPick }: { d: DesignMeta; onPick: () => void }) {
@@ -58,7 +58,7 @@ export default function TransferDialog({ onClose }: { onClose: () => void }) {
         <h3 className="mb-2 text-[13px] font-medium">Add it to a project</h3>
         <input className="field mb-2" aria-label="Search projects" placeholder="Search your projects" value={q} onChange={(e) => setQ(e.target.value)} />
         {list.length ? <ul className="thin-scroll -mx-2 max-h-72 overflow-y-auto">{list.map((d) => <Row key={d.id} d={d} onPick={() => void send(async (p) => { await sendTo(d, p); return d })} />)}</ul> : <p className="py-5 text-center text-[13px] text-soft">{q ? 'No projects match that search' : 'Your other projects are listed here.'}</p>}
-        <p className="mt-3 text-xs text-soft">Elements stay editable in designs, animations and whiteboards. Documents and videos get a picture.</p>
+        <p className="mt-3 text-xs text-soft">Elements stay editable in designs, animations and whiteboards. Documents, emails and videos get a picture.</p>
       </>}
     </Modal>
   )

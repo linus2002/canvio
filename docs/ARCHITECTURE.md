@@ -43,6 +43,7 @@ React 19, TypeScript, Vite, Tailwind CSS, Zustand, React Router and Fabric.js.
 | `sheet` | Sheets, see [SHEETS.md](SHEETS.md) | By everyone at once, cell by cell |
 | `document` | Document Studio (Tiptap) | By one person at a time |
 | `video` | Video Studio | By one person at a time |
+| `email` | Email Studio, see [EMAIL.md](EMAIL.md) | By one person at a time |
 
 ## Server
 
@@ -67,6 +68,12 @@ Plain Node: no framework, and `ws` and `yjs` as its only packages.
 | `net.mjs` | The only way out to the platforms, and what their errors mean |
 | `platforms/` | One file per platform: login, sending, numbers |
 
+| File in `server/email` | Does |
+| --- | --- |
+| `index.mjs` | Routes and their rules, and the review of an email |
+| `providers.mjs` | One object per sending service |
+| `links.mjs` | Opens the links of an email, on public addresses only |
+
 `npm run dev` and `npm run preview` run the same workspace code inside Vite.
 
 ## Social media
@@ -87,7 +94,7 @@ Edits to different things always merge. For the same property at the same moment
 
 `shared/sheets.mjs` does the same for spreadsheets, with every cell and every format as an entry. Rows and columns have an id that never changes, so inserting one moves nothing that others are working on.
 
-Documents and videos have a turn: one person edits and the others watch. A save names the version it was based on, and an older one is refused. If someone edited offline meanwhile, both versions are kept.
+Documents, videos and emails have a turn: one person edits and the others watch. A save names the version it was based on, and an older one is refused. If someone edited offline meanwhile, both versions are kept.
 
 ## Limits of this design
 

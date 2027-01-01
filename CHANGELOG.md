@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.12.0: Email
+
+### Added
+- Email Studio (`/emails`): emails built from 20 kinds of block, with typing in place, dragging, undo, blocks saved for reuse, and styles from your brand kit.
+- 26 templates in 18 kinds, and quick starts for a newsletter, a promotion and an announcement.
+- Preview at the width of a computer, tablet and phone, for a sample reader or people from a spreadsheet.
+- Fields such as the first name, with a fallback, written the way Mailchimp, Brevo or SendGrid expects.
+- **Check** finds missing descriptions, empty and broken links, weak contrast, small text, a missing unsubscribe link and mistakes in the HTML.
+- Downloads: HTML, a ZIP with pictures, a test message, the pictures, and one finished email per person.
+- Connections to Mailchimp, Brevo and SendGrid for templates and tests. CANVIO reports only what the service confirmed.
+- Review of an email: ask people, approve, or ask for changes. A change takes the approval back.
+
+### Changed
+- Pages of designs can be sent to an email as pictures.
+- The database gains `project_reviews` and `email_services` (step 7). Make a backup before updating, as always.
+
+### Fixed
+- The Share and History windows closed after **Put online** in documents and videos.
+
+### Security
+- Keys of sending services are encrypted and never reach the browser. The link check cannot reach addresses inside your network.
+
 ## 0.11.0: a larger library
 
 ### Added

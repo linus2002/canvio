@@ -149,7 +149,7 @@ describe('data from before the collection', () => {
     const first = await run(), p = await Person.join(first, 'Cas'), id = await p.project(), dir = first.dir
     await first.stop(true)
     const db = new DatabaseSync(join(dir, 'canvio.db'))
-    for (const t of ['library_items', 'library_uses', 'library_saved', 'library_sources', 'library_failures']) db.exec(`DROP TABLE ${t}`)
+    for (const t of ['library_items', 'library_uses', 'library_saved', 'library_sources', 'library_failures', 'project_reviews', 'email_services']) db.exec(`DROP TABLE ${t}`)
     db.exec('ALTER TABLE users DROP COLUMN admin'); db.exec('PRAGMA user_version = 5'); db.close()
     const again = await run({ dir }); p.at = again
     expect((await p.get(`/projects/${id}`)).body.title).toBe('Poster'); expect((await p.get('/library/manage/items')).status).toBe(403); expect((await p.get('/me/library')).body.at).toBe(0)

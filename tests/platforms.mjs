@@ -174,10 +174,55 @@ export async function platforms(port = 0) {
         if (path === '/2/tweets') { if (posts.some((x) => x.platform === 'x' && x.text === b.text)) return say(403, { detail: 'You are not allowed to create a Tweet with duplicate content.', title: 'Forbidden' }), true; const id = next(); posts.push({ platform: 'x', id, text: b.text, media: b.media?.media_ids, key: req.headers['idempotency-key'] }); return say(201, { data: { id, text: b.text } }), true }
         if (/^\/2\/tweets\//.test(path)) return say(200, { data: { public_metrics: { impression_count: 200, like_count: 9, reply_count: 1, retweet_count: 2, quote_count: 1, bookmark_count: 3 } } }), true
       }
+
+      /* Services that send email */
+      if (host === 'us21.api.mailchimp.com') {
+        if (bearer !== MAIL_KEYS.mailchimp) return say(401, { title: 'API Key Invalid', status: 401, detail: "Your API key may be invalid, or you've attempted to access the wrong datacenter." }), true
+        if (path === '/3.0/') return say(200, { account_id: 'a1', login_id: '5', account_name: 'Corner Bakery' }), true
+        if (path === '/3.0/file-manager/files') { if (!b.name || !/^[A-Za-z0-9+/=]+$/.test(b.file_data ?? '')) return say(400, { detail: 'bad file' }), true; const id = next(); return say(200, { id, full_size_url: `https://mcusercontent.com/a1/images/${id}.jpg` }), true }
+        if (path === '/3.0/templates') { if (!b.name || b.name.length > 50 || !b.html) return say(400, { detail: 'The resource submitted could not be validated.', errors: [{ field: 'name', message: 'too long' }] }), true; const id = Number(next()); posts.push({ platform: 'mailchimp', id, title: b.name, html: b.html }); return say(200, { id, name: b.name }), true }
+        return false
+      }
+      if (host === 'api.brevo.com') {
+        if (req.headers['api-key'] !== MAIL_KEYS.brevo) return say(401, { code: 'unauthorized', message: 'Key not found' }), true
+        if (path === '/v3/account') return say(200, { companyName: 'Corner Bakery', email: 'owner@bakery.example' }), true
+        if (path === '/v3/senders') return say(200, { senders: [{ id: 1, name: 'Bakery', email: 'news@bakery.example', active: true }, { id: 2, name: 'Old', email: 'old@bakery.example', active: false }] }), true
+        if (b.sender?.email !== 'news@bakery.example') return say(400, { code: 'invalid_parameter', message: 'Sender is invalid / inactive' }), true
+        if (path === '/v3/smtp/templates') { const id = Number(next()); posts.push({ platform: 'brevo', id, title: b.templateName, subject: b.subject, html: b.htmlContent, active: b.isActive }); return say(201, { id }), true }
+        if (path === '/v3/smtp/email') { const id = `<${next()}@smtp-relay.mailin.fr>`; posts.push({ platform: 'brevo', id, test: true, to: b.to[0].email, subject: b.subject, html: b.htmlContent, text: b.textContent }); return say(201, { messageId: id }), true }
+        return false
+      }
+      if (host === 'api.sendgrid.com') {
+        if (bearer !== MAIL_KEYS.sendgrid) return say(401, { errors: [{ message: 'authorization required', field: null }] }), true
+        if (path === '/v3/scopes') return say(200, { scopes: S.scopes ?? ['mail.send', 'templates.create', 'templates.read'] }), true
+        if (path === '/v3/verified_senders') return say(200, { results: [{ id: 1, from_email: 'news@bakery.example', from_name: 'Bakery', verified: true }, { id: 2, from_email: 'new@bakery.example', verified: false }] }), true
+        if (path === '/v3/templates') return b.generation === 'dynamic' && b.name ? say(201, { id: `d-${next()}` }) : say(400, { errors: [{ message: 'bad' }] }), true
+        const v = /^\/v3\/templates\/(d-\d+)\/versions$/.exec(path)
+        if (v) { posts.push({ platform: 'sendgrid', id: v[1], title: b.name, subject: b.subject, html: b.html_content, text: b.plain_content }); return say(201, { id: next() }), true }
+        if (path === '/v3/mail/send') {
+          if (b.content[0].type !== 'text/plain' || b.content[1].type !== 'text/html' || !b.content.every((x) => x.value)) return say(400, { errors: [{ message: 'The content value must be a string at least one character in length.', field: 'content' }] }), true
+          const id = next(); posts.push({ platform: 'sendgrid', id, test: true, to: b.personalizations[0].to[0].email, from: b.from.email, subject: b.subject, html: b.content[1].value, files: (b.attachments ?? []).map((f) => [f.content_id, f.type, f.disposition]) }); return say(202, '', { 'x-message-id': id }), true
+        }
+        return false
+      }
+
+      /* Websites that links in an email lead to */
+      if (host === 'site.example') {
+        if (path === '/' || path === '/shop') return say(200, 'hello'), true
+        if (path === '/moved') return say(301, '', { location: 'https://site.example/shop' }), true
+        if (path === '/round') return say(302, '', { location: '/round' }), true
+        if (path === '/inside') return say(302, '', { location: 'http://192.168.0.1/admin' }), true
+        if (path === '/picky') return say(req.method === 'HEAD' ? 405 : 200, ''), true
+        if (path === '/members') return say(403, ''), true
+        if (path === '/broken') return say(500, ''), true
+        return say(404, ''), true
+      }
       return false
     }
   })
   await new Promise((ok) => server.listen(port, '127.0.0.1', ok))
   return Object.assign(S, { url: `http://127.0.0.1:${server.address().port}`, expire: (who) => { for (const [, t] of S.tokens) if (t.who === who) t.until = 0 }, stop: () => { server.closeAllConnections(); return new Promise((ok) => server.close(ok)) } })
 }
+/** Made up, and put together here so that they never look like a real key that leaked. */
+export const MAIL_KEYS = { mailchimp: `${'0a'.repeat(16)}-us21`, brevo: ['xkeysib', 'test'.repeat(8)].join('-'), sendgrid: ['SG', 'test'.repeat(5), 'test'.repeat(10)].join('.') }
 export const KEYS = { CANVIO_META_APP_ID: 'meta-id', CANVIO_META_APP_SECRET: 'meta-secret-0123456789', CANVIO_TIKTOK_CLIENT_KEY: 'tt-id', CANVIO_TIKTOK_CLIENT_SECRET: 'tiktok-secret-0123456789', CANVIO_LINKEDIN_CLIENT_ID: 'li-id', CANVIO_LINKEDIN_CLIENT_SECRET: 'linkedin-secret-0123456789', CANVIO_PINTEREST_APP_ID: 'pin-id', CANVIO_PINTEREST_APP_SECRET: 'pinterest-secret-0123456789', CANVIO_YOUTUBE_CLIENT_ID: 'yt-id', CANVIO_YOUTUBE_CLIENT_SECRET: 'youtube-secret-0123456789', CANVIO_X_CLIENT_ID: 'x-id', CANVIO_X_CLIENT_SECRET: 'x-secret-01234567890' }

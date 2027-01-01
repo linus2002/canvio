@@ -108,7 +108,7 @@ export async function fromAsset(a: Asset, where: Where, o: Steps): Promise<Media
 
 /** Designs with movement make better films than stills. */
 export const moves = (pages: PageDoc[]): boolean => pages.some((p) => p.objects.some((x) => { const o = x as { animation?: { effect: string }; exit?: { effect: string }; loop?: unknown; keys?: unknown[] }; return (o.animation && o.animation.effect !== 'none') || (o.exit && o.exit.effect !== 'none') || !!o.loop || !!o.keys?.length }))
-export const canPost = (d: DesignMeta): boolean => d.kind !== 'document' && d.kind !== 'sheet' && !d.trashedAt
+export const canPost = (d: DesignMeta): boolean => d.kind !== 'document' && d.kind !== 'sheet' && d.kind !== 'email' && !d.trashedAt
 
 export async function readDesign(id: string): Promise<{ design: DesignMeta; content: DesignContent }> {
   // The editor may have been left a moment ago, with its last change still on the way to storage.

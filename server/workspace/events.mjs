@@ -22,6 +22,7 @@ export function events(db, live, mail, publicUser) {
     'social-account': (n) => [`${n.data.account} has to be connected again`, 'Until then, posts to this account do not go out.'], 'social-ending': (n) => [`The connection to ${n.data.account} ends soon`, 'Connect the account again to keep planned posts going out.'],
     'social-review': (n) => [`${n.actor} asks you to approve "${n.data.title}"`, n.data.text], 'social-approved': (n) => [`${n.actor} approved "${n.data.title}"`, n.data.text], 'social-changes': (n) => [`${n.actor} asks for changes to "${n.data.title}"`, n.data.text], 'social-rejected': (n) => [`${n.actor} rejected "${n.data.title}"`, n.data.text],
     'social-comment': (n) => [`${n.actor} commented on "${n.data.title}"`, n.data.text], 'social-assigned': (n) => [`${n.actor} gave you the post "${n.data.title}"`, 'Open CANVIO to work on it.'], 'social-campaign': (n) => [`The campaign "${n.data.name}" changed`, 'Open CANVIO to see it.'],
+    review: (n) => [`${n.actor} asks you to review "${n.project}"`, n.data.text || 'Open CANVIO to look at it.'], 'review-approved': (n) => [`${n.actor} approved "${n.project}"`, n.data.text], 'review-changes': (n) => [`${n.actor} asks for changes to "${n.project}"`, n.data.text],
     role: (n) => [`Your role in ${n.team} changed`, `You are now ${n.data.role}.`], access: (n) => [`Your access to "${n.project}" changed`, `You can now ${n.data.level}.`],
   }
 

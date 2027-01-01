@@ -44,6 +44,9 @@ export function sentence(h: Happening): string {
     case 'resolved': return `resolved a comment on ${it}`
     case 'reopened': return `reopened a comment on ${it}`
     case 'version': return `saved the version "${d.name}" of ${it}`
+    case 'review-asked': return `sent ${it} for review`
+    case 'review-approved': return `approved ${it}`
+    case 'review-changes': return `asked for changes to ${it}`
     case 'went-back': return `took ${it} back to ${d.version ? `"${d.version}"` : `the version of ${fullTime(Number(d.at))}`}`
     case 'social-created': return `wrote the post ${it}`
     case 'social-scheduled': return `planned the post ${it}`
@@ -72,6 +75,9 @@ export function notice(h: Happening): string {
     case 'reply': return `replied on ${it}: ${d.text}`
     case 'mention': return `mentioned you on ${it}: ${d.text}`
     case 'went-back': return `took ${it} back to an earlier version`
+    case 'review': return `asks you to review ${it}${said(d.text)}`
+    case 'review-approved': return `approved ${it}${said(d.text)}`
+    case 'review-changes': return `asks for changes to ${it}${said(d.text)}`
     case 'social-published': return `published your post ${it}`
     case 'social-failed': return Number(d.published) > 0 ? `published your post ${it} on ${d.published} of ${d.accounts} accounts. ${d.error}` : `could not publish your post ${it}. ${d.error}`
     case 'social-soon': return `will publish ${it} ${when(d.at, d.zone)}`

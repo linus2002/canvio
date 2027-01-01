@@ -10,6 +10,7 @@ import { createFolder, destroyDesign, duplicateDesign, patchDesign, restoreDesig
 import { askConfirm, askText, toast } from '@/stores/ui'
 import type { DesignMeta } from '@/types'
 import { cx, errorMessage, timeAgo } from '@/utils'
+import { REVIEW } from '@/features/email/reviewState'
 import { Avatar, LEVEL_LABEL, TeamLogo } from '@/features/online/parts'
 import { leaveProject, moveToTeam } from '@/features/online/projects'
 import { atLeast } from '@/services/workspace/api'
@@ -89,6 +90,7 @@ export function DesignCard({ design: d, asTemplate = false }: { design: DesignMe
             {deleted ? `Deleted ${timeAgo(d.trashedAt!).toLowerCase()}` : d.origin === 'shared' ? `From ${d.sharedBy}${on ? `, ${LEVEL_LABEL[on.level].toLowerCase()}` : ''}` : `${d.kind === 'video' ? 'Video' : category(d.categoryId).singular}${d.pageCount > 1 ? `, ${d.pageCount} ${d.kind === 'sheet' ? 'sheets' : 'pages'}` : ''}`}
             {!deleted && ` · ${timeAgo(d.updatedAt)}`}{!deleted && on && !home && d.origin === 'own' && ' · Online'}
           </p>
+          {!deleted && on?.review && on.review !== 'none' && <p className={cx('mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium', REVIEW[on.review].tone)}>{REVIEW[on.review].name}</p>}
         </div>
         <Menu align="end" trigger={({ open, toggle }) => <IconButton icon={Ellipsis} label={`More for ${d.title}`} tip="none" aria-haspopup="menu" aria-expanded={open} className="size-8" onClick={toggle} />}>
           {deleted ? (
@@ -99,7 +101,7 @@ export function DesignCard({ design: d, asTemplate = false }: { design: DesignMe
           ) : (
             <>
               <MenuItem icon={Share2} onSelect={() => setSharing(true)}>Share</MenuItem>
-              {d.kind !== 'document' && d.kind !== 'sheet' && <MenuItem icon={CalendarClock} onSelect={() => void go(`/social/new?design=${d.id}`)}>Post to social media</MenuItem>}
+              {d.kind !== 'document' && d.kind !== 'sheet' && d.kind !== 'email' && <MenuItem icon={CalendarClock} onSelect={() => void go(`/social/new?design=${d.id}`)}>Post to social media</MenuItem>}
               {may('edit') && <MenuItem icon={Pencil} onSelect={() => void rename()}>Rename</MenuItem>}
               {d.isBrandTemplate && <MenuItem icon={FilePlus2} onSelect={() => void startFromOwn(go, d)}>Use this template</MenuItem>}
               <MenuItem icon={Copy} onSelect={() => void duplicateDesign(d.id).then((x) => x && toast('Copy created', 'success'))}>Duplicate</MenuItem>

@@ -6,7 +6,7 @@ import { GoOnline } from '@/features/collaboration/ShareDialog'
 import { api, type Version } from '@/services/workspace/api'
 import { useLibrary } from '@/stores/library'
 import { askConfirm } from '@/stores/ui'
-import type { DesignMeta, DocumentDoc, PageDoc, VideoDoc, WorkbookDoc } from '@/types'
+import type { DesignMeta, DocumentDoc, EmailDoc, PageDoc, VideoDoc, WorkbookDoc } from '@/types'
 import { cx, timeAgo } from '@/utils'
 import { compare } from './compare'
 import { compareSheets } from './compareSheets'
@@ -17,9 +17,10 @@ import { onRoom } from './room'
 
 const VideoViewer = lazy(() => import('@/features/video/Preview').then((m) => ({ default: m.VideoViewer })))
 const DocumentViewer = lazy(() => import('@/features/documents/DocumentViewer'))
+const EmailViewer = lazy(() => import('@/features/email/EmailViewer'))
 const SheetViewer = lazy(() => import('@/features/sheets/SheetViewer'))
 
-interface State { title: string; width: number; height: number; pages?: PageDoc[]; video?: VideoDoc; document?: DocumentDoc; sheet?: WorkbookDoc }
+interface State { title: string; width: number; height: number; pages?: PageDoc[]; video?: VideoDoc; document?: DocumentDoc; sheet?: WorkbookDoc; email?: EmailDoc }
 
 function Sheet({ c, page, board, label }: { c: State; page: PageDoc; board: boolean; label: string }) {
   const host = useRef<HTMLDivElement>(null)
@@ -50,6 +51,7 @@ function Preview({ d, version }: { d: DesignMeta; version: Version }) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       {c.document && <div className="thin-scroll max-h-[52dvh] overflow-auto rounded-xl bg-stage p-3"><Suspense fallback={<PageLoader />}><DocumentViewer document={c.document} width={520} /></Suspense></div>}
+      {c.email && <div className="thin-scroll h-[52dvh] overflow-auto rounded-xl bg-stage p-3"><Suspense fallback={<PageLoader />}><EmailViewer email={c.email} width={520} /></Suspense></div>}
       {c.video && <div className="rounded-xl bg-stage p-3"><Suspense><VideoViewer doc={c.video} width={c.width} height={c.height} /></Suspense></div>}
       {c.sheet && <>
         <div className="flex h-[44dvh] min-h-[260px] gap-3 rounded-xl bg-stage p-3 max-sm:flex-col">
@@ -133,7 +135,7 @@ export default function HistoryDialog({ designId, before, onClose }: { designId:
   if (!d) return null
   return (
     <Modal title="History" width={940} onClose={onClose}>
-      {!d.online ? <EmptyState icon={RotateCcw} title="Keep earlier versions of this project" body="An online project keeps versions by itself, so you can look at them, compare and go back. Only you can open it until you share it." action={<GoOnline d={d} before={before} label="Put online" />} /> : <>
+      {!d.online ? <EmptyState icon={RotateCcw} title="Keep earlier versions of this project" body="An online project keeps versions by itself, so you can look at them, compare and go back. Only you can open it until you share it." action={<GoOnline d={d} before={before} label="Put online" from="history" />} /> : <>
         <div className="mb-4 max-w-64"><Segmented label="History" value={tab} onChange={setTab} options={[{ value: 'versions', label: 'Versions' }, { value: 'activity', label: 'Activity' }]} /></div>
         {tab === 'versions' ? <Versions d={d} before={before} onDone={onClose} /> : <div className="min-h-[380px]"><ActivityList path={`/projects/${d.id}/activity`} projectId={d.id} link={false} /></div>}
       </>}

@@ -6,7 +6,7 @@ import type { OnlineLevel } from '@/types'
 
 export interface At { pageId: string; x: number; y: number; pointer: boolean; selected: string[]; editing: string | null }
 export type RoomMessage =
-  | { type: 'synced' | 'kept' | 'removed' | 'comments' | 'versions' | 'assets' | 'activity' }
+  | { type: 'synced' | 'kept' | 'removed' | 'comments' | 'versions' | 'assets' | 'activity' | 'review' }
   | { type: 'refused'; why?: string }
   | { type: 'level'; level: OnlineLevel }
   | { type: 'turn'; holder: Person | null; yours: boolean }

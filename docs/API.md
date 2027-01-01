@@ -66,7 +66,7 @@ Levels are `view` < `comment` < `edit` < `manage`. Team permissions are listed i
 | `GET /projects/:id/changes?before=&sheet=&cell=` | `edit`. Spreadsheets only: who changed which cell, a hundred at a time |
 | `GET /projects/:id/people`, `POST`, `PATCH`, `DELETE .../comments` | `comment`. Only authors edit a comment. `manage` may delete any |
 
-`PUT /projects/:id/content` is for documents and videos. It takes `{ rev, title, width, height, pageCount, content }`, and answers 409 if `rev` is not the newest. Designs, animations, whiteboards and spreadsheets change only through the live connection.
+`PUT /projects/:id/content` is for documents, videos and emails. It takes `{ rev, title, width, height, pageCount, content }`, and answers 409 if `rev` is not the newest. Designs, animations, whiteboards and spreadsheets change only through the live connection.
 
 ### Files
 
@@ -131,6 +131,20 @@ Only for administrators of the collection:
 | `PATCH`, `DELETE /library/items/:item` | Changes, accepts, hides or deletes an element |
 | `PATCH /library/manage/sources/:id`, `POST .../check` | Switches a source off or on, or asks it something |
 | `DELETE /library/manage/failures` | Clears the list of failed files |
+
+### Email
+
+| Route | Needs |
+| --- | --- |
+| `GET`, `POST /projects/:id/review` | `view` to read, `edit` to ask or withdraw, `comment` to answer |
+| `GET /email/services?team=` | An account, and for a team the right to create there. Keys are never part of an answer |
+| `POST /email/services` | `{ service, key, teamId?, eu?, replace? }`. Asks the service whether the key works. For a team: its owner or an administrator |
+| `DELETE /email/services/:id` | The same people. Only CANVIO forgets the key. Delete it at the service too |
+| `POST /email/services/:id/template` | Saves the email as a template at the service |
+| `POST /email/services/:id/test` | Sends one test through the service |
+| `POST /email/links` | `{ links }`, up to 80. Opens each and says what it answered |
+
+"Accepted" in an answer means that the service confirmed it. It does not mean that an email arrived.
 
 ### Social media
 

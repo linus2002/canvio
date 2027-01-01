@@ -27,14 +27,15 @@ The journey runs in `chrome`, `edge`, `firefox` and `webkit`. The last two need 
 | `collection.test.ts` | Reading phrases, filters per kind, long lists, other colours, saved things on two computers, rights and refusals in the shared collection, 5,000 elements, and data from before it |
 | `sheets*.test.ts` | The formula engine against answers from Microsoft Excel, editing, Excel and CSV files, templates, linked charts, and several people in one spreadsheet |
 | `social*.test.ts` | Logins, sending, refusals, lost answers, restarts, time zones, repeating, approval, numbers, reports |
-| `tests/e2e/specs` | 39 files that use the app like a person. They export real files and check what is in them |
+| `email*.test.ts` | The HTML of emails, fields for each service, checks, templates, unsafe text, downloads, sending services, link check, review and rights |
+| `tests/e2e/specs` | 41 files that use the app like a person. They export real files and check what is in them |
 | `tests/e2e/journey.mjs` | The built app on the real server: register, create, edit, upload, refresh, reopen, export, team, invite, edit together, comment, AI, sign out |
 
-The Sanity, AI, sign-in, picture and social services are stand-ins that run on your computer. No test uses the internet.
+The Sanity, AI, sign-in, picture, social and email services are stand-ins that run on your computer. No test uses the internet.
 
 ## Exports
 
-Checked by `exports`, `fidelity`, `animation`, `document`, `infographic`, `media`, `video` and `video-studio`, by opening the finished files:
+Checked by `exports`, `fidelity`, `animation`, `document`, `email`, `infographic`, `media`, `video` and `video-studio`, by opening the finished files:
 
 | Format | Checked | Known limits |
 | --- | --- | --- |
@@ -45,6 +46,7 @@ Checked by `exports`, `fidelity`, `animation`, `document`, `infographic`, `media
 | DOCX | Styles, tables, lists, links, pictures | Word may break pages in other places |
 | XLSX | Values, formulas, formats, rules, charts and widths, by opening it again and, by hand, in Excel 16 | See [SHEETS.md](SHEETS.md#excel-files) |
 | CSV | Values, separators, special characters | Values only, one sheet |
+| HTML, ZIP, EML of emails | Tables, styles, pictures, links, fields, widths from 320 to 1,200 pixels in Chrome | Mailbox programs differ, see [EMAIL.md](EMAIL.md#what-mailboxes-do-with-it) |
 | GIF | Size, frames, movement | 256 colours, no sound |
 | MP4, WebM | Size, length, movement, sound at the right moment | Not in browsers without WebCodecs video. CANVIO says so |
 
@@ -55,6 +57,7 @@ Checked by `exports`, `fidelity`, `animation`, `document`, `infographic`, `media
 - Many people at once. The largest live test has three.
 - Unsplash, Pexels, Pixabay and Openverse with real keys. The sources without a key were tried by hand, every topic of every category
 - Real social platforms. `tests/platforms.mjs` stands in for them, written from their documentation
+- Real accounts at Mailchimp, Brevo and SendGrid, which `tests/platforms.mjs` stands in for too, and emails in real mailboxes
 - Real services for AI, email, Google sign-in, Sanity and monitoring
 - Single React components on their own. They are tested through the app.
 - An outside security review

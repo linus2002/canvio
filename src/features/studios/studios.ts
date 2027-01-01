@@ -108,11 +108,17 @@ export const SHEETS: Studio = {
   sizes: [{ name: 'Blank spreadsheet', categoryId: 'sheet', width: 1200, height: 750 }], accept: '.canvio,.xlsx,.csv,.tsv', importHint: 'Opens Excel workbooks and CSV files as editable spreadsheets.',
 }
 
+/** Emails have their own page too. */
+export const EMAILS: Studio = {
+  id: 'email', name: 'Email', noun: 'email', plural: 'emails', title: 'Write emails people open', line: 'Newsletters, offers and news', ink: '#c22a3c', kind: 'email', categories: ['email'],
+  sizes: [{ name: 'Blank email', categoryId: 'email', width: 600, height: 750 }], accept: `.canvio,${IMAGES}`, importHint: 'Starts an email with your pictures in it.',
+}
+
 /** The 3D picture of a studio, on a clear background. */
 export const studioPicture = (s: Pick<Studio, 'id'>): string => `/brand/studios/${s.id}.webp`
 
-export const studio = (id: string | undefined): Studio | undefined => (id === 'sheet' ? SHEETS : STUDIOS.find((s) => s.id === id))
+export const studio = (id: string | undefined): Studio | undefined => (id === 'sheet' ? SHEETS : id === 'email' ? EMAILS : STUDIOS.find((s) => s.id === id))
 
 /** The studio a project belongs to. */
 export const studioOf = (d: Pick<DesignMeta, 'kind' | 'categoryId'>): Studio =>
-  d.kind === 'sheet' ? SHEETS : (d.kind === 'design' ? STUDIOS.find((s) => s.categories.includes(d.categoryId)) : STUDIOS.find((s) => s.kind === d.kind)) ?? STUDIOS[STUDIOS.length - 1]
+  d.kind === 'sheet' ? SHEETS : d.kind === 'email' ? EMAILS : (d.kind === 'design' ? STUDIOS.find((s) => s.categories.includes(d.categoryId)) : STUDIOS.find((s) => s.kind === d.kind)) ?? STUDIOS[STUDIOS.length - 1]

@@ -5,17 +5,28 @@ import { createDesign, mediaIn, useLibrary } from '@/stores/library'
 import { toast } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
 import type { SaveStatus } from '@/stores/editor'
-import type { DesignContent, DocumentDoc, VideoDoc } from '@/types'
+import type { DesignContent, DocumentDoc, EmailDoc, VideoDoc } from '@/types'
 import { errorMessage } from '@/utils'
 import { clearUnsent, find, putCover, putFiles, readUnsent, revs, writeUnsent } from './projects'
 
-/* Documents and videos are kept as one piece, so one person edits while the others watch. Each save says which
+/* Documents, videos and emails are kept as one piece, so one person edits while the others watch. Each save says which
    version it was made to. When that is no longer the newest, both versions are kept. */
 
 /** Counts up when the editor has to read the project again. */
 export const useWhole = create<{ fresh: number; sent: number }>(() => ({ fresh: 0, sent: 0 }))
 
-type Part = { document: DocumentDoc } | { video: VideoDoc }
+type Window = 'share' | 'history'
+let left: { id: string; window: Window; at: number } | null = null
+/** These editors start again when their project goes online. The window it was done from then opens again too. */
+export const keepWindow = (id: string, window: Window): void => { left = { id, window, at: Date.now() } }
+export function windowLeft(id: string): Window | null {
+  if (left?.id !== id || Date.now() - left.at > 30_000) return null
+  // Only for the next start. React may ask twice while it starts, so it is forgotten a moment later.
+  setTimeout(() => { left = null }, 500)
+  return left.window
+}
+
+type Part = { document: DocumentDoc } | { video: VideoDoc } | { email: EmailDoc }
 interface Facts { title: string; width: number; height: number; pageCount: number; thumbnail?: Blob }
 
 /** Saves wait for each other, or a second one would still name the version before the first. */
@@ -62,7 +73,7 @@ async function keepBoth(id: string, part: Part, facts: Omit<Facts, 'thumbnail'>,
 export async function sendWaiting(id: string): Promise<boolean> {
   const d = find(id), waiting = await readUnsent(id)
   if (!d?.online || !waiting?.dirty) return false
-  const c = await storage.get<DesignContent>('contents', id), part = c?.video ? { video: c.video } : c?.document ? { document: c.document } : null
+  const c = await storage.get<DesignContent>('contents', id), part = c?.video ? { video: c.video } : c?.document ? { document: c.document } : c?.email ? { email: c.email } : null
   if (!part) return false
   const now = useLibrary.getState().designs.find((x) => x.id === id)!
   const sent = (await pushWhole(id, part, { title: now.title, width: now.width, height: now.height, pageCount: now.pageCount, thumbnail: now.thumbnail })) === 'saved'

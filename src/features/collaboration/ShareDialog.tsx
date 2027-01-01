@@ -5,6 +5,7 @@ import { Button, IconButton, Modal, Spinner } from '@/components/ui'
 import { Avatar, LEVEL_LABEL, LevelSelect, Notice, ROLE_LABEL, copyText, fullTime, useAct, useOnline } from '@/features/online/parts'
 import { putOnline } from '@/features/online/projects'
 import { onRoom } from '@/features/online/room'
+import { keepWindow } from '@/features/online/whole'
 import { downloadPackage } from '@/services/packageFile'
 import { api, atLeast, type SharedLink, type SharedPerson, type Sharing } from '@/services/workspace/api'
 import { patchDesign, useLibrary } from '@/stores/library'
@@ -23,13 +24,13 @@ const urlFor = (token: string) => `${location.origin}/s/${token}`
 type Before = (() => void | Promise<void>) | undefined
 
 /** Puts a project that is only in this browser into the workspace, which sharing and versions need. */
-export function GoOnline({ d, before, label = 'Put online and share' }: { d: DesignMeta; before?: Before; label?: string }) {
+export function GoOnline({ d, before, label = 'Put online and share', from = 'share' }: { d: DesignMeta; before?: Before; label?: string; from?: 'share' | 'history' }) {
   const phase = useWorkspace((s) => s.phase), { pathname } = useLocation()
   const [busy, act] = useAct(), [doing, setDoing] = useState('')
   if (phase === 'out') return <Link to={`/signin?next=${encodeURIComponent(pathname)}`} className="inline-block rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-deep">Sign in to continue</Link>
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Button variant="primary" icon={Globe} disabled={busy || phase !== 'in'} onClick={() => void act(async () => { await before?.(); await putOnline(d.id, null, setDoing) }, 'The project is online. Only you can open it until you share it.')}>{label}</Button>
+      <Button variant="primary" icon={Globe} disabled={busy || phase !== 'in'} onClick={() => void act(async () => { await before?.(); keepWindow(d.id, from); await putOnline(d.id, null, setDoing) }, 'The project is online. Only you can open it until you share it.')}>{label}</Button>
       {busy ? <Spinner label={doing || 'Starting'} /> : phase !== 'in' && <span className="text-[13px] text-soft">The workspace cannot be reached right now.</span>}
     </div>
   )

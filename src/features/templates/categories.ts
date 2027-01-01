@@ -45,6 +45,7 @@ export const STUDIO_CATEGORIES: Category[] = [
   { id: 'whiteboard', name: 'Whiteboards', singular: 'Whiteboard', width: 1600, height: 1000, size: 'No edges', tint: '#E6D3FF', art: 'st-chat', kind: 'whiteboard', hint: 'Notes, maps and flowcharts' },
   { id: 'writer', name: 'Text documents', singular: 'Text document', width: 1240, height: 1754, size: 'A4', tint: '#CFCBFF', art: 'books', kind: 'document', hint: 'Letters, reports and proposals' },
   { id: 'sheet', name: 'Spreadsheets', singular: 'Spreadsheet', width: 1200, height: 750, size: 'Rows and columns', tint: '#E6D3FF', art: 'books', kind: 'sheet', hint: 'Budgets, lists and calculations' },
+  { id: 'email', name: 'Emails', singular: 'Email', width: 600, height: 750, size: '600 px wide', tint: '#FFC2EC', art: 'st-chat', kind: 'email', hint: 'Newsletters, offers and announcements' },
   { id: 'photo', name: 'Photo edits', singular: 'Photo edit', width: 1600, height: 1200, size: 'Photo size', tint: '#FFC2EC', art: 'camera', hint: 'A page the size of your photo' },
 ]
 

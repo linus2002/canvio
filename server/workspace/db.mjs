@@ -144,6 +144,19 @@ CREATE INDEX library_uses_day ON library_uses(day);
 CREATE TABLE library_saved (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, data TEXT NOT NULL, updated_at INTEGER NOT NULL);
 CREATE TABLE library_sources (id TEXT PRIMARY KEY, off INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE library_failures (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, name TEXT NOT NULL, why TEXT NOT NULL);
+`, `
+CREATE TABLE project_reviews (
+  project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, state TEXT NOT NULL CHECK (state IN ('waiting','approved','changes','outdated')),
+  asked_by TEXT REFERENCES users(id) ON DELETE SET NULL, asked_at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', reviewers TEXT NOT NULL DEFAULT '[]',
+  decided_by TEXT REFERENCES users(id) ON DELETE SET NULL, decided_at INTEGER, answer TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE email_services (
+  id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE CASCADE, team_id TEXT REFERENCES teams(id) ON DELETE CASCADE, service TEXT NOT NULL, account TEXT NOT NULL,
+  can TEXT NOT NULL, senders TEXT NOT NULL, secret BLOB NOT NULL, broken INTEGER NOT NULL DEFAULT 0, added_by TEXT REFERENCES users(id) ON DELETE SET NULL, created_at INTEGER NOT NULL,
+  CHECK ((user_id IS NULL) <> (team_id IS NULL))
+);
+CREATE INDEX email_services_user ON email_services(user_id);
+CREATE INDEX email_services_team ON email_services(team_id);
 `]
 export const SCHEMA = MIGRATIONS.length
 

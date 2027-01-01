@@ -5,7 +5,7 @@ import { moveOldFiles } from '@/services/assets'
 import { fontFamily, registerFontAsset } from '@/services/fonts'
 import { storage, storageErrorMessage } from '@/services/storage'
 import type {
-  ActivityItem, Asset, AssetCollection, AssetFolder, BrandKit, DesignContent, DesignMeta, DocumentDoc, Folder, PageDoc, ProjectKind, VideoDoc, WorkbookDoc,
+  ActivityItem, Asset, AssetCollection, AssetFolder, BrandKit, DesignContent, DesignMeta, DocumentDoc, EmailDoc, Folder, PageDoc, ProjectKind, VideoDoc, WorkbookDoc,
 } from '@/types'
 import { errorMessage, uid } from '@/utils'
 import { displayName } from './profile'
@@ -213,9 +213,9 @@ export function mediaIn(content: Omit<DesignContent, 'id'>): string[] {
   const fonts = new Map(get().assets.filter((a) => a.type === 'font').map((a) => [fontFamily(a), a.id]))
   const look = (v: unknown): void => {
     if (Array.isArray(v)) v.forEach(look)
-    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === 'assetId' && typeof x === 'string') found.add(x); else if (typeof x === 'string') { if (k === 'fontFamily' && fonts.size) { const f = fonts.get(x.replace(/"/g, '')); if (f) found.add(f) } } else if (typeof x === 'object') look(x) }
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === 'assetId' && typeof x === 'string') { if (!x.startsWith('art:')) found.add(x) } else if (typeof x === 'string') { if ((k === 'fontFamily' || k === 'headingFont') && fonts.size) { const f = fonts.get(x.replace(/"/g, '')); if (f) found.add(f) } } else if (typeof x === 'object') look(x) }
   }
-  look([content.pages, content.video, content.document])
+  look([content.pages, content.video, content.document, content.email])
   // Cells name their font in their format.
   if (fonts.size) for (const s of content.sheet?.sheets ?? []) for (const x of Object.values(s.styles)) { const f = x.font && fonts.get(x.font); if (f) found.add(f) }
   return [...found]
@@ -235,14 +235,15 @@ export interface NewDesign {
   video?: VideoDoc
   document?: DocumentDoc
   sheet?: WorkbookDoc
+  email?: EmailDoc
   extra?: Partial<DesignMeta>
 }
 
 export async function createDesign(d: NewDesign): Promise<DesignMeta | undefined> {
   const now = Date.now()
   const kind = d.kind ?? 'design'
-  const pages = kind === 'video' || kind === 'document' || kind === 'sheet' ? [] : d.pages ?? [blankPage()]
-  const content = { pages, ...(kind === 'video' ? { video: d.video ?? emptyVideo() } : {}), ...(kind === 'document' ? { document: d.document ?? emptyDocument() } : {}), ...(kind === 'sheet' ? { sheet: d.sheet ?? emptyWorkbook() } : {}) }
+  const pages = kind === 'video' || kind === 'document' || kind === 'sheet' || kind === 'email' ? [] : d.pages ?? [blankPage()]
+  const content = { pages, ...(kind === 'video' ? { video: d.video ?? emptyVideo() } : {}), ...(kind === 'document' ? { document: d.document ?? emptyDocument() } : {}), ...(kind === 'sheet' ? { sheet: d.sheet ?? emptyWorkbook() } : {}), ...(kind === 'email' ? { email: d.email ?? (await import('@/features/email/model')).emptyEmail() } : {}) }
   const meta: DesignMeta = {
     id: uid(), title: d.title, kind, categoryId: d.categoryId, width: d.width, height: d.height,
     pageCount: Math.max(1, pages.length, content.sheet?.sheets.length ?? 0), folderId: null, starred: false, trashedAt: null,
@@ -298,7 +299,7 @@ export async function patchDesign(id: string, patch: Partial<DesignMeta>, touch 
 /* Designs that are open in two tabs follow each other. Documents, spreadsheets and videos are stored whole, so a tab
    that kept an older copy open would write over what another tab saved. */
 const seen = new Map<string, string>()
-const isWhole = (c: Pick<DesignContent, 'video' | 'document' | 'sheet'>) => !!(c.video || c.document || c.sheet)
+const isWhole = (c: Pick<DesignContent, 'video' | 'document' | 'sheet' | 'email'>) => !!(c.video || c.document || c.sheet || c.email)
 async function keepOther(d: DesignMeta, stored: DesignContent): Promise<void> {
   const now = Date.now(), copy: DesignMeta = { ...d, id: uid(), title: `${d.title} (from another tab)`, createdAt: now, updatedAt: now - 1, shares: [], collaborators: [], starred: false }
   await storage.putMany([{ collection: 'designs', item: copy }, { collection: 'contents', item: { ...stored, id: copy.id } }])
@@ -341,8 +342,8 @@ export async function settleDraft(id: string): Promise<void> {
   const c = await storage.get<DesignContent>('contents', id)
   if (!c) return
   if (c.stamp) seen.set(id, c.stamp)
-  const { pages = c.pages, document = c.document, sheet = c.sheet, doc: video = c.video, title, width, height } = left
-  await saveContent(id, { ...c, pages, document, sheet, video }, { ...(title ? { title } : {}), ...(width && height ? { width, height } : {}), ...(pages.length ? { pageCount: pages.length } : {}) })
+  const { pages = c.pages, document = c.document, sheet = c.sheet, email = c.email, doc: video = c.video, title, width, height } = left
+  await saveContent(id, { ...c, pages, document, sheet, email, video }, { ...(title ? { title } : {}), ...(width && height ? { width, height } : {}), ...(pages.length ? { pageCount: pages.length } : {}) })
   clearDraft(id)
 }
 /** Another project than the one that is open, with the last edit from before its tab was closed. */
@@ -366,7 +367,7 @@ export async function duplicateDesign(id: string, title?: string, extra: Partial
   if (src.online && online) await online.fetchFiles(mediaIn(content))
   return createDesign({
     title: title ?? `${src.title} copy`, categoryId: src.categoryId, width: src.width, height: src.height, kind: src.kind,
-    pages: content.pages.map((p) => ({ ...p, id: uid() })), video: content.video, document: content.document, sheet: content.sheet,
+    pages: content.pages.map((p) => ({ ...p, id: uid() })), video: content.video, document: content.document, sheet: content.sheet, email: content.email,
     extra: { folderId: src.online?.teamId ? null : src.folderId, thumbnail: src.thumbnail, exportSettings: src.exportSettings, ...extra },
   })
 }

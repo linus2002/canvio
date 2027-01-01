@@ -30,7 +30,7 @@ export async function downloadPackage(meta: DesignMeta): Promise<void> {
   const { title, kind, categoryId, width, height } = meta
   const manifest: Manifest = {
     app: 'canvio', version: 1, sharedBy: displayName(), room: meta.room ?? meta.id, design: { title, kind, categoryId, width, height },
-    content: { pages: content.pages, video: content.video, document: content.document, sheet: content.sheet }, // Folders, tags and storage references belong to this library, so they stay here.
+    content: { pages: content.pages, video: content.video, document: content.document, sheet: content.sheet, email: content.email }, // Folders, tags and storage references belong to this library, so they stay here.
     assets: used.map((a): Asset => ({ id: a.id, name: a.name, type: a.type, mime: a.mime, size: a.size, width: a.width, height: a.height, duration: a.duration, pages: a.pages, alpha: a.alpha, role: a.role, family: a.type === 'font' ? fontFamily(a) : undefined, font: a.font, origin: a.origin, hidden: a.hidden, createdAt: a.createdAt })),
   }
   const files: Record<string, Uint8Array> = { 'design.json': strToU8(JSON.stringify(manifest)) }
@@ -56,6 +56,7 @@ export async function openPackage(file: File): Promise<DesignMeta | undefined> {
   if (m.app !== 'canvio' || !Array.isArray(m.content?.pages) || !(m.design?.width > 0) || !(m.design?.height > 0)) throw new Error(`${file.name} is not a CANVIO file`)
   // A spreadsheet from a file is checked cell by cell.
   const sheet = m.design.kind === 'sheet' ? { sheets: (await import('@shared/sheets.mjs')).cleanSheets(m.content.sheet?.sheets) as SheetDoc[] } : undefined
+  const email = m.design.kind === 'email' ? (await import('@/features/email/model')).cleanEmail(m.content.email) : undefined
   if (m.version !== 1) throw new Error(`${file.name} was made with a newer version of CANVIO`)
   // Media never changes once stored, so its id can be kept: a second copy is not needed and
   // copies on two computers still mean the same photo when they are edited together.
@@ -69,6 +70,6 @@ export async function openPackage(file: File): Promise<DesignMeta | undefined> {
   }
   addAssets(assets)
   await Promise.all(assets.filter((a) => a.type === 'font').map((a) => registerFontAsset(a).catch(() => undefined)))
-  return createDesign({ ...m.design, pages: m.content.pages, video: m.content.video, document: m.content.document, sheet, extra: { origin: 'shared', room: typeof m.room === 'string' ? m.room : undefined, sharedBy: String(m.sharedBy || 'Someone'), owner: String(m.sharedBy || 'Someone') } })
+  return createDesign({ ...m.design, pages: m.content.pages, video: m.content.video, document: m.content.document, sheet, email, extra: { origin: 'shared', room: typeof m.room === 'string' ? m.room : undefined, sharedBy: String(m.sharedBy || 'Someone'), owner: String(m.sharedBy || 'Someone') } })
 }
 

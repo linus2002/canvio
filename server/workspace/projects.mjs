@@ -9,7 +9,7 @@ import { knownType, matches } from './filetypes.mjs'
 import { isShared } from './live.mjs'
 import { sha, uid } from './secrets.mjs'
 
-const KINDS = ['design', 'animation', 'whiteboard', 'video', 'document', 'sheet']
+const KINDS = ['design', 'animation', 'whiteboard', 'video', 'document', 'sheet', 'email']
 const DAY = 86_400_000
 const AUTO_EVERY = 10 * 60_000, AUTO_KEPT = 60
 const BIG = 40 * 1024 * 1024
@@ -23,6 +23,7 @@ export function projects({ db, routes, access, events, live, files, sign, mail, 
   const card = (p) => ({
     id: p.id, title: p.title, kind: p.kind, categoryId: p.category_id, width: p.width, height: p.height, pageCount: p.page_count, createdAt: p.created_at, updatedAt: p.updated_at, trashedAt: p.trashed_at,
     teamId: p.team_id, teamAccess: p.team_access, folderId: p.folder_id, isTemplate: !!p.is_template, thumbnail: p.thumbnail, rev: p.rev, level: p.level, expires: p.expires ?? null,
+    ...(p.kind === 'email' ? { review: db.get('SELECT state FROM project_reviews WHERE project_id = ?', p.id)?.state ?? 'none' } : {}),
     owner: people.publicUser(p.owner_id), media: db.all('SELECT asset_id AS id FROM project_assets WHERE project_id = ?', p.id).map((a) => a.id),
     here: live.presence(p.id).map(({ userId, name, picture, color }) => ({ userId, name, picture, color })),
   })
@@ -76,6 +77,12 @@ export function projects({ db, routes, access, events, live, files, sign, mail, 
     idle(pid, authors) { const p = row(pid); if (p) keepVersion(p, 'auto', { authors: [...authors] }) },
   }
 
+  /** An approval is for the email as it was. Once its content is different, the approval no longer counts. */
+  function outdate(p, before, after) {
+    if (p.kind !== 'email' || JSON.stringify(before) === JSON.stringify(after)) return false
+    return db.run("UPDATE project_reviews SET state = 'outdated' WHERE project_id = ? AND state = 'approved'", p.id).changes > 0
+  }
+
   /* Projects */
 
   const size = (b) => ({ width: num(b.width, 'Width', 1, 50_000), height: num(b.height, 'Height', 1, 50_000) })
@@ -113,7 +120,7 @@ export function projects({ db, routes, access, events, live, files, sign, mail, 
       state = Y.encodeStateAsUpdate(doc); p.page_count = pages.length
       doc.destroy()
     } else {
-      const part = kind === 'video' ? b.content?.video : b.content?.document
+      const part = b.content?.[kind]
       if (!part || typeof part !== 'object') throw new Refused(400, 'The project could not be read.')
       state = zip({ [kind]: part }); p.page_count = Math.max(1, Math.min(5000, Math.floor(b.pageCount) || 1))
     }
@@ -207,13 +214,17 @@ export function projects({ db, routes, access, events, live, files, sign, mail, 
     const now = row(p.id)
     if (b.rev !== now.rev) throw new Refused(409, 'This project was changed somewhere else.', 'changed')
     const { width, height } = size(b)
+    let lapsed = false
     db.tx(() => {
+      if (p.kind === 'email') lapsed = outdate(p, contentNow(p).email, part)
       db.run('UPDATE project_docs SET state = ? WHERE project_id = ?', zip({ [p.kind]: part }), p.id)
       db.update('projects', p.id, { title: text(b.title, 'Name', { min: 1, max: 200 }), width, height, page_count: Math.max(1, Math.min(5000, Math.floor(b.pageCount) || 1)), rev: now.rev + 1, updated_at: Date.now() })
     })
     const by = new Set([c.user.id])
     hooks.edited(p.id, c.user.id, by)
     live.toProject(p.id, { type: 'content', rev: now.rev + 1, by: c.user.id })
+    // Everyone who has it in a list learns that the approval no longer counts.
+    if (lapsed) { spread(p.id); live.toProject(p.id, { type: 'review' }) }
     return { rev: now.rev + 1 }
   })
   routes.add('PUT', '/projects/:id/thumbnail', async (c) => {
@@ -450,7 +461,7 @@ export function projects({ db, routes, access, events, live, files, sign, mail, 
       })
     } else {
       const { [p.kind]: part } = old
-      db.tx(() => { db.run('UPDATE project_docs SET state = ? WHERE project_id = ?', zip({ [p.kind]: part }), p.id); db.run('UPDATE projects SET title = ?, width = ?, height = ?, page_count = ?, rev = rev + 1, updated_at = ? WHERE id = ?', old.title, old.width, old.height, v.page_count, Date.now(), p.id) })
+      db.tx(() => { if (p.kind === 'email') outdate(p, contentNow(p).email, part); db.run('UPDATE project_docs SET state = ? WHERE project_id = ?', zip({ [p.kind]: part }), p.id); db.run('UPDATE projects SET title = ?, width = ?, height = ?, page_count = ?, rev = rev + 1, updated_at = ? WHERE id = ?', old.title, old.width, old.height, v.page_count, Date.now(), p.id) })
       live.toProject(p.id, { type: 'content', rev: row(p.id).rev, by: null })
       spread(p.id)
     }
