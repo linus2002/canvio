@@ -6,38 +6,19 @@ import { PaintButton } from '@/components/ui/ColorPicker'
 import { editor } from '@/editor/canvas/EditorController'
 import { useEditor } from '@/stores/editor'
 import { patchDesign, useLibrary } from '@/stores/library'
-import { toast } from '@/stores/ui'
 import type { PrintLine, PrintSpec, PrintUnit } from '@/types/print'
-import { cx, errorMessage } from '@/utils'
+import { cx } from '@/utils'
 import { cleanPrint } from '../../../shared/print.mjs'
 import { InkList } from './InkList'
+import { change } from './change'
 import { PROFILE_LIST } from './color'
 import { boxSheet } from './geometry'
 import { PRODUCTS, paperOf, product, sizeOfPage, specFor, type PrintSize } from './products'
-import { bleedTo, guessProduct, moveAreas, resize, setUp, spineFor, turned, type Change, type Fit } from './setup'
+import { bleedTo, guessProduct, moveAreas, resize, setUp, spineFor, turned, type Fit } from './setup'
 import { DECIMALS, STEPS, UNIT_NAMES, lengthText, shown, sizeText, typed } from './units'
 
 /* How a design is printed: its size on paper, the room around it, its folds and its inks. */
 
-type Make = (pages: ReturnType<typeof useEditor.getState>['pages'], size: { width: number; height: number }, print: PrintSpec) => Promise<Change>
-let working = false
-/** Changes that touch the pages themselves. Somebody else's edit in the meantime is not overwritten: the work is done again. */
-async function change(make: Make): Promise<boolean> {
-  if (working) return false
-  working = true
-  try {
-    editor().flush()
-    for (let i = 0; i < 4; i++) {
-      const { pages, base } = useEditor.getState(), c = await make(pages, { width: base.width, height: base.height }, base.print!)
-      const now = useEditor.getState()
-      if (now.pages !== pages || now.base !== base) continue
-      editor().setPrint(cleanPrint(c.print), { size: c.size, pages: c.pages })
-      return true
-    }
-    toast('The design is being changed by someone else. Try again in a moment.')
-  } catch (e) { toast(errorMessage(e), 'error') } finally { working = false }
-  return false
-}
 const patch = (next: Partial<PrintSpec>): void => { const { print } = useEditor.getState().base; if (print) editor().setPrint(cleanPrint({ ...print, ...next })) }
 const setColor = (next: Partial<PrintSpec['color']>): void => { const { print } = useEditor.getState().base; if (print) patch({ color: { ...print.color, ...next } }) }
 
@@ -174,7 +155,7 @@ function Settings({ print: p }: { print: PrintSpec }) {
       </Part>
       <div className="space-y-2 border-t border-line pt-4">
         <p className="text-xs text-soft">{sizeText(w, h, p.unit === 'px' ? 'mm' : p.unit)}, {pages.length} {pages.length === 1 ? 'page' : 'pages'}{p.bleed ? `, ${sizeText(w + p.bleed * 2, h + p.bleed * 2, p.unit === 'px' ? 'mm' : p.unit)} with bleed` : ''}.</p>
-        <Button variant="primary" icon={FileDown} className="w-full" onClick={() => { editor().flush(); useEditor.setState({ dialog: 'print' }) }}>Print-ready PDF</Button>
+        <Button variant="primary" icon={FileDown} className="w-full" onClick={() => { editor().flush(); useEditor.setState({ dialog: 'print' }) }}>Check and download</Button>
         <Button size="sm" variant="ghost" className="w-full" onClick={() => editor().setPrint(null)}>Remove print settings</Button>
       </div>
     </div>

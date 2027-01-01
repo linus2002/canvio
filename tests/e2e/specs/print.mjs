@@ -93,7 +93,8 @@ export default async function ({ page }, step) {
 
   await step('the print-ready PDF has the right cut, bleed and page order', async () => {
     await page.evaluate(async () => window.__editor.duplicatePage((await window.__mod('/src/stores/editor.ts')).useEditor.getState().pageId))
-    await side.getByRole('button', { name: 'Print-ready PDF' }).click()
+    await side.getByRole('button', { name: 'Check and download' }).click()
+    await page.getByRole('radio', { name: 'Download', exact: true }).click()
     const file = await download(page, () => page.getByRole('dialog').getByRole('button', { name: 'Download PDF' }).click()), f = inside(file.data), n = (await state(page)).pages.length
     check(file.name.endsWith('print.pdf'), `file name ${file.name}`)
     equal([f.trim.length, f.trim[0], f.bleed[0]], [n, [148, 210], [158, 220]], 'boxes')

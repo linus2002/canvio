@@ -89,6 +89,18 @@ export async function buildPrintPdf(job: PdfJob): Promise<{ blob: Blob; report: 
   } finally { config.configure(limits); signal.removeEventListener('abort', stop); worker.close() }
 }
 
+/** Goes through the pages like a download does, without making a file: which elements would become pictures, and which fonts cannot be used. */
+export async function tryPages(job: Pick<PdfJob, 'pages' | 'numbers' | 'base' | 'print' | 'signal'>, look: (objects: FabricObject[], index: number) => void): Promise<{ pictures: PdfReport['pictures']; refused: [string, string][] }> {
+  await loadDesignFonts()
+  const maker = new Maker({ ...job, title: '', marks: false, layout: 'pages', quality: 0, onProgress: () => undefined }, null, job.print.color.mode === 'cmyk' ? await engineFor(job.print.color) : null)
+  for (const [i, p] of job.pages.entries()) {
+    job.signal.throwIfAborted()
+    await rest()
+    await maker.look(p, sizeOf(p, job.base), job.numbers[i], (objects) => look(objects, i))
+  }
+  return maker.found
+}
+
 class Maker {
   private file = new PdfFile()
   private letters = new Letters()
@@ -101,9 +113,25 @@ class Maker {
   private bleed: number
   private vectors: Set<string> | null = null
 
-  constructor(private job: PdfJob, private worker: ColorWorker, private engine: ColorEngine | null) {
+  /** Without a worker it only looks: nothing is painted or written. */
+  constructor(private job: PdfJob, private maybe: ColorWorker | null, private engine: ColorEngine | null) {
     this.bleed = bleedPx(job.print)
     this.report = { pages: 0, trim: [0, 0], media: [0, 0], fonts: [], spots: [], pictures: [], images: 0 }
+    if (!maybe) this.srgb = 1
+  }
+  private get worker(): ColorWorker { return this.maybe! }
+  get found(): { pictures: PdfReport['pictures']; refused: [string, string][] } { return { pictures: this.report.pictures, refused: [...this.letters.refused] } }
+
+  async look(page: PageDoc, size: Size, number: number, see: (objects: FabricObject[]) => void): Promise<void> {
+    const objects = await reviveObjects(page.objects), canvas = new StaticCanvas(document.createElement('canvas'), { width: 1, height: 1, renderOnAddRemove: false, enableRetinaScaling: false, skipOffscreen: false })
+    canvas.add(...objects)
+    try {
+      see(objects)
+      await this.fontsOf(objects)
+      const rec = new Recorder(this.supplies(new Shelf(), []))
+      for (const o of objects) this.draw(rec, o, { canvas, size, number })
+      this.bodies = []
+    } finally { void canvas.dispose() }
   }
 
   private ink(rgb: [number, number, number], large: boolean): Ink { return inkOf(this.engine!, this.job.print.color, rgb, large) }
@@ -296,14 +324,17 @@ class Maker {
   }
 
   private asPicture(rec: Recorder, o: FabricObject, at: { canvas: StaticCanvas; size: Size; number: number }, why: string): void {
-    const p = this.paint(o, at, Math.max(this.job.print.dpi, 150))
-    if (!p) return
-    this.place(rec, p.image, p.x, p.y, p.w, p.h)
+    if (this.maybe) {
+      const p = this.paint(o, at, Math.max(this.job.print.dpi, 150))
+      if (!p) return
+      this.place(rec, p.image, p.x, p.y, p.w, p.h)
+    }
     this.report.pictures.push({ page: at.number + 1, id: (o as CObject).id, name: objectName(o as CObject), why: WHY[why] ?? 'an effect' })
   }
 
   /** Shadows are soft pictures in every print file. They are added under the element, which itself stays sharp. */
   private shadow(rec: Recorder, o: FabricObject, at: { canvas: StaticCanvas; size: Size; number: number }): void {
+    if (!this.maybe) return
     const sh = o.shadow!, k = sh.nonScaling ? { x: 1, y: 1 } : o.getObjectScaling(), blur = (sh.blur * (k.x + k.y)) / 2, dx = sh.offsetX * k.x, dy = sh.offsetY * k.y
     const p = this.paint(o, at, Math.min(150, this.job.print.dpi), blur + Math.max(Math.abs(dx), Math.abs(dy)))
     if (!p) return

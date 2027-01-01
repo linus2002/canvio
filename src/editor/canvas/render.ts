@@ -156,6 +156,9 @@ export function boundsOf(list: FabricObject[]): { x: number; y: number; w: numbe
 /** For printed pieces: how far the artwork runs past the page, and whether that part is wanted in the picture. */
 export interface Edge { bleed: number; keep?: boolean }
 
+/** How much larger than the design, or across and down apart when the paper is a hair off the shape of the page. */
+export type Scale = number | [number, number]
+
 /** An off-screen page that can be drawn once, or at any moment of its animation. */
 export class PageScene {
   private bases: AnimatedBase[]
@@ -163,13 +166,13 @@ export class PageScene {
     this.bases = captureBase(objects)
   }
 
-  static async create(page: Pick<PageDoc, 'objects' | 'background'>, w: number, h: number, scale = 1, transparent = false, edge: Edge = { bleed: 0 }): Promise<PageScene> {
-    const out = edge.keep ? edge.bleed : 0
+  static async create(page: Pick<PageDoc, 'objects' | 'background'>, w: number, h: number, scale: Scale = 1, transparent = false, edge: Edge = { bleed: 0 }): Promise<PageScene> {
+    const out = edge.keep ? edge.bleed : 0, [kx, ky] = typeof scale === 'number' ? [scale, scale] : scale
     const [objects, bg] = await Promise.all([reviveObjects(page.objects), transparent ? null : backgroundObject(page.background, w, h, edge.bleed)])
     const canvas = new StaticCanvas(document.createElement('canvas'), {
-      width: Math.max(1, Math.round((w + out * 2) * scale)), height: Math.max(1, Math.round((h + out * 2) * scale)), renderOnAddRemove: false, enableRetinaScaling: false,
+      width: Math.max(1, Math.round((w + out * 2) * kx)), height: Math.max(1, Math.round((h + out * 2) * ky)), renderOnAddRemove: false, enableRetinaScaling: false,
     })
-    canvas.setViewportTransform([scale, 0, 0, scale, out * scale, out * scale])
+    canvas.setViewportTransform([kx, 0, 0, ky, out * kx, out * ky])
     if (bg) canvas.add(bg)
     if (objects.length) canvas.add(...objects)
     return new PageScene(canvas, objects, h)
@@ -197,7 +200,7 @@ export function boxesOf(canvas: StaticCanvas): Map<string, { left: number; top: 
   return out
 }
 
-export async function renderPage(page: Pick<PageDoc, 'objects' | 'background'>, w: number, h: number, scale = 1, transparent = false, edge?: Edge): Promise<HTMLCanvasElement> {
+export async function renderPage(page: Pick<PageDoc, 'objects' | 'background'>, w: number, h: number, scale: Scale = 1, transparent = false, edge?: Edge): Promise<HTMLCanvasElement> {
   const scene = await PageScene.create(page, w, h, scale, transparent, edge)
   scene.draw()
   // Copied, because disposing a scene also resets its canvas element.
@@ -209,12 +212,13 @@ export async function renderPage(page: Pick<PageDoc, 'objects' | 'background'>, 
   return out
 }
 
-export async function renderPageSvg(page: PageDoc, w: number, h: number, transparent = false, edge: Edge = { bleed: 0 }, mm?: number): Promise<string> {
+export async function renderPageSvg(page: PageDoc, w: number, h: number, transparent = false, edge: Edge = { bleed: 0 }, mm?: [number, number]): Promise<string> {
   const scene = await PageScene.create(page, w, h, 1, transparent, edge), b = edge.keep ? edge.bleed : 0, fw = w + b * 2, fh = h + b * 2
   // The place of the bleed is said by the view box, so the scene itself is not moved.
   scene.canvas.setViewportTransform([1, 0, 0, 1, 0, 0])
   const css = await embeddedFontCss(collectFonts(page.objects))
-  let svg = scene.canvas.toSVG({ width: mm ? `${+(fw * mm).toFixed(4)}mm` : String(fw), height: mm ? `${+(fh * mm).toFixed(4)}mm` : String(fh), viewBox: { x: -b, y: -b, width: fw, height: fh } })
+  let svg = scene.canvas.toSVG({ width: mm ? `${+(fw * mm[0]).toFixed(4)}mm` : String(fw), height: mm ? `${+(fh * mm[1]).toFixed(4)}mm` : String(fh), viewBox: { x: -b, y: -b, width: fw, height: fh } })
+  if (mm) svg = svg.replace('<svg ', '<svg preserveAspectRatio="none" ')
   scene.dispose()
   for (const url of new Set(svg.match(/blob:[^"')\s]+/g) ?? [])) {
     svg = svg.replaceAll(url, await blobToDataUrl(await (await fetch(url)).blob()))
