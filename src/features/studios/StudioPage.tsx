@@ -12,7 +12,7 @@ import { useTitle } from '@/hooks'
 import { cx } from '@/utils'
 import { studio, studioOf, studioPicture, type Starter, type Studio } from './studios'
 
-function Starters({ s }: { s: Studio }) {
+export function Starters({ s }: { s: Studio }) {
   const go = useNavigate()
   const [list, setList] = useState<Starter[] | null>(null)
   const [group, setGroup] = useState('')
@@ -62,8 +62,9 @@ export default function StudioPage() {
   const mine = useMemo(() => designs.filter((d) => !d.trashedAt && studioOf(d).id === id), [designs, id])
   const templates = useMemo(() => (s ? searchTemplates(EMPTY_QUERY).filter((t) => s.categories.includes(t.categoryId)) : []), [s])
   if (!s) return <Navigate to="/" replace />
-  // Photos have a page of their own, with everything this one has.
+  // Photos and videos have a page of their own, with everything this one has.
   if (s.id === 'photo') return <Navigate to="/photos" replace />
+  if (s.id === 'video') return <Navigate to="/videos" replace />
   const bring = async (list: FileList | File[]) => {
     if (busy || !list.length) return
     setBusy(true)

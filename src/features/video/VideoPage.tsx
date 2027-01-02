@@ -19,6 +19,8 @@ import { Library } from './Library'
 import { EditorPreview } from './Preview'
 import { Properties } from './Properties'
 import { Timeline } from './Tracks'
+import { stopPicking, usePick } from './clipTools'
+import { JobCard } from './Work'
 import { usePlayback } from './player'
 import { addMedia, duplicateSelected, flushVideo, getPlayer, leaveVideo, muteSelected, openVideo, redo, removeSelected, rename, saveVideoNow, splitSelected, undo, useVideo } from './store'
 
@@ -71,7 +73,7 @@ function Cutter({ id, setMissing }: { id: string; setMissing: (m: boolean) => vo
       else if (k === 's') run(splitSelected)
       else if (k === 'm') run(muteSelected)
       else if (k === 'delete' || k === 'backspace') run(removeSelected)
-      else if (k === 'escape') useVideo.setState({ selected: null })
+      else if (k === 'escape') { if (usePick.getState().id) stopPicking(); else useVideo.setState({ selected: null }) }
       else if (slider || el.closest('[role=separator]')) return
       else if (k === 'home') jump(0)
       else if (k === 'end') jump(Infinity)
@@ -106,7 +108,7 @@ function Cutter({ id, setMissing }: { id: string; setMissing: (m: boolean) => vo
       </header>
       <div className="relative flex min-h-0 flex-1 flex-col-reverse md:flex-row">
         <Library />
-        <main className="grid min-h-0 min-w-0 flex-1 overflow-hidden bg-stage p-5 max-md:p-2.5"><EditorPreview /></main>
+        <main className="grid min-h-0 min-w-0 flex-1 overflow-hidden bg-stage p-5 max-md:p-2.5 relative"><EditorPreview /><JobCard /></main>
         <div className={cx('contents', !props && 'max-lg:hidden')}><Properties onClose={() => setProps(false)} /></div>
         <WholeComments id={id} open={comments} onOpen={setComments} />
       </div>

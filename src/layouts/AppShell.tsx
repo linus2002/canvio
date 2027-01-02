@@ -1,4 +1,4 @@
-import { CalendarClock, Camera, Check, ChevronsUpDown, FolderOpen, House, LayoutTemplate, LibraryBig, Mail, Menu as MenuIcon, MousePointerClick, Palette, Plus, Printer, Star, Store, Table2, Trash2, Users, Video, X } from 'lucide-react'
+import { CalendarClock, Camera, Clapperboard, Check, ChevronsUpDown, FolderOpen, House, LayoutTemplate, LibraryBig, Mail, Menu as MenuIcon, MousePointerClick, Palette, Plus, Printer, Star, Store, Table2, Trash2, Users, Video, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
 import { Button, IconButton, Logo, Menu, MenuDivider, MenuItem } from '@/components/ui'
@@ -19,6 +19,7 @@ const NAV = [
   { to: '/sheets', label: 'Sheets', icon: Table2 },
   { to: '/emails', label: 'Email', icon: Mail },
   { to: '/photos', label: 'Photo Studio', icon: Camera },
+  { to: '/videos', label: 'Video Studio', icon: Clapperboard },
   { to: '/print', label: 'Print', icon: Printer },
   { to: '/market', label: 'Marketplace', icon: Store },
   { to: '/interactive', label: 'Interactive', icon: MousePointerClick },
@@ -37,6 +38,7 @@ const teamNav = (id: string) => [
   { to: '/sheets', label: 'Sheets', icon: Table2 },
   { to: '/emails', label: 'Email', icon: Mail },
   { to: '/photos', label: 'Photo Studio', icon: Camera },
+  { to: '/videos', label: 'Video Studio', icon: Clapperboard },
   { to: '/print', label: 'Print', icon: Printer },
   { to: '/market', label: 'Marketplace', icon: Store },
   { to: '/interactive', label: 'Interactive', icon: MousePointerClick },

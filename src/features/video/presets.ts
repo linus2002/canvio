@@ -1,4 +1,4 @@
-import type { LoopEffect, TransitionKind, VideoEffect, VideoOverlay } from '@/types'
+import type { LoopEffect, VideoEffect, VideoJoin, VideoOverlay, VideoSide } from '@/types'
 import { EFFECTS } from '@/features/animation/engine'
 import { SUBTITLE } from './make'
 
@@ -22,8 +22,12 @@ export const TEXTS: TextPreset[] = [
 export { SUBTITLE }
 
 /** The ways one clip can turn into the next, in the words video editors use. */
-export const JOINS: { value: TransitionKind; label: string }[] = [
-  { value: 'none', label: 'None' }, { value: 'dip', label: 'Fade' }, { value: 'fade', label: 'Dissolve' }, { value: 'slide', label: 'Slide' }, { value: 'zoom', label: 'Zoom' }, { value: 'wipe', label: 'Wipe' }, { value: 'push', label: 'Push' },
+export const JOINS: { value: VideoJoin; label: string }[] = [
+  { value: 'none', label: 'None' }, { value: 'dip', label: 'Fade' }, { value: 'fade', label: 'Dissolve' }, { value: 'slide', label: 'Slide' }, { value: 'zoom', label: 'Zoom' }, { value: 'wipe', label: 'Wipe' }, { value: 'push', label: 'Push' }, { value: 'blur', label: 'Blur' },
 ]
+/** The ones that come from a side. */
+export const SIDED = new Set<VideoJoin>(['slide', 'push', 'wipe'])
+export const SIDES: { value: VideoSide; label: string }[] = [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }, { value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }]
+export const usualSide = (k: VideoJoin): VideoSide => (k === 'wipe' ? 'left' : 'right')
 export const ENTRANCES: { value: VideoEffect; label: string }[] = [...EFFECTS, { value: 'typewriter', label: 'Typewriter' }]
 export type LoopChoice = LoopEffect | 'none'

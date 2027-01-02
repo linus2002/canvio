@@ -10,6 +10,7 @@ import { Transport } from './Preview'
 import { usePlayback } from './player'
 import { TRACK_KINDS, accepts, canBeClip, clipToOverlay, isAudio, isLocked, itemEnd, roomAround, tracksOf } from './rows'
 import { commit, cutPart, deleteRow, drop, duplicateSelected, getPlayer, liftClip, lowerOverlay, moveRow, muteMain, newRow, preview, removeSelected, setRow, splitSelected, useVideo } from './store'
+import { FrameTools } from './Work'
 import { clipLength, duration, moveClip, placeClips, snapPoints, snapShift, trimAudio, trimClip, trimOverlay, type ItemType, type PlacedClip } from './timeline'
 
 const LEFT = 16
@@ -35,7 +36,7 @@ function track(e: React.PointerEvent, onMove: (dx: number, m: PointerEvent) => v
 function ClipFace({ clip }: { clip: VideoClip }) {
   const asset = useLibrary((s) => s.assets.find((a) => a.id === clip.assetId))
   const src = useThumb(asset)
-  return <span className="absolute inset-0 overflow-hidden rounded-lg" style={{ background: clip.kind === 'color' ? clip.color : '#33244a', ...(src ? { backgroundImage: `linear-gradient(rgb(16 24 20 / .25), rgb(16 24 20 / .25)), url(${src})`, backgroundSize: 'auto 100%', backgroundRepeat: 'repeat-x' } : {}) }} />
+  return <span className="absolute inset-0 overflow-hidden rounded-lg" style={{ backgroundColor: clip.kind === 'color' ? clip.color : '#33244a', ...(src ? { backgroundImage: `linear-gradient(rgb(16 24 20 / .25), rgb(16 24 20 / .25)), url(${src})`, backgroundSize: 'auto 100%', backgroundRepeat: 'repeat-x' } : {}) }} />
 }
 
 const Fades = ({ f, px }: { f: VideoFade; px: number }) => <>
@@ -265,6 +266,7 @@ export function Timeline() {
         <span className="mx-1.5 h-6 w-px shrink-0 bg-line" />
         <IconButton icon={Scissors} label="Split at playhead" tip="top" onClick={splitSelected} />
         <IconButton icon={ScissorsLineDashed} label="Cut out a part" tip="top" active={!!part} aria-pressed={!!part} disabled={!total} onClick={startCut} />
+        <FrameTools disabled={!total} />
         <IconButton icon={Copy} label="Duplicate" tip="top" disabled={!selected} onClick={duplicateSelected} />
         <IconButton icon={Trash2} label="Delete" tip="top" disabled={!selected} onClick={removeSelected} />
         <Menu width={248} trigger={({ open, toggle }) => <button type="button" aria-expanded={open} onClick={toggle} className="ml-1 flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] hover:bg-ground"><Plus size={16} />Track</button>}>

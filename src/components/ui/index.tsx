@@ -364,7 +364,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
 
 export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-4 text-sm">
+    <label className="relative flex cursor-pointer items-center justify-between gap-4 text-sm">
       <span>{label}{hint && <span className="block text-xs text-soft">{hint}</span>}</span>
       <input type="checkbox" role="switch" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span aria-hidden className="relative h-6 w-10 shrink-0 rounded-full bg-field transition-colors after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-brand peer-checked:after:translate-x-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand" />

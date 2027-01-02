@@ -1,4 +1,4 @@
-import { ExportCancelled, breathe, type Progress, type Quality, type SoundSource } from '@/editor/export/movie'
+import { ExportCancelled, breathe, soundRate, type Progress, type Quality, type SoundSource } from '@/editor/export/movie'
 import { formatTime } from '@/utils'
 
 /* The sound of a video as a file of its own. */
@@ -10,7 +10,7 @@ export async function encodeSound(mix: SoundSource, seconds: number, format: Sou
   const mb = await import('mediabunny'), target = new mb.BufferTarget(), wav = format === 'wav'
   if (!wav && !(await mb.canEncodeAudio('aac', { numberOfChannels: mix.channels, sampleRate: mix.rate }))) throw new Error('This browser cannot make M4A files. Choose WAV, or use Chrome, Edge or Safari.')
   const output = new mb.Output({ format: wav ? new mb.WavOutputFormat() : new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target })
-  const source = new mb.AudioSampleSource(wav ? { codec: 'pcm-s16' } : { codec: 'aac', bitrate: quality === 'small' ? 96_000 : quality === 'best' ? 224_000 : 160_000 })
+  const source = new mb.AudioSampleSource(wav ? { codec: 'pcm-s16' } : { codec: 'aac', bitrate: await soundRate('aac', { numberOfChannels: mix.channels, sampleRate: mix.rate }, quality) })
   output.addAudioTrack(source)
   await output.start()
   try {

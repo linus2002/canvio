@@ -672,6 +672,18 @@ export interface VideoFrame {
   shade?: number
 }
 
+/** A colour that is taken away, such as a green screen. The numbers run from 0 to 1. */
+export interface VideoKey { color: string; tolerance: number; softness: number; /** How much of its glow on the subject is taken out. */ spill: number }
+/** The same filters and effects as photos have. */
+export interface VideoGrade {
+  adjust?: Partial<ImageAdjustments>
+  look?: string
+  lookAmount?: number
+  key?: VideoKey
+}
+export type VideoSide = 'left' | 'right' | 'top' | 'bottom'
+export type VideoJoin = TransitionKind | 'blur'
+
 /** Seconds over which picture and sound come up and go down. */
 export interface VideoFade {
   fadeIn?: number
@@ -679,7 +691,7 @@ export interface VideoFade {
 }
 
 /** The main track: clips follow each other without gaps. */
-export interface VideoClip extends VideoLook, VideoFade, VideoFrame {
+export interface VideoClip extends VideoLook, VideoFade, VideoFrame, VideoGrade {
   id: string
   kind: 'video' | 'image' | 'color'
   assetId?: string
@@ -694,7 +706,11 @@ export interface VideoClip extends VideoLook, VideoFade, VideoFrame {
   speed?: number
   fit: 'cover' | 'contain'
   /** Plays over the join with the previous clip. */
-  transition: { kind: TransitionKind; duration: number }
+  transition: { kind: VideoJoin; duration: number; /** Where the new clip comes from. */ from?: VideoSide }
+  /** What fills the frame around the picture, or behind a green screen. */
+  behind?: { kind: 'blur' } | { kind: 'color'; color: string }
+  /** This plays a turned-around copy. Here is what it was made from, to go back. */
+  reversed?: { assetId: string; in: number; out: number; sourceDuration: number }
   /** The page of a presentation that was shown while this was recorded. */
   slide?: { page: string }
 }
@@ -702,7 +718,7 @@ export interface VideoClip extends VideoLook, VideoFade, VideoFrame {
 export type VideoEffect = AnimationEffect | 'typewriter'
 
 /** Anything placed freely in time over the main track. */
-export interface VideoOverlay extends VideoFade, VideoFrame {
+export interface VideoOverlay extends VideoFade, VideoFrame, VideoGrade {
   id: string
   kind: 'text' | 'image' | 'video' | 'shape'
   /** Missing in videos made before tracks; it is added when they open. */
@@ -741,6 +757,7 @@ export interface VideoOverlay extends VideoFade, VideoFrame {
   speed?: number
   volume?: number
   muted?: boolean
+  reversed?: VideoClip['reversed']
   name?: string
 }
 

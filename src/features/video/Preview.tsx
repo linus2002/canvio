@@ -1,11 +1,12 @@
-import { ChevronLeft, ChevronRight, Maximize, Pause, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Maximize, Pause, Play, Repeat, RotateCw, Settings2, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { IconButton } from '@/components/ui'
+import { IconButton, Popover, Segmented, Toggle } from '@/components/ui'
 import type { VideoClip, VideoDoc, VideoOverlay } from '@/types'
 import { clamp, cx, formatTime } from '@/utils'
 import { overlayBox, type Box } from './compositor'
-import { Player, usePlayback } from './player'
+import { colorAt, momentOf, stopPicking, usePick } from './clipTools'
+import { EDGES, Player, RATES, setWatching, usePlayback, useWatching } from './player'
 import { isLocked, stack } from './rows'
 import { commit, preview, setPlayer, useVideo } from './store'
 import { clipsAt, duration, placeClips } from './timeline'
@@ -13,6 +14,23 @@ import { clipsAt, duration, placeClips } from './timeline'
 export function MuteButton({ player }: { player: Player | null }) {
   const muted = usePlayback((s) => s.muted)
   return <IconButton icon={muted ? VolumeX : Volume2} label={muted ? 'Unmute preview' : 'Mute preview'} tip="top" onClick={() => player?.mute(!muted)} />
+}
+
+function Watch() {
+  const { rate, loop, edge } = useWatching()
+  return (
+    <>
+      <IconButton icon={Repeat} label={loop ? 'Plays over and over' : 'Play over and over'} tip="top" active={loop} aria-pressed={loop} className="hidden lg:inline-flex" onClick={() => setWatching({ loop: !loop })} />
+      <Popover align="end" width={248} trigger={({ open, toggle }) => <IconButton icon={Settings2} label="Preview settings" tip="top" aria-expanded={open} active={rate !== 1} onClick={toggle} />}>
+        <div className="space-y-3.5 p-3.5 text-[13px]">
+          <label className="flex items-center justify-between gap-4">Playing speed<select aria-label="Playing speed" className="field w-28" value={rate} onChange={(e) => setWatching({ rate: Number(e.target.value) })}>{RATES.map((r) => <option key={r} value={r}>{r === 1 ? 'Normal' : `${r}×`}</option>)}</select></label>
+          <div><p className="mb-1.5">Picture</p><Segmented label="Picture of the preview" value={String(edge)} onChange={(v) => setWatching({ edge: Number(v) })} options={EDGES.map((q) => ({ value: String(q.value), label: q.label }))} /></div>
+          <Toggle label="Play over and over" checked={loop} onChange={(on) => setWatching({ loop: on })} />
+          <p className="text-xs text-soft">Only for watching here. Your download stays the same.</p>
+        </div>
+      </Popover>
+    </>
+  )
 }
 
 export function Transport({ player, length, full }: { player: Player | null; length: number; full?: boolean }) {
@@ -25,26 +43,26 @@ export function Transport({ player, length, full }: { player: Player | null; len
       <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause' : 'Play'} tip="top" className="bg-brand !text-white hover:!bg-brand-deep" disabled={!length} onClick={() => player?.toggle()} />
       {full && <><IconButton icon={ChevronRight} label="Next frame" tip="top" className={extra} onClick={() => player?.seek(time + 1 / 30)} /><IconButton icon={SkipForward} label="Go to end" tip="top" className={extra} onClick={() => player?.seek(length)} /></>}
       <span className="ml-1 whitespace-nowrap text-[13px] tabular-nums sm:ml-2" data-testid="time">{formatTime(time)} / {formatTime(length)}</span>
-      {full && <><span className="hidden md:contents"><MuteButton player={player} /></span><IconButton icon={Maximize} label="Full screen" tip="top" className={extra} onClick={() => void player?.canvas.closest('[data-stage]')?.requestFullscreen().catch(() => undefined)} /></>}
+      {full && <><span className="hidden md:contents"><MuteButton player={player} /></span><IconButton icon={Maximize} label="Full screen" tip="top" className={extra} onClick={() => void player?.canvas.closest('[data-stage]')?.requestFullscreen().catch(() => undefined)} /><Watch /></>}
     </div>
   )
 }
 
 /** A canvas that plays a document, sized to whatever space it has. */
-export function VideoCanvas({ doc, width, height, onPlayer, children }: { doc: VideoDoc; width: number; height: number; onPlayer: (p: Player | null) => void; children?: (p: Player) => React.ReactNode }) {
+export function VideoCanvas({ doc, width, height, onPlayer, editing = false, children }: { editing?: boolean; doc: VideoDoc; width: number; height: number; onPlayer: (p: Player | null) => void; children?: (p: Player) => React.ReactNode }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [player, set] = useState<Player | null>(null)
   const first = useRef(doc)
   first.current = doc
   // The preview is drawn at screen quality; exports are drawn again at full size.
-  const k = Math.min(1, 1280 / Math.max(width, height))
+  const edge = useWatching((s) => s.edge), k = Math.min(1, (editing ? edge : 1280) / Math.max(width, height))
   const w = Math.round(width * k), h = Math.round(height * k)
   useEffect(() => {
-    const p = new Player(ref.current!, first.current)
+    const p = new Player(ref.current!, first.current, editing)
     set(p)
     onPlayer(p)
     return () => { onPlayer(null); p.dispose() }
-  }, [onPlayer])
+  }, [onPlayer, editing])
   useEffect(() => { player?.setDoc(doc) }, [player, doc, w, h])
   return (
     <div data-stage className="grid size-full min-h-0 min-w-0 place-items-center [container-type:size] [&:fullscreen]:bg-black">
@@ -169,9 +187,26 @@ function Handles({ player }: { player: Player }) {
 }
 
 const keep = (p: Player | null) => setPlayer(p)
+/** Takes a colour from the clip that is being keyed. The clip is shown as it was filmed meanwhile. */
+function Picker({ player }: { player: Player }) {
+  const pick = usePick(), { doc } = useVideo(), item = pick.id ? doc.clips.find((c) => c.id === pick.id) ?? doc.overlays.find((o) => o.id === pick.id) : undefined
+  useEffect(() => {
+    if (!item) return
+    player.pause()
+    const t = momentOf(item)
+    if (Math.abs(usePlayback.getState().time - t) > 0.001) player.seek(t)
+    const plain = <T extends { id: string }>(l: T[]) => l.map((x) => (x.id === item.id ? { ...x, key: undefined } : x))
+    player.setDoc({ ...doc, clips: plain(doc.clips), overlays: plain(doc.overlays) })
+    return () => player.setDoc(useVideo.getState().doc)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pick.id, player])
+  if (!item || !('done' in pick)) return null
+  return <button type="button" autoFocus aria-label="Click the colour to take out" className="absolute inset-0 z-10 cursor-crosshair outline-2 outline-brand" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), c = colorAt(item.id, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (c) pick.done(c); stopPicking() }} />
+}
+
 export function EditorPreview() {
   const { doc, width, height } = useVideo()
-  return <VideoCanvas doc={doc} width={width} height={height} onPlayer={keep}>{(p) => <Handles player={p} />}</VideoCanvas>
+  return <VideoCanvas editing doc={doc} width={width} height={height} onPlayer={keep}>{(p) => <><Handles player={p} /><Picker player={p} /></>}</VideoCanvas>
 }
 
 /** Plays a shared video without any editing. */

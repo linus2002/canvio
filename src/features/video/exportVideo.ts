@@ -10,7 +10,7 @@ import { bitmaps, drawStill, fontFaces, loadStills } from './stills'
 import { duration, overlaySource, placeClips, sourceTime } from './timeline'
 
 /** Reads a file through the browser's own player, for formats the decoder does not know. Slower, but it works. */
-async function pageReader(file: Blob, name: string): Promise<FrameReader> {
+export async function pageReader(file: Blob, name: string): Promise<FrameReader> {
   const el = document.createElement('video'), url = URL.createObjectURL(file)
   el.muted = true
   el.preload = 'auto'

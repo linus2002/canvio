@@ -9,6 +9,15 @@ import { audioEnd, duration, overlaySource, placeClips, sounds, sourceTime, type
 /** The playhead lives outside the document store, so playback does not re-render the editor. */
 export const usePlayback = create<{ time: number; playing: boolean; muted: boolean }>(() => ({ time: 0, playing: false, muted: false }))
 
+/** How the preview plays. Nothing here changes the video itself. */
+export interface Watching { /** How fast it plays. */ rate: number; loop: boolean; /** Longest edge of the picture. */ edge: number }
+const WATCH = 'canvio-preview', USUAL: Watching = { rate: 1, loop: false, edge: 1280 }
+export const RATES = [0.25, 0.5, 1, 1.5, 2]
+export const EDGES = [{ value: 640, label: 'Fast' }, { value: 1280, label: 'Normal' }, { value: 1920, label: 'Sharp' }]
+const remembered = (): Watching => { try { const w = JSON.parse(localStorage.getItem(WATCH) ?? '{}') as Partial<Watching>; return { rate: 1, loop: w.loop === true, edge: EDGES.some((e) => e.value === w.edge) ? w.edge! : USUAL.edge } } catch { return USUAL } }
+export const useWatching = create<Watching>(remembered)
+export function setWatching(p: Partial<Watching>): void { useWatching.setState(p); try { const { loop, edge } = useWatching.getState(); localStorage.setItem(WATCH, JSON.stringify({ loop, edge })) } catch { /* Private windows may refuse. */ } }
+
 /** One item that needs a media element, and when. */
 interface Cue { id: string; assetId: string; tag: 'video' | 'audio'; start: number; end: number; speed: number; source: (t: number) => number; gain: (t: number) => number }
 
@@ -19,6 +28,8 @@ const AHEAD = 2, BEHIND = 6
 export class Player {
   readonly stills: Stills = new Map()
   private media = new Map<string, HTMLMediaElement>()
+  /** The file each element plays, to notice when an item gets another one. */
+  private files = new Map<string, string>()
   /** Elements that were asked to move while they were still seeking. */
   private late = new Set<HTMLMediaElement>()
   private cues: Cue[] = []
@@ -27,7 +38,7 @@ export class Player {
   private raf = 0
   private last = 0
   private dead = false
-  constructor(readonly canvas: HTMLCanvasElement, private doc: VideoDoc) {
+  constructor(readonly canvas: HTMLCanvasElement, private doc: VideoDoc, /** The editor can play slower, faster or over and over. Viewers play as it is. */ private editing = false) {
     usePlayback.setState({ time: 0, playing: false })
     document.addEventListener('visibilitychange', this.onHide)
     this.setDoc(doc)
@@ -35,6 +46,7 @@ export class Player {
   private onHide = () => { if (document.hidden) this.pause() }
 
   get length(): number { return duration(this.doc) }
+  private get rate(): number { return this.editing ? useWatching.getState().rate : 1 }
 
   setDoc(doc: VideoDoc): void {
     this.doc = doc
@@ -46,8 +58,8 @@ export class Player {
       ...doc.overlays.filter((o) => o.kind === 'video' && o.assetId).map((o): Cue => ({ id: o.id, assetId: o.assetId!, tag: 'video', start: o.start, end: o.end, speed: o.speed ?? 1, source: (t) => overlaySource(o, t), gain: gain(o.id) })),
       ...doc.audio.map((a): Cue => ({ id: a.id, assetId: a.assetId, tag: 'audio', start: a.start, end: audioEnd(a), speed: 1, source: (t) => a.in + t - a.start, gain: gain(a.id) })),
     ]
-    const known = new Set(this.cues.map((c) => c.id))
-    for (const id of this.media.keys()) if (!known.has(id)) this.close(id)
+    const known = new Map(this.cues.map((c) => [c.id, c.assetId]))
+    for (const id of [...this.media.keys()]) if (known.get(id) !== this.files.get(id)) this.close(id)
     const { time } = usePlayback.getState()
     if (time > this.length) usePlayback.setState({ time: this.length })
     this.sync()
@@ -61,10 +73,16 @@ export class Player {
     // Speeding a clip up also raises its pitch, exactly as the export does.
     el.preservesPitch = false
     if (el instanceof HTMLVideoElement) el.playsInline = true
-    const redraw = () => { if (!usePlayback.getState().playing) this.draw() }
+    const redraw = () => {
+      if (usePlayback.getState().playing) return
+      this.draw()
+      // A browser can say it has arrived just before it has the picture, and says nothing once it does.
+      if (el.readyState < 2 && !el.seeking && !el.error && this.media.get(c.id) === el) setTimeout(redraw, 30)
+    }
     el.addEventListener('seeked', () => { if (this.late.delete(el)) this.sync(); redraw() })
     el.addEventListener('loadeddata', () => { this.sync(); redraw() })
     this.media.set(c.id, el)
+    this.files.set(c.id, c.assetId)
     void assetUrl(c.assetId).then((url) => { if (url && !this.dead && this.media.get(c.id) === el) el.src = url })
     return el
   }
@@ -72,6 +90,7 @@ export class Player {
     const el = this.media.get(id)
     if (!el) return
     this.media.delete(id)
+    this.files.delete(id)
     this.late.delete(el)
     el.pause()
     el.removeAttribute('src')
@@ -108,7 +127,8 @@ export class Player {
       // Only files near the playhead stay open, so a long video does not hold hundreds of decoders.
       if (!on && (t < c.start - AHEAD || t > c.end + BEHIND)) { if (el) this.close(c.id); continue }
       el ??= this.open(c)
-      if (el.playbackRate !== c.speed) { el.defaultPlaybackRate = c.speed; el.playbackRate = c.speed }
+      const speed = clamp(c.speed * this.rate, 0.0625, 16)
+      if (el.playbackRate !== speed) { el.defaultPlaybackRate = speed; el.playbackRate = speed }
       if (!on) {
         if (!el.paused) el.pause()
         // Cue what comes next while the current clip plays, so the cut is clean.
@@ -117,7 +137,7 @@ export class Player {
       }
       el.volume = clamp(c.gain(t), 0, 1)
       el.muted = muted
-      this.seekTo(el, c.source(t), playing ? 0.25 * Math.max(1, c.speed) : 0.01)
+      this.seekTo(el, c.source(t), playing ? 0.25 * Math.max(1, speed) : 0.01)
       if (!playing) { if (!el.paused) el.pause() } else if (el.paused && !el.ended) void el.play().catch(() => undefined)
     }
   }
@@ -143,8 +163,9 @@ export class Player {
   toggle(): void { if (usePlayback.getState().playing) this.pause(); else this.play() }
 
   private tick = (now: number): void => {
-    const time = usePlayback.getState().time + Math.min(0.25, (now - this.last) / 1000)
+    let time = usePlayback.getState().time + Math.min(0.25, (now - this.last) / 1000) * this.rate
     this.last = now
+    if (time >= this.length && this.editing && useWatching.getState().loop) time = 0
     if (time >= this.length) { usePlayback.setState({ time: this.length }); this.pause(); this.draw(); return }
     usePlayback.setState({ time })
     this.sync()

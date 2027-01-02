@@ -1,4 +1,4 @@
-import type { AudioBufferSource as EncodedAudio, AudioSampleSource } from 'mediabunny'
+import type { AudioBufferSource as EncodedAudio, AudioCodec, AudioSampleSource } from 'mediabunny'
 
 /* Also used inside the video export worker, so nothing here may need the page. */
 
@@ -42,6 +42,14 @@ export async function withFallback<T>(make: (software: boolean) => Promise<T>): 
   return make(true)
 }
 
+const SOUND_RATES = { small: 96_000, good: 160_000, best: 224_000 }
+/** The bit rate for sound. Windows only offers a few for AAC, so the nearest one below is used when the wanted one is refused. */
+export async function soundRate(codec: AudioCodec, shape: { numberOfChannels: number; sampleRate: number }, quality: Quality = 'good'): Promise<number> {
+  const { canEncodeAudio } = await import('mediabunny'), wanted = SOUND_RATES[quality]
+  for (const bitrate of [wanted, 192_000, 160_000, 128_000, 96_000]) if (bitrate <= wanted && (await canEncodeAudio(codec, { ...shape, bitrate }))) return bitrate
+  return wanted
+}
+
 /** Encodes frame by frame, so the result does not depend on how fast this computer draws. */
 export async function encodeMp4(o: MovieOptions): Promise<Blob> {
   const mb = await import('mediabunny')
@@ -64,7 +72,7 @@ export async function encodeMp4(o: MovieOptions): Promise<Blob> {
   if (shape) {
     const ac = await mb.getFirstEncodableAudioCodec(webm ? ['opus', 'vorbis'] : ['aac', 'opus'], shape)
     if (!ac) throw new Error('This browser cannot encode sound. Mute the clips and export again.')
-    const config = { codec: ac, bitrate: o.quality === 'small' ? 96_000 : o.quality === 'best' ? 224_000 : 160_000 }
+    const config = { codec: ac, bitrate: await soundRate(ac, shape, o.quality) }
     if (o.audio) output.addAudioTrack((whole = new mb.AudioBufferSource(config)))
     else output.addAudioTrack((parts = new mb.AudioSampleSource(config)))
   }

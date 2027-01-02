@@ -4,6 +4,7 @@ import type { VideoDoc, VideoFrame, VideoOverlay } from '@/types'
 import { clamp } from '@/utils'
 import { clipsAt, fadeAt, overlaySource, sourceTime, type PlacedClip } from './timeline'
 import { stack } from './rows'
+import { blurred, graded, isGraded } from './grade'
 
 /* Everything here also runs in the export worker, so nothing may touch the page. */
 
@@ -116,15 +117,16 @@ function drawText(ctx: Context, o: VideoOverlay, b: Box, unit: number, local: nu
 }
 
 /** A picture around the middle, with its corners, border and shadow. `unit` keeps them the same at any resolution. */
-function drawFramed(ctx: Context, pic: Picture, c: Box, w: number, h: number, f: VideoFrame, unit: number): void {
+function drawFramed(ctx: Context, pic: Picture, c: Box, w: number, h: number, f: VideoFrame, unit: number, cut = false): void {
   const x = -w / 2, y = -h / 2, r = clamp(f.round ?? 0, 0, 0.5) * Math.min(w, h)
   const outline = (grow = 0) => { ctx.beginPath(); ctx.roundRect(x - grow, y - grow, w + grow * 2, h + grow * 2, r ? r + grow : 0) }
   const edge = f.edge?.width ? f.edge.width * unit : 0
+  const cast = () => { ctx.shadowColor = `rgba(0, 0, 0, ${clamp(f.shade ?? 0, 0, 1)})`; ctx.shadowBlur = 40 * unit; ctx.shadowOffsetY = 12 * unit }
+  // What is left of a green screen casts its own shadow. A frame around it would show through.
+  if (cut) { ctx.save(); if (f.shade) cast(); ctx.drawImage(pic.source, c.x, c.y, c.w, c.h, x, y, w, h); ctx.restore(); return }
   if (f.shade) {
     ctx.save()
-    ctx.shadowColor = `rgba(0, 0, 0, ${clamp(f.shade, 0, 1)})`
-    ctx.shadowBlur = 40 * unit
-    ctx.shadowOffsetY = 12 * unit
+    cast()
     ctx.fillStyle = f.edge?.width ? f.edge.color : '#000000'
     outline(edge)
     ctx.fill()
@@ -152,7 +154,10 @@ function drawOverlay(ctx: Context, o: VideoOverlay, t: number, w: number, h: num
     ctx.scale(b.w / 100, b.h / 100)
     ctx.fillStyle = o.color ?? '#7100d6'
     ctx.fill(new Path2D(shapePath(o.shape ?? 'square')))
-  } else if (pic) drawFramed(ctx, pic, cropped(pic, o.crop), b.w, b.h, o, unitOf(w, h))
+  } else if (pic) {
+    const from = cropped(pic, o.crop), k = b.w / from.w, now = isGraded(o) ? graded(pic, o, Math.min(pic.width, pic.width * k), Math.min(pic.height, pic.height * k), t, { x: from.x / pic.width, y: from.y / pic.height, w: from.w / pic.width, h: from.h / pic.height }) : pic
+    drawFramed(ctx, now, cropped(now, o.crop), b.w, b.h, o, unitOf(w, h), !!o.key)
+  }
   ctx.restore()
 }
 
@@ -173,10 +178,18 @@ export class Compositor {
     if (pic?.width) {
       const from = cropped(pic, c.crop)
       const k = (c.fit === 'cover' ? Math.max : Math.min)(w / from.w, h / from.h) * (c.zoom ?? 1)
+      if (c.behind?.kind === 'color') { ctx.fillStyle = c.behind.color; ctx.fillRect(0, 0, w, h) }
+      if (c.behind?.kind === 'blur') {
+        // A little larger than the frame, so the blur has no pale edge.
+        const s = Math.max(w / from.w, h / from.h) * 1.08, soft = blurred(pic, 0.05, Math.min(480, pic.width), (Math.min(480, pic.width) * pic.height) / pic.width), part = cropped(soft, c.crop)
+        ctx.drawImage(soft.source, part.x, part.y, part.w, part.h, (w - from.w * s) / 2, (h - from.h * s) / 2, from.w * s, from.h * s)
+      }
+      const sw = Math.min(from.w, w / k), sh = Math.min(from.h, h / k)
+      const now = isGraded(c) ? graded(pic, c, Math.min(pic.width, pic.width * k), Math.min(pic.height, pic.height * k), t, { x: (from.x + (from.w - sw) / 2) / pic.width, y: (from.y + (from.h - sh) / 2) / pic.height, w: sw / pic.width, h: sh / pic.height }) : pic
       ctx.translate(w / 2 + (c.offsetX ?? 0) * w, h / 2 + (c.offsetY ?? 0) * h)
       ctx.rotate(((c.angle ?? 0) * Math.PI) / 180)
       if (c.flipX) ctx.scale(-1, 1)
-      drawFramed(ctx, pic, from, from.w * k, from.h * k, c, unitOf(w, h))
+      drawFramed(ctx, now, cropped(now, c.crop), from.w * k, from.h * k, c, unitOf(w, h), !!c.key)
     }
     ctx.restore()
     return target
@@ -187,8 +200,14 @@ export class Compositor {
     ctx.fillStyle = doc.background
     ctx.fillRect(0, 0, w, h)
     if (on.length > 1) {
-      const next = on[on.length - 1]
-      drawTransition(ctx, w, h, this.clip(this.a, w, h, on[on.length - 2], t, doc.background, frames, stills), this.clip(this.b, w, h, next, t, doc.background, frames, stills), next.clip.transition.kind, clamp((t - next.start) / next.overlap, 0, 1))
+      const next = on[on.length - 1], p = clamp((t - next.start) / next.overlap, 0, 1), { kind, from } = next.clip.transition
+      const a = this.clip(this.a, w, h, on[on.length - 2], t, doc.background, frames, stills), b = this.clip(this.b, w, h, next, t, doc.background, frames, stills)
+      if (kind === 'blur') {
+        // Out of focus, over to the next clip, and back into focus.
+        const soft = (s: Surface) => blurred({ source: s, width: w, height: h }, 0.05 * Math.sin(p * Math.PI), w, h).source, mix = clamp((p - 0.3) / 0.4, 0, 1)
+        ctx.drawImage(soft(mix < 1 ? a : b), 0, 0, w, h)
+        if (mix > 0 && mix < 1) { ctx.globalAlpha = mix; ctx.drawImage(soft(b), 0, 0, w, h); ctx.globalAlpha = 1 }
+      } else drawTransition(ctx, w, h, a, b, kind, p, from)
     } else if (on.length) ctx.drawImage(this.clip(this.a, w, h, on[0], t, doc.background, frames, stills), 0, 0)
     for (const o of stack(doc)) if (t >= o.start && t < o.end) drawOverlay(ctx, o, t, w, h, o.kind === 'video' ? frames(o.id, overlaySource(o, t)) : o.kind === 'image' ? stills.get(stillKey(o)) : null)
   }

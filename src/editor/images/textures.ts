@@ -57,10 +57,11 @@ export const TEXTURES: Tile[] = [
   { id: 'leak', name: 'Light leak', size: 512, mode: 'screen', times: 0, pixels: once(() => { const a = clouds(512, 3, 3, 71), d = new Uint8ClampedArray(512 * 512 * 4); for (let y = 0, i = 0; y < 512; y++) for (let x = 0; x < 512; x++, i++) { const u = x / 512, v = y / 512, s = Math.max(0, 1 - Math.hypot((u - 1.02) * 1.5, v - 0.25) * 1.25) ** 1.4 + Math.max(0, 1 - Math.hypot(u + 0.06, (v - 0.95) * 1.3) * 2) ** 1.6 * 0.7, k = s * (0.55 + a[i] * 0.9); d[i * 4] = 255 * Math.min(1, k * 1.15); d[i * 4 + 1] = 255 * Math.min(1, k * k * 0.62); d[i * 4 + 2] = 255 * Math.min(1, k * k * k * 0.3); d[i * 4 + 3] = 255 } return d }) },
 ]
 
-const made = new Map<string, HTMLCanvasElement>()
+const made = new Map<string, HTMLCanvasElement | OffscreenCanvas>()
 /** A tile as a picture, for the graphics card. */
-export function bitmap(t: Tile): HTMLCanvasElement {
+export function bitmap(t: Tile): HTMLCanvasElement | OffscreenCanvas {
   let c = made.get(t.id)
-  if (!c) { c = document.createElement('canvas'); c.width = c.height = t.size; c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(t.pixels()), t.size, t.size), 0, 0); made.set(t.id, c) }
+  // The export worker has no page to make a canvas with.
+  if (!c) { c = typeof document === 'undefined' ? new OffscreenCanvas(t.size, t.size) : document.createElement('canvas'); c.width = c.height = t.size; (c.getContext('2d') as CanvasRenderingContext2D).putImageData(new ImageData(new Uint8ClampedArray(t.pixels()), t.size, t.size), 0, 0); made.set(t.id, c) }
   return c
 }

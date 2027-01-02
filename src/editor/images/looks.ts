@@ -1,5 +1,5 @@
 import type { ImageAdjustments } from '@/types'
-import { NEUTRAL } from './AdjustFilter'
+import { NEUTRAL } from './specs'
 
 /* The filter library. A filter is a set of adjustments that is added to what the person has set by hand, so both can
    be changed afterwards and its strength is a plain multiplication. */

@@ -6,7 +6,7 @@ import { History } from '@/editor/canvas/history'
 import { evenSpacing } from '@/editor/canvas/snapping'
 import { FRAME_SHAPES, SHAPES, shapeGroup } from '@/editor/elements/shapes'
 import { formatPages, parsePages } from '@/editor/export/pageRange'
-import { sharpenPixels } from '@/editor/images/AdjustFilter'
+import { sharpenPixels } from '@/editor/images/specs'
 import { layoutArc } from '@/editor/text/arc'
 
 const box = (left: number, top = 0, width = 10, height = 10) => ({ left, top, width, height })

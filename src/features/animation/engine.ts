@@ -186,8 +186,10 @@ export function applyAnimations(bases: AnimatedBase[], t: number, frameHeight: n
 type Frame = CanvasImageSource
 
 /** Draws the join between two frames. `p` runs from 0 to 1. */
-export function drawTransition(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, w: number, h: number, from: Frame, to: Frame, kind: TransitionKind, p: number): void {
+export function drawTransition(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, w: number, h: number, from: Frame, to: Frame, kind: TransitionKind, p: number, side: 'left' | 'right' | 'top' | 'bottom' = kind === 'wipe' ? 'left' : 'right'): void {
   const e = easeInOut(clamp(p, 0, 1))
+  // One step towards the side the new frame comes from.
+  const sx = side === 'right' ? w : side === 'left' ? -w : 0, sy = side === 'bottom' ? h : side === 'top' ? -h : 0
   ctx.save()
   switch (kind) {
     case 'none':
@@ -206,16 +208,16 @@ export function drawTransition(ctx: CanvasRenderingContext2D | OffscreenCanvasRe
       break
     case 'slide':
       ctx.drawImage(from, 0, 0, w, h)
-      ctx.drawImage(to, w * (1 - e), 0, w, h)
+      ctx.drawImage(to, sx * (1 - e), sy * (1 - e), w, h)
       break
     case 'push':
-      ctx.drawImage(from, -w * e, 0, w, h)
-      ctx.drawImage(to, w * (1 - e), 0, w, h)
+      ctx.drawImage(from, -sx * e, -sy * e, w, h)
+      ctx.drawImage(to, sx * (1 - e), sy * (1 - e), w, h)
       break
     case 'wipe':
       ctx.drawImage(from, 0, 0, w, h)
       ctx.beginPath()
-      ctx.rect(0, 0, w * e, h)
+      ctx.rect(side === 'right' ? w * (1 - e) : 0, side === 'bottom' ? h * (1 - e) : 0, sx ? w * e : w, sy ? h * e : h)
       ctx.clip()
       ctx.drawImage(to, 0, 0, w, h)
       break
