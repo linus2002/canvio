@@ -1,16 +1,15 @@
 import { FinderButton } from '@/features/discover/Finder'
 import { useWork } from '@/stores/work'
-import { ArrowLeft, AudioLines, Captions, FileText, LayoutTemplate, PanelBottom, PanelTop } from 'lucide-react'
+import { ArrowLeft, AudioLines, LayoutTemplate, PanelBottom, PanelTop, ScrollText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button, EmptyState, Modal, Segmented, Spinner } from '@/components/ui'
 import { ART, artUrl, type ArtDef } from '@/editor/elements/art'
 import { SHAPES } from '@/editor/elements/shapes'
 import { Group, More, PanelSearch } from '@/editor/sidebar/parts'
 import { LibraryButton } from '@/features/assets/Host'
-import { assetDrag } from '@/features/assets/workspace'
+import { assetDrag, pickAssets } from '@/features/assets/workspace'
 import { brandVideo } from '@/features/brand-kit/apply'
 import { KitColors, KitFiles, KitPicker, NoKit, Styles } from '@/features/brand-kit/parts'
-import { useAiProvider } from '@/features/ai/provider'
 import { DropZone, UploadButton } from '@/features/uploads/DropZone'
 import { MediaTile } from '@/features/uploads/MediaGrid'
 import { sizeOf } from '@/editor/pages/layout'
@@ -21,7 +20,10 @@ import { toast } from '@/stores/ui'
 import type { DesignMeta, PageDoc } from '@/types'
 import { canvasToBlob, errorMessage, safeFileName } from '@/utils'
 import { TEXTS, type TextPreset } from './presets'
-import { addAssetOverlay, addColorClip, addEnd, addHeard, addMedia, addOverlay, addSubtitle, change, importSubtitles, patchClip, patchOverlay, undo, useVideo } from './store'
+import { addSoundOf } from './clipTools'
+import { Subtitles } from './SubtitleEditor'
+import { VoiceOver } from './VoiceOver'
+import { addAssetOverlay, addColorClip, addCredits, addEnd, addMedia, addOverlay, addSound, change, patchClip, patchOverlay, undo, useVideo } from './store'
 
 export const VIDEO_ACCEPT = `${VIDEO_KINDS},${AUDIO_KINDS},.png,.jpg,.jpeg,.svg,.gif,.webp`
 type Where = 'clip' | 'overlay'
@@ -77,53 +79,44 @@ function Media() {
       <LibraryButton className="mb-3 w-full" />
       <div className="mb-3 flex items-center justify-between gap-3 text-[13px]">Add to<Segmented label="Add to" value={where} onChange={setWhere} options={[{ value: 'clip', label: 'Main track' }, { value: 'overlay', label: 'On top' }]} /></div>
       {all.length > 8 && <PanelSearch value={q} onChange={setQ} placeholder="Search media" />}
-      {assets.length ? <div className="grid grid-cols-2 gap-3">{assets.map((a) => <MediaTile key={a.id} asset={a} drag={assetDrag([a.id])} onUse={(x) => (where === 'overlay' ? addAssetOverlay(x) : addMedia([x]))} />)}</div> : <p className="py-6 text-center text-[13px] text-soft">{all.length ? 'Nothing matches your search' : 'Upload MP4, WebM, images, MP3, WAV or M4A'}</p>}
+      {assets.length ? <div className="grid grid-cols-2 gap-3">{assets.map((a) => <MediaTile key={a.id} asset={a} drag={assetDrag([a.id])} onUse={(x) => (where === 'overlay' ? addAssetOverlay(x) : addMedia([x]))} />)}</div> : <p className="py-6 text-center text-[13px] text-soft">{all.length ? 'Nothing matches your search' : 'Upload MP4, MOV, MKV, WebM, pictures, MP3, WAV, M4A or AAC'}</p>}
       {designs && <DesignPicker where={where} onClose={() => setDesigns(false)} />}
+    </DropZone>
+  )
+}
+
+function Sounds() {
+  const list = useWork().assets.filter((a) => !a.hidden && !a.trashedAt && a.type === 'audio')
+  return (
+    <DropZone className="min-h-40">
+      <div className="space-y-5">
+        <div className="grid gap-2"><UploadButton accept={AUDIO_KINDS} className="w-full" label="Upload sound" /><FinderButton label="Find music and effects" start="audio" className="w-full" /><Button icon={AudioLines} onClick={() => pickAssets({ title: 'Take the sound of a video', accepts: (a) => a.type === 'video', onPick: ([a]) => a && void addSoundOf(a) })}>Use the sound of a video</Button></div>
+        <section><h3 className="mb-2 text-[13px] font-medium">Voice-over</h3><VoiceOver /></section>
+        {list.length > 0 && <section><h3 className="mb-2 text-[13px] font-medium">Your sounds</h3><div className="grid grid-cols-2 gap-3">{list.map((a) => <MediaTile key={a.id} asset={a} drag={assetDrag([a.id])} onUse={addSound} />)}</div></section>}
+      </div>
     </DropZone>
   )
 }
 
 function TextTile({ t }: { t: TextPreset }) {
   const { o } = t, [first, second] = o.text.split('\n')
-  const dark = !o.background && o.color !== '#1b1226'
+  const dark = !o.background && o.color !== '#1b1226', line = o.outline && Math.max(1, o.outline.width * 20)
   return (
     <button type="button" aria-label={`Add ${t.name.toLowerCase()}`} onClick={() => addOverlay({ kind: 'text', ...o })} className={`grid h-20 min-w-0 place-items-center overflow-hidden rounded-xl px-2 ring-brand hover:ring-2 ${dark ? 'bg-shade' : 'bg-ground'}`}>
-      <span className="max-w-full truncate rounded px-1.5 py-0.5 leading-tight" style={{ fontFamily: `"${o.fontFamily}"`, fontWeight: o.fontWeight, fontStyle: o.italic ? 'italic' : undefined, color: o.color, background: o.background, textAlign: o.align, fontSize: Math.min(22, 10 + (o.fontSize ?? 60) / 10) }}>{second ? first : t.name}{second && <span className="block text-[11px] font-normal">{second}</span>}</span>
+      <span className="max-w-full truncate rounded px-1.5 py-0.5 leading-tight" style={{ fontFamily: `"${o.fontFamily}"`, fontWeight: o.fontWeight, fontStyle: o.italic ? 'italic' : undefined, color: o.color, background: o.background, letterSpacing: o.spacing ? `${o.spacing}em` : undefined, WebkitTextStroke: line ? `${line * 2}px ${o.outline!.color}` : undefined, paintOrder: line ? 'stroke fill' : undefined, textAlign: o.align, fontSize: Math.min(22, 10 + (o.fontSize ?? 60) / 10, second ? 22 : 215 / t.name.length) }}>{second ? first : t.name}{second && <span className="block text-[11px] font-normal">{second}</span>}</span>
     </button>
   )
 }
 
-/** Only offered when a speech service is connected to the server. */
-function FromSpeech() {
-  const ai = useAiProvider(), [busy, setBusy] = useState<{ share: number; stop: AbortController } | null>(null), id = useVideo((s) => s.id)
-  const stop = useRef<AbortController | null>(null)
-  useEffect(() => () => stop.current?.abort(), [])
-  if (!ai) return <p className="text-xs text-soft">Subtitles from speech need a speech service, which is not connected to this server. You can type them or import a file.</p>
-  const run = async () => {
-    const c = (stop.current = new AbortController())
-    setBusy({ share: 0, stop: c })
-    try {
-      const { hear } = await import('./speech'), cues = await hear(useVideo.getState().doc, ai, c.signal, (share) => setBusy({ share, stop: c }))
-      if (c.signal.aborted || useVideo.getState().id !== id) return
-      const n = addHeard(cues)
-      toast(n ? `${n} ${n === 1 ? 'subtitle' : 'subtitles'} added. Read them through, a service can mishear.` : 'The service heard no speech', n ? 'success' : 'info')
-    } catch (e) { if (!c.signal.aborted) toast(errorMessage(e), 'error') } finally { setBusy(null) }
-  }
-  return busy ? <div className="flex items-center gap-2"><Spinner label={`Listening, ${Math.round(busy.share * 100)}%`} /><Button size="sm" onClick={() => busy.stop.abort()}>Cancel</Button></div>
-    : <><Button icon={AudioLines} onClick={() => void run()}>Make from speech</Button><p className="text-xs text-soft">Sends the sound of this video to the speech service of this server.</p></>
-}
-
 function Texts() {
-  const file = useRef<HTMLInputElement>(null), kit = useActiveBrandKit()
+  const kit = useActiveBrandKit(), [part, setPart] = useState<'titles' | 'subtitles'>('titles')
   return (
     <div className="space-y-5">
-      <section><h3 className="mb-2 text-[13px] font-medium">Start and end</h3><div className="grid grid-cols-2 gap-2"><Button icon={PanelTop} onClick={() => addEnd('intro', kit)}>Add intro</Button><Button icon={PanelBottom} onClick={() => addEnd('outro', kit)}>Add outro</Button></div>{kit && <p className="mt-1.5 text-xs text-soft">With the colour, font and logo of {kit.name}.</p>}</section>
-      {(['Titles', 'Lower thirds', 'Animated text'] as const).map((g) => <section key={g}><h3 className="mb-2 text-[13px] font-medium">{g}</h3><div className="grid grid-cols-2 gap-2">{TEXTS.filter((t) => t.group === g).map((t) => <TextTile key={t.name} t={t} />)}</div></section>)}
-      <section>
-        <h3 className="mb-2 text-[13px] font-medium">Subtitles</h3>
-        <div className="grid gap-2"><Button icon={Captions} onClick={addSubtitle}>Add subtitle</Button><Button icon={FileText} onClick={() => file.current?.click()}>Import .srt or .vtt</Button><FromSpeech /></div>
-        <input ref={file} type="file" hidden accept=".srt,.vtt" data-testid="subtitle-input" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importSubtitles(f) }} />
-      </section>
+      <Segmented label="Kind of text" value={part} onChange={setPart} options={[{ value: 'titles', label: 'Titles' }, { value: 'subtitles', label: 'Subtitles' }]} />
+      {part === 'subtitles' ? <Subtitles /> : <>
+      <section><h3 className="mb-2 text-[13px] font-medium">Start and end</h3><div className="grid grid-cols-2 gap-2"><Button icon={PanelTop} onClick={() => addEnd('intro', kit)}>Add intro</Button><Button icon={PanelBottom} onClick={() => addEnd('outro', kit)}>Add outro</Button><Button icon={ScrollText} className="col-span-2" onClick={addCredits}>Add end credits</Button></div>{kit && <p className="mt-1.5 text-xs text-soft">With the colour, font and logo of {kit.name}.</p>}</section>
+      {(['Titles', 'Lower thirds', 'Callouts and labels', 'Animated text'] as const).map((g) => <section key={g}><h3 className="mb-2 text-[13px] font-medium">{g}</h3><div className="grid grid-cols-2 gap-2">{TEXTS.filter((t) => t.group === g).map((t) => <TextTile key={t.name} t={t} />)}</div></section>)}
+      </>}
     </div>
   )
 }
@@ -172,15 +165,15 @@ function Brand() {
   )
 }
 
-type Tab = 'media' | 'text' | 'elements' | 'brand'
+type Tab = 'media' | 'sound' | 'text' | 'elements' | 'brand'
 export function Library() {
   const [tab, setTab] = useState<Tab>('media')
   const box = useRef<HTMLElement>(null)
   useEffect(() => { box.current?.scrollTo(0, 0) }, [tab])
   return (
     <aside ref={box} aria-label="Media" className="thin-scroll max-h-[30dvh] shrink-0 overflow-y-auto border-line bg-card p-4 max-md:border-t md:max-h-none md:w-76 md:border-r">
-      <div className="mb-4"><Segmented label="Library" value={tab} onChange={setTab} options={[{ value: 'media', label: 'Media' }, { value: 'text', label: 'Text' }, { value: 'elements', label: 'Elements' }, { value: 'brand', label: 'Brand' }]} /></div>
-      {tab === 'media' ? <Media /> : tab === 'text' ? <Texts /> : tab === 'brand' ? <Brand /> : <Elements />}
+      <div className="mb-4"><Segmented tight label="Library" value={tab} onChange={setTab} options={[{ value: 'media', label: 'Media' }, { value: 'sound', label: 'Audio' }, { value: 'text', label: 'Text' }, { value: 'elements', label: 'Elements' }, { value: 'brand', label: 'Brand' }]} /></div>
+      {tab === 'media' ? <Media /> : tab === 'sound' ? <Sounds /> : tab === 'text' ? <Texts /> : tab === 'brand' ? <Brand /> : <Elements />}
     </aside>
   )
 }

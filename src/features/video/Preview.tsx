@@ -179,7 +179,7 @@ function Handles({ player }: { player: Player }) {
   return (
     <div data-frame className="absolute inset-0">
       {clip && clip.kind !== 'color' && <ClipGrip clip={clip} />}
-      {items.map((o) => <Handle key={o.id} o={o} w={w} h={h} box={overlayBox(ctx, o, w, h, player.picture(o))} selected={selected?.id === o.id} locked={isLocked(doc, o)} />)}
+      {items.map((o) => <Handle key={o.id} o={o} w={w} h={h} box={overlayBox(ctx, o, w, h, player.picture(o), t)} selected={selected?.id === o.id} locked={isLocked(doc, o)} />)}
       {guides.x && <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-danger" />}
       {guides.y && <span className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-danger" />}
     </div>

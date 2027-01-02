@@ -121,6 +121,7 @@ export default async function ({ page }, step) {
 
   await step('subtitles from speech: says so without a service, and sends only the voice to one', async () => {
     await tab(page, 'Text')
+    await page.getByRole('radiogroup', { name: 'Kind of text' }).getByRole('radio', { name: 'Subtitles' }).click()
     await page.getByText('Subtitles from speech need a speech service').waitFor()
     const got = await page.evaluate(async () => {
       const { hear } = await __mod('/src/features/video/speech.ts'), { useVideo } = await __mod('/src/features/video/store.ts')

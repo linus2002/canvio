@@ -1,8 +1,8 @@
-import type { Asset, VideoAudio, VideoClip, VideoDoc, VideoOverlay } from '@/types'
+import type { Asset, VideoAudio, VideoClip, VideoDoc, VideoOverlay, VideoTrack } from '@/types'
 import { uid } from '@/utils'
 import type { Cue } from './subtitles'
 import { audioEnd, duration } from './timeline'
-import { addTrack, normalize, settle } from './rows'
+import { addTrack, normalize, patchTrack, settle } from './rows'
 
 /* Turns library files into timeline items. */
 
@@ -41,12 +41,21 @@ export function appendAssets(doc: VideoDoc, assets: Asset[]): VideoDoc {
   return next
 }
 
+/** A new row for subtitles. */
+export function subtitleRow(doc: VideoDoc, name?: string): { doc: VideoDoc; track: VideoTrack } {
+  const taken = new Set(doc.tracks?.map((t) => t.name))
+  let free = name ?? 'Subtitles'
+  for (let n = 2; taken.has(free); n++) free = `${name ?? 'Subtitles'} ${n}`
+  const made = addTrack(doc, 'text', free)
+  return { doc: patchTrack(made.doc, made.track.id, { subtitles: true }), track: { ...made.track, subtitles: true } }
+}
 export const SUBTITLE: Partial<VideoOverlay> = { role: 'subtitle', fontFamily: 'Poppins', fontWeight: 600, fontSize: 44, color: '#ffffff', background: '#1b1226', y: 0.86, width: 0.86, effect: 'none' }
 
-export function addSubtitles(doc: VideoDoc, cues: Cue[]): VideoDoc {
+/** Puts them on a row of their own, or on `into` when that is still empty. */
+export function addSubtitles(doc: VideoDoc, cues: Cue[], into?: string): VideoDoc {
   // Kept to the length of the video when there is one, so a long file does not stretch it.
   const end = duration({ ...doc, overlays: doc.overlays.filter((o) => o.role !== 'subtitle') }) || Infinity
-  const { doc: next, track } = addTrack(doc, 'text', doc.tracks?.some((t) => t.name === 'Subtitles') ? undefined : 'Subtitles')
+  const empty = doc.tracks?.find((t) => t.id === into && !t.locked && !doc.overlays.some((o) => o.track === t.id)), { doc: next, track } = empty ? { doc, track: empty } : subtitleRow(doc)
   let last = 0
   const items = cues.filter((c) => c.start < end - 0.1).map((c): VideoOverlay => {
     const start = Math.max(c.start, last)

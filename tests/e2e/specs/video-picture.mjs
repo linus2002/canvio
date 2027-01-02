@@ -35,6 +35,11 @@ export default async function ({ page }, step) {
     await shows(page, 0.25, 0.5, [208, 32, 48], 'the ball on the left'); await shows(page, 0.9, 0.1, [16, 176, 64], 'the screen')
   })
 
+  await step('the preview comes back when the browser drops the film', async () => {
+    await page.evaluate(async (s) => { const m = await __mod(s), p = m.getPlayer(); p.media.get(m.useVideo.getState().doc.clips[0].id).src = URL.createObjectURL(new Blob(['not a film'])); p.canvas.getContext('2d').fillRect(0, 0, 9999, 9999) }, S)
+    await shows(page, 0.25, 0.5, [208, 32, 48], 'the ball again')
+  })
+
   await step('a filter changes the picture, and its strength matters', async () => {
     await page.locator('summary', { hasText: 'Filters and colour' }).click()
     await page.getByLabel('Kind of filter').selectOption({ label: 'Black and white' })

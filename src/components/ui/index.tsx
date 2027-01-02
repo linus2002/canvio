@@ -341,7 +341,9 @@ export function NumberField({ label, value, onCommit, min = -Infinity, max = Inf
   )
 }
 
-export function Segmented<T extends string>({ label, value, options, onChange }: {
+export function Segmented<T extends string>({ label, value, options, onChange, tight }: {
+  /** Smaller words, for many choices in a narrow place. */
+  tight?: boolean
   label: string
   value: T
   options: { value: T; label: string; icon?: IconType }[]
@@ -353,7 +355,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
         <button
           key={o.value} type="button" role="radio" aria-checked={value === o.value} aria-label={o.label} title={o.icon ? o.label : undefined}
           onClick={() => onChange(o.value)}
-          className={cx('flex h-8 flex-1 items-center justify-center whitespace-nowrap rounded-md px-2.5 text-[13px]', value === o.value ? 'bg-raise font-medium shadow-sm' : 'text-soft hover:text-ink')}
+          className={cx('flex h-8 flex-1 items-center justify-center whitespace-nowrap rounded-md', tight ? 'px-1 text-xs' : 'px-2.5 text-[13px]', value === o.value ? 'bg-raise font-medium shadow-sm' : 'text-soft hover:text-ink')}
         >
           {o.icon ? <o.icon size={16} /> : o.label}
         </button>

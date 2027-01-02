@@ -12,7 +12,7 @@ import { downloadBlob, errorMessage, formatBytes, formatTime, safeFileName } fro
 import type { Format } from './render'
 import { isSound } from './soundOnly'
 import { getPlayer, useVideo } from './store'
-import { cuesOf, writeSubtitles, type SubtitleFormat } from './subtitles'
+import { cuesOf, subtitleTracks, writeSubtitles, type SubtitleFormat } from './subtitles'
 import { duration } from './timeline'
 
 interface Job { title: string; fraction: number; label: string; stop: AbortController }
@@ -83,9 +83,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [began, setBegan] = useState(!!job)
   useEffect(() => { if (job) setBegan(true); else if (began) { setBegan(false); if (!useExport.getState().error) onClose() } }, [job, began, onClose])
   const pick = (format: Format) => set({ ...s, format, size: format === 'gif' ? 360 : nearest(EDGES[format], Math.max(s.size, edge)), fps: format === 'gif' ? 15 : s.format === 'gif' ? 30 : s.fps })
-  const [words, setWords] = useState(false), kind: Kind = words ? 'subtitles' : isSound(s.format) ? 'sound' : 'video', cues = cuesOf(doc), note = ALL.find((f) => f.value === s.format)!
+  const [words, setWords] = useState(false), kind: Kind = words ? 'subtitles' : isSound(s.format) ? 'sound' : 'video', sets = subtitleTracks(doc), [which, setWhich] = useState(''), chosen = sets.find((t) => t.id === which), cues = cuesOf(doc, chosen?.id), note = ALL.find((f) => f.value === s.format)!
   const toKind = (k: Kind) => { setWords(k === 'subtitles'); if (k === 'video' && isSound(s.format)) set({ ...s, format: 'mp4', size: nearest(EDGES.mp4, edge), fps: 30 }); if (k === 'sound' && !isSound(s.format)) set({ ...s, format: 'm4a' }) }
-  const save = (f: SubtitleFormat) => { const { title } = useVideo.getState(); downloadBlob(new Blob([writeSubtitles(cues, f)], { type: f === 'vtt' ? 'text/vtt' : 'application/x-subrip' }), `${safeFileName(title)}.${f}`); void logActivity({ id, title }, 'Downloaded') }
+  const save = (f: SubtitleFormat) => { const { title } = useVideo.getState(); downloadBlob(new Blob([writeSubtitles(cues, f)], { type: f === 'vtt' ? 'text/vtt' : 'application/x-subrip' }), `${safeFileName(chosen ? `${title} ${chosen.name}` : title)}.${f}`); void logActivity({ id, title }, 'Downloaded') }
   const sizes = EDGES[s.format].filter((x) => x <= Math.max(edge, 1080))
   return (
     <Modal title="Download video" width={460} onClose={onClose} footer={job
@@ -94,6 +94,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       : <Button variant="primary" icon={Download} disabled={!long} onClick={() => void start(s)}>Download {note.label}</Button>}>
       <fieldset disabled={!!job} className="min-w-0 space-y-4 disabled:opacity-60">
         <Segmented label="What to download" value={kind} onChange={toKind} options={[{ value: 'video', label: 'Video' }, { value: 'sound', label: 'Sound only' }, { value: 'subtitles', label: 'Subtitles' }]} />
+        {kind === 'subtitles' && sets.length > 1 && <Row label="Which ones"><select aria-label="Which subtitles" className="field sm:w-52" value={chosen?.id ?? ''} onChange={(e) => setWhich(e.target.value)}><option value="">All that are shown</option>{sets.map((t) => <option key={t.id} value={t.id}>{t.name}{t.hidden ? ' (hidden)' : ''}</option>)}</select></Row>}
         {kind === 'subtitles' ? <p className="flex gap-2 text-[13px] text-soft"><Captions size={16} className="mt-0.5 shrink-0" />{cues.length ? `${cues.length} ${cues.length === 1 ? 'subtitle' : 'subtitles'}. SRT works almost everywhere, VTT is made for web pages. In the video itself they are part of the picture.` : 'There are no subtitles yet. Add them under Text, or import a file there.'}</p> : <>
         <div><Segmented label="Format" value={s.format} onChange={pick} options={kind === 'sound' ? SOUNDS : FORMATS} /><p className="mt-1.5 text-xs text-soft">{note.note}</p></div>
         {kind === 'video' && <><Row label="Resolution"><select aria-label="Resolution" className="field sm:w-52" value={s.size} onChange={(e) => set({ ...s, size: Number(e.target.value) })}>{sizes.map((x) => <option key={x} value={x}>{x}p, {Math.round((width * x) / edge)} × {Math.round((height * x) / edge)}</option>)}</select></Row>

@@ -4,7 +4,7 @@ import { assetUrl, createImageAsset, getAsset, loadImageElement, probeMedia, sav
 import { report } from '@/services/problems'
 import { addAssets, emptyVideo, useLibrary } from '@/stores/library'
 import { toast } from '@/stores/ui'
-import type { Asset, VideoClip, VideoOverlay } from '@/types'
+import type { Asset, VideoAudio, VideoClip, VideoOverlay } from '@/types'
 import { canvasToBlob, downloadBlob, errorMessage, safeFileName, uid } from '@/utils'
 import { Compositor, type Picture } from './compositor'
 import { pageReader, pictureAt } from './exportVideo'
@@ -14,7 +14,7 @@ import { runJob } from './mediaJobs'
 import { usePlayback } from './player'
 import { insertPart } from './ripple'
 import { clipToOverlay, settle } from './rows'
-import { blocked, change, getPlayer, itemOf, undo, useVideo } from './store'
+import { addSound, blocked, change, getPlayer, itemOf, undo, useVideo } from './store'
 import { MIN_LENGTH, clipLength, duration, overlaySource, placeClips, sourceTime } from './timeline'
 
 /* Tools that need the file behind a clip, not just its place on the timeline. */
@@ -80,6 +80,33 @@ export async function reverseItem(id: string): Promise<void> {
     if (there.out - there.in < MIN_LENGTH) { toast('The reversed copy is in your library'); return }
     set(copy.id, there.in, Math.min(there.out, long), long, was)
   })
+}
+
+/* Sound on its own */
+
+async function hasSound(blob: Blob): Promise<boolean> {
+  const mb = await import('mediabunny'), input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(blob) })
+  try { return !!(await input.getPrimaryAudioTrack()) } catch { return false } finally { input.dispose() }
+}
+/** Puts the sound of a clip on a row of its own, under the same picture, and silences the clip. */
+export async function detachSound(id: string): Promise<void> {
+  const x = find(id)
+  if (!x?.assetId || x.kind !== 'video' || blocked()) return
+  const a = await getAsset(x.assetId)
+  if (!a) { toast('The file of this clip is missing', 'error'); return }
+  if (!(await hasSound(a.blob))) { toast('This video has no sound'); return }
+  const { doc } = get(), y = find(id)
+  if (!y || y.assetId !== x.assetId) return
+  const at = spanOf(y), item: VideoAudio = { id: uid(), assetId: a.id, name: `Sound of ${y.name ?? a.name}`, start: isClip(y) ? placeClips(doc.clips).find((p) => p.clip.id === id)!.start : y.start, in: at.from, out: at.to, sourceDuration: y.sourceDuration ?? at.to, volume: y.volume || 1, line: y.line, speed: y.speed, fadeIn: y.fadeIn, fadeOut: y.fadeOut }
+  const silent = <T extends { id: string }>(l: T[]) => l.map((o) => (o.id === id ? { ...o, muted: true } : o))
+  change(settle({ ...doc, clips: silent(doc.clips), overlays: silent(doc.overlays), audio: [...doc.audio, item] }, item.id), { type: 'audio', id: item.id })
+  toast('The sound has its own row now. The clip itself is muted.', undefined, { label: 'Undo', run: undo })
+}
+/** Only what can be heard in a film. */
+export async function addSoundOf(a: Asset): Promise<void> {
+  const file = a.type === 'video' ? await getAsset(a.id) : undefined
+  if (file && !(await hasSound(file.blob))) toast(`${a.name} has no sound`)
+  else addSound(a)
 }
 
 /* Single frames */

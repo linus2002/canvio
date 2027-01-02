@@ -3,12 +3,13 @@ import { drawTransition, exitPose, loopPose, poseAt, type Pose } from '@/feature
 import type { VideoDoc, VideoFrame, VideoOverlay } from '@/types'
 import { clamp } from '@/utils'
 import { clipsAt, fadeAt, overlaySource, sourceTime, type PlacedClip } from './timeline'
+import { pictureNow } from './moving'
 import { stack } from './rows'
 import { blurred, graded, isGraded } from './grade'
 
 /* Everything here also runs in the export worker, so nothing may touch the page. */
 
-export interface Picture { source: CanvasImageSource; width: number; height: number }
+export interface Picture { source: CanvasImageSource; width: number; height: number; /** Only in files that move: every picture, and when it makes way for the next. */ frames?: { source: ImageBitmap; until: number }[] }
 /** Gives the picture of a video item at a source time, or null when it is not ready. */
 export type FrameSource = (id: string, time: number) => Picture | null
 /** Photos and artwork, by `stillKey`. */
@@ -33,26 +34,37 @@ export const context = (c: Surface, o?: CanvasRenderingContext2DSettings): Conte
 
 /** Text sizes are in thousandths of the shorter frame edge, so they keep their look at any resolution. */
 const unitOf = (w: number, h: number) => Math.min(w, h) / 1000
-const LINE = 1.25
+export const LINE = 1.25
 /** The second line of a lower third is the role under a name, and is set smaller. */
 const SMALL = 0.62
 
 const font = (o: VideoOverlay, size: number) => `${o.italic ? 'italic ' : ''}${o.fontWeight ?? 700} ${size}px "${o.fontFamily ?? 'Poppins'}", sans-serif`
 
-interface TextLine { text: string; width: number; size: number; font: string; y: number }
+interface TextLine { text: string; width: number; size: number; font: string; y: number; gap: number }
+
+/** Older browsers cannot space letters by themselves. */
+const SPACES = typeof CanvasRenderingContext2D !== 'undefined' ? 'letterSpacing' in CanvasRenderingContext2D.prototype : typeof OffscreenCanvasRenderingContext2D !== 'undefined' && 'letterSpacing' in OffscreenCanvasRenderingContext2D.prototype
+const spaced = (ctx: Context, gap: number) => { if (SPACES) ctx.letterSpacing = `${gap}px` }
+/** How wide text is, without the empty room after its last letter. */
+const wide = (ctx: Context, text: string, gap: number) => Math.max(0, ctx.measureText(text).width + (SPACES ? 0 : gap * [...text].length) - (text ? gap : 0))
+function write(ctx: Context, how: 'fillText' | 'strokeText', text: string, x: number, y: number, gap: number): void {
+  if (SPACES || !gap) { ctx[how](text, x, y); return }
+  for (const c of text) { ctx[how](c, x, y); x += ctx.measureText(c).width + gap }
+}
 
 function layText(ctx: Context, o: VideoOverlay, max: number, unit: number): { lines: TextLine[]; height: number } {
   const lines: TextLine[] = []
   let y = 0
   ctx.save()
   ;(o.text ?? '').split('\n').forEach((para, i) => {
-    const size = (o.fontSize ?? 60) * unit * (o.role === 'lower-third' && i ? SMALL : 1)
+    const size = (o.fontSize ?? 60) * unit * (o.role === 'lower-third' && i ? SMALL : 1), gap = (o.spacing ?? 0) * size, tall = size * (o.leading ?? LINE)
     ctx.font = font(o, size)
-    const put = (text: string) => { lines.push({ text, width: ctx.measureText(text).width, size, font: ctx.font, y: y + (size * LINE) / 2 }); y += size * LINE }
+    spaced(ctx, gap)
+    const put = (text: string) => { lines.push({ text, width: wide(ctx, text, gap), size, font: ctx.font, y: y + tall / 2, gap }); y += tall }
     let line = ''
     for (const word of para.split(' ')) {
       const next = line ? `${line} ${word}` : word
-      if (line && ctx.measureText(next).width > max) { put(line); line = word } else line = next
+      if (line && wide(ctx, next, gap) > max) { put(line); line = word } else line = next
     }
     put(line)
   })
@@ -67,24 +79,27 @@ const cropped = (p: { width: number; height: number }, c: VideoOverlay['crop']) 
   return { x: p.width * left, y: p.height * top, w: Math.max(1, p.width * (1 - left - right)), h: Math.max(1, p.height * (1 - top - bottom)) }
 }
 
-/** Where an overlay sits before rotation and movement. */
-export function overlayBox(ctx: Context, o: VideoOverlay, w: number, h: number, picture: Picture | null | undefined): Box {
+/** Where an overlay sits before rotation and movement. Rolling text is somewhere else at every moment `t`. */
+export function overlayBox(ctx: Context, o: VideoOverlay, w: number, h: number, picture: Picture | null | undefined, t = o.start): Box {
   const bw = o.width * w
   let bh: number
   if (o.kind === 'text') bh = layText(ctx, o, bw, unitOf(w, h)).height
   else if (o.kind === 'shape') bh = bw * (o.ratio ?? 1)
   else { const c = cropped(picture ?? { width: 1000, height: 1000 * (o.ratio ?? 0.6) }, o.crop); bh = (bw * c.h) / c.w }
-  return { x: o.x * w - bw / 2, y: o.y * h - bh / 2, w: bw, h: bh }
+  return { x: o.x * w - bw / 2, y: o.kind === 'text' && o.roll ? h - ((h + bh) * (t - o.start)) / (o.end - o.start) : o.y * h - bh / 2, w: bw, h: bh }
 }
 
 /** Entrances and exits are short, and never overlap on a brief item. */
 const moveTime = (o: VideoOverlay) => Math.min(0.6, (o.end - o.start) / 2)
 const typeTime = (o: VideoOverlay) => Math.min((o.text ?? '').length * 0.06, (o.end - o.start) * 0.7)
+/** Words come up one after the other, each in a third of a second. */
+const WORD = 0.35
+const wordGap = (o: VideoOverlay, count: number) => Math.min(0.16, Math.max(0, (o.end - o.start) * 0.7 - WORD) / Math.max(1, count - 1))
 
 function poseOf(o: VideoOverlay, t: number): Pose {
   const local = t - o.start, len = o.end - o.start, d = moveTime(o)
   const parts = [
-    ...(o.effect === 'typewriter' ? [] : [poseAt(o.effect, 0, d, local)]),
+    ...(o.effect === 'typewriter' || o.effect === 'words' ? [] : [poseAt(o.effect, 0, d, local)]),
     ...(o.exit ? [exitPose({ effect: o.exit, delay: len - d, duration: d }, local)] : []),
     ...(o.loop ? [loopPose({ effect: o.loop, delay: 0, period: 2 }, local)] : []),
   ]
@@ -97,10 +112,18 @@ function drawText(ctx: Context, o: VideoOverlay, b: Box, unit: number, local: nu
   const left = (l: TextLine) => (align === 'left' ? -b.w / 2 : align === 'right' ? b.w / 2 - l.width : -l.width / 2)
   if (o.background) {
     const x0 = Math.min(...lines.map(left)) - size * 0.4, x1 = Math.max(...lines.map((l) => left(l) + l.width)) + size * 0.4
+    ctx.save()
+    if (o.shade) cast(ctx, o.shade, unit)
     ctx.fillStyle = o.background
     ctx.beginPath()
     ctx.roundRect(x0, -height / 2 - size * 0.15, x1 - x0, height + size * 0.3, size * 0.22)
+    if (o.tail) {
+      const base = height / 2 + size * 0.14, at = o.tail === 'left' ? x0 + size * 0.75 : o.tail === 'right' ? x1 - size * 0.75 : (x0 + x1) / 2, lean = o.tail === 'left' ? -0.3 : o.tail === 'right' ? 0.3 : 0
+      // Drawn the same way round as the box, so the two become one shape.
+      ctx.moveTo(at - size * 0.32, base); ctx.lineTo(at + size * 0.32, base); ctx.lineTo(at + lean * size, base + size * 0.62); ctx.closePath()
+    }
     ctx.fill()
+    ctx.restore()
   }
   ctx.fillStyle = o.color ?? '#ffffff'
   ctx.textAlign = 'left'
@@ -108,25 +131,51 @@ function drawText(ctx: Context, o: VideoOverlay, b: Box, unit: number, local: nu
   // Typing reveals letters where they will end up, so lines do not move about.
   let show = Infinity
   if (o.effect === 'typewriter') { const d = typeTime(o); show = d > 0 ? Math.floor((lines.reduce((n, l) => n + l.text.length, 0) * local) / d + 1e-6) : Infinity }
+  const put = (l: TextLine, text: string, x: number, y: number) => {
+    ctx.save()
+    if (o.shade && !o.background) cast(ctx, o.shade, unit)
+    if (o.outline?.width) {
+      // Half of the line lies under the letters, so it is drawn twice as wide.
+      ctx.strokeStyle = o.outline.color
+      ctx.lineWidth = o.outline.width * l.size * 2
+      ctx.lineJoin = 'round'
+      write(ctx, 'strokeText', text, x, y, l.gap)
+      ctx.shadowColor = 'transparent'
+    }
+    write(ctx, 'fillText', text, x, y, l.gap)
+    ctx.restore()
+  }
+  const words = o.effect === 'words' ? lines.reduce((n, l) => n + l.text.split(' ').length, 0) : 0, step = wordGap(o, words)
+  let n = 0
   for (const l of lines) {
     if (show <= 0) break
     ctx.font = l.font
-    ctx.fillText(l.text.slice(0, show), left(l), -height / 2 + l.y)
-    show -= l.text.length
+    spaced(ctx, l.gap)
+    const x = left(l), y = -height / 2 + l.y
+    if (!words) { put(l, l.text.slice(0, show), x, y); show -= l.text.length; continue }
+    let before = ''
+    for (const word of l.text.split(' ')) {
+      const p = clamp((local - n++ * step) / WORD, 0, 1), ease = 1 - (1 - p) ** 3, alpha = ctx.globalAlpha
+      if (p > 0 && word) { ctx.globalAlpha = alpha * ease; put(l, word, x + (before ? wide(ctx, before, l.gap) + l.gap : 0), y + (1 - ease) * l.size * 0.5); ctx.globalAlpha = alpha }
+      before += `${word} `
+    }
   }
+  spaced(ctx, 0)
 }
+
+/** The same soft shadow for everything that can have one. */
+const cast = (ctx: Context, strength: number, unit: number) => { ctx.shadowColor = `rgba(0, 0, 0, ${clamp(strength, 0, 1)})`; ctx.shadowBlur = 40 * unit; ctx.shadowOffsetY = 12 * unit }
 
 /** A picture around the middle, with its corners, border and shadow. `unit` keeps them the same at any resolution. */
 function drawFramed(ctx: Context, pic: Picture, c: Box, w: number, h: number, f: VideoFrame, unit: number, cut = false): void {
   const x = -w / 2, y = -h / 2, r = clamp(f.round ?? 0, 0, 0.5) * Math.min(w, h)
   const outline = (grow = 0) => { ctx.beginPath(); ctx.roundRect(x - grow, y - grow, w + grow * 2, h + grow * 2, r ? r + grow : 0) }
   const edge = f.edge?.width ? f.edge.width * unit : 0
-  const cast = () => { ctx.shadowColor = `rgba(0, 0, 0, ${clamp(f.shade ?? 0, 0, 1)})`; ctx.shadowBlur = 40 * unit; ctx.shadowOffsetY = 12 * unit }
   // What is left of a green screen casts its own shadow. A frame around it would show through.
-  if (cut) { ctx.save(); if (f.shade) cast(); ctx.drawImage(pic.source, c.x, c.y, c.w, c.h, x, y, w, h); ctx.restore(); return }
+  if (cut) { ctx.save(); if (f.shade) cast(ctx, f.shade, unit); ctx.drawImage(pic.source, c.x, c.y, c.w, c.h, x, y, w, h); ctx.restore(); return }
   if (f.shade) {
     ctx.save()
-    cast()
+    cast(ctx, f.shade, unit)
     ctx.fillStyle = f.edge?.width ? f.edge.color : '#000000'
     outline(edge)
     ctx.fill()
@@ -142,7 +191,7 @@ function drawFramed(ctx: Context, pic: Picture, c: Box, w: number, h: number, f:
 }
 
 function drawOverlay(ctx: Context, o: VideoOverlay, t: number, w: number, h: number, pic: Picture | null | undefined): void {
-  const b = overlayBox(ctx, o, w, h, pic), pose = poseOf(o, t)
+  const b = overlayBox(ctx, o, w, h, pic, t), pose = poseOf(o, t)
   ctx.save()
   ctx.globalAlpha = clamp(o.opacity * pose.opacity * fadeAt(o, t - o.start, o.end - o.start), 0, 1)
   ctx.translate(b.x + b.w / 2 + pose.dx * h, b.y + b.h / 2 + pose.dy * h)
@@ -161,6 +210,8 @@ function drawOverlay(ctx: Context, o: VideoOverlay, t: number, w: number, h: num
   ctx.restore()
 }
 
+const still = (stills: Stills, x: { assetId?: string; art?: string; color?: string }, t: number) => { const p = stills.get(stillKey(x)); return p && pictureNow(p, t) }
+
 /** Draws any moment of a video. The preview and the export both use it, so they always match. */
 export class Compositor {
   private a = surface(1, 1)
@@ -174,7 +225,7 @@ export class Compositor {
     ctx.fillRect(0, 0, w, h)
     ctx.globalAlpha = fadeAt(c, t - p.start, p.end - p.start)
     if (c.kind === 'color') { ctx.fillStyle = c.color ?? bg; ctx.fillRect(0, 0, w, h) }
-    const pic = c.kind === 'video' ? frames(c.id, sourceTime(p, t)) : c.kind === 'image' ? stills.get(stillKey(c)) : null
+    const pic = c.kind === 'video' ? frames(c.id, sourceTime(p, t)) : c.kind === 'image' ? still(stills, c, t - p.start) : null
     if (pic?.width) {
       const from = cropped(pic, c.crop)
       const k = (c.fit === 'cover' ? Math.max : Math.min)(w / from.w, h / from.h) * (c.zoom ?? 1)
@@ -209,6 +260,6 @@ export class Compositor {
         if (mix > 0 && mix < 1) { ctx.globalAlpha = mix; ctx.drawImage(soft(b), 0, 0, w, h); ctx.globalAlpha = 1 }
       } else drawTransition(ctx, w, h, a, b, kind, p, from)
     } else if (on.length) ctx.drawImage(this.clip(this.a, w, h, on[0], t, doc.background, frames, stills), 0, 0)
-    for (const o of stack(doc)) if (t >= o.start && t < o.end) drawOverlay(ctx, o, t, w, h, o.kind === 'video' ? frames(o.id, overlaySource(o, t)) : o.kind === 'image' ? stills.get(stillKey(o)) : null)
+    for (const o of stack(doc)) if (t >= o.start && t < o.end) drawOverlay(ctx, o, t, w, h, o.kind === 'video' ? frames(o.id, overlaySource(o, t)) : o.kind === 'image' ? still(stills, o, t - o.start) : null)
   }
 }

@@ -94,6 +94,7 @@ export default async function ({ page }, step) {
 
   await step('subtitles from an .srt file', async () => {
     await tab(page, 'Text')
+    await page.getByRole('radiogroup', { name: 'Kind of text' }).getByRole('radio', { name: 'Subtitles' }).click()
     await page.getByTestId('subtitle-input').setInputFiles({ name: 'talk.srt', mimeType: 'text/plain', buffer: Buffer.from('1\n00:00:00,500 --> 00:00:01,500\nFirst line\n\n2\n00:00:02,000 --> 00:00:03,000\nSecond line\n\n3\n00:09:00,000 --> 00:09:02,000\nToo late\n') })
     const subs = await until(async () => { const s = (await doc(page)).overlays.filter((o) => o.role === 'subtitle'); return s.length === 2 && s }, 'two subtitles inside the video')
     equal(subs.map((o) => [o.start, o.end, o.text]), [[0.5, 1.5, 'First line'], [2, 3, 'Second line']], 'cues')

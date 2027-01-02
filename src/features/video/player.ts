@@ -40,6 +40,9 @@ export class Player {
   private cues: Cue[] = []
   private placed: PlacedClip[] = []
   private compositor = new Compositor()
+  /** How often each file was opened again after the browser dropped it. */
+  private again = new Map<string, number>()
+  private watch = 0
   private raf = 0
   private last = 0
   private dead = false
@@ -88,12 +91,29 @@ export class Player {
       // A browser can say it has arrived just before it has the picture, and says nothing once it does.
       if (el.readyState < 2 && !el.seeking && !el.error && this.media.get(c.id) === el) setTimeout(redraw, 30)
     }
+    el.addEventListener('error', () => { if (el.error && this.media.get(c.id) === el) setTimeout(() => this.reopen(c.id, el), 200) })
+    el.addEventListener('canplay', redraw)
     el.addEventListener('seeked', () => { if (this.late.delete(el)) this.sync(); redraw() })
     el.addEventListener('loadeddata', () => { this.sync(); redraw() })
     this.media.set(c.id, el)
     this.files.set(c.id, c.assetId)
     void assetUrl(c.assetId).then((url) => { if (url && !this.dead && this.media.get(c.id) === el) el.src = url })
     return el
+  }
+  /** A browser can drop a film or get stuck on it, for example when the graphics card is busy. Opening it again helps, but not for ever. */
+  private reopen(id: string, el: HTMLMediaElement): void {
+    const file = this.files.get(id), n = (file && this.again.get(file)) || 0
+    if (this.dead || !file || n >= 3 || this.media.get(id) !== el) return
+    this.again.set(file, n + 1)
+    this.close(id)
+    this.sync()
+    this.draw()
+  }
+  /** Looks a moment later whether everything that should be seen has arrived. */
+  private look = (): void => {
+    const t = this.shown
+    if (this.dead || usePlayback.getState().playing) return
+    for (const c of this.cues) { const el = this.media.get(c.id); if (c.tag === 'video' && el?.src && t >= c.start && t < c.end && el.readyState < 2) this.reopen(c.id, el) }
   }
   private close(id: string): void {
     const el = this.media.get(id)
@@ -132,6 +152,8 @@ export class Player {
 
   private sync(): void {
     const { playing, muted } = usePlayback.getState(), t = this.shown
+    clearTimeout(this.watch)
+    if (!playing) this.watch = window.setTimeout(this.look, 4000)
     for (const c of this.cues) {
       const on = t >= c.start && t < c.end
       let el = this.media.get(c.id)
@@ -206,6 +228,7 @@ export class Player {
 
   dispose(): void {
     this.dead = true
+    clearTimeout(this.watch)
     cancelAnimationFrame(this.raf)
     document.removeEventListener('visibilitychange', this.onHide)
     this.unhear()

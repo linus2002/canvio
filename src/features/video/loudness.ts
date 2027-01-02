@@ -18,6 +18,19 @@ export function lineAt(points: VideoPoint[] | undefined, at: number): number {
 }
 export const putPoint = (points: VideoPoint[] | undefined, p: VideoPoint): VideoPoint[] => [...(points ?? []).filter((x) => Math.abs(x.at - p.at) > 0.02), p].sort((a, b) => a.at - b.at)
 
+/** An outline of how loud a stretch of a file is, for a drawing that is `columns` wide and runs from 0 to 2 in height. */
+export function waveShape(levels: Float32Array, from: number, to: number, columns: number, volume: number, points?: VideoPoint[]): string {
+  const top: number[] = [], step = ((to - from) * LEVEL_RATE) / columns
+  for (let i = 0; i < columns; i++) {
+    const a = from * LEVEL_RATE + i * step
+    let m = 0
+    for (let k = Math.max(0, Math.floor(a)); k < Math.max(a + step, Math.floor(a) + 1) && k < levels.length; k++) if (levels[k] > m) m = levels[k]
+    top.push(Math.min(1, Math.max(0.02, m * volume * lineAt(points, a / LEVEL_RATE))))
+  }
+  const at = (v: number) => v.toFixed(2)
+  return `M0 1${top.map((v, i) => `L${i} ${at(1 - v)}L${i + 1} ${at(1 - v)}`).join('')}L${columns} 1${top.map((v, i) => [v, i] as const).reverse().map(([v, i]) => `L${i + 1} ${at(1 + v)}L${i} ${at(1 + v)}`).join('')}Z`
+}
+
 interface Voice { assetId: string; start: number; end: number; in: number; speed: number; gain: (t: number) => number }
 const STEP = 0.05, HEARD = 0.03, GAP = 0.7, DOWN = 0.25, UP = 0.6
 

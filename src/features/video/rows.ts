@@ -130,7 +130,7 @@ export function clipToOverlay(c: VideoClip, start: number, frame: number): Video
   if (c.kind === 'color') return { ...base, kind: 'shape', shape: 'square', color: c.color, width: 1, ratio: frame }
   return {
     ...base, kind: c.kind, assetId: c.assetId, width: 0.6, crop: c.crop, angle: c.angle, flipX: c.flipX, ...lookOf(c),
-    ...(c.kind === 'video' ? { in: c.in, sourceDuration: c.sourceDuration, speed: c.speed, volume: c.volume, muted: c.muted, reversed: c.reversed } : {}),
+    ...(c.kind === 'video' ? { in: c.in, sourceDuration: c.sourceDuration, speed: c.speed, volume: c.volume, line: c.line, muted: c.muted, reversed: c.reversed } : {}),
   }
 }
 export const canBeClip = (o: VideoOverlay): boolean => (o.kind === 'video' || o.kind === 'image') && !o.art
@@ -141,6 +141,6 @@ export function overlayToClip(o: VideoOverlay): VideoClip | null {
   return {
     id: o.id, kind: film ? 'video' : 'image', assetId: o.assetId, name: o.name ?? (film ? 'Video' : 'Image'), in: from, out, sourceDuration: film ? o.sourceDuration ?? out : len,
     volume: film ? o.volume ?? 1 : 0, fit: 'cover', transition: { kind: 'none', duration: 0.6 }, crop: o.crop, angle: o.angle, flipX: o.flipX, fadeIn: o.fadeIn, fadeOut: o.fadeOut, ...lookOf(o),
-    ...(film ? { speed: o.speed, muted: o.muted, reversed: o.reversed } : {}),
+    ...(film ? { speed: o.speed, line: o.line, muted: o.muted, reversed: o.reversed } : {}),
   }
 }

@@ -718,7 +718,7 @@ export interface VideoClip extends VideoLook, VideoFade, VideoFrame, VideoGrade 
   slide?: { page: string }
 }
 
-export type VideoEffect = AnimationEffect | 'typewriter'
+export type VideoEffect = AnimationEffect | 'typewriter' | 'words'
 
 /** Anything placed freely in time over the main track. */
 export interface VideoOverlay extends VideoFade, VideoFrame, VideoGrade {
@@ -740,7 +740,17 @@ export interface VideoOverlay extends VideoFade, VideoFrame, VideoGrade {
   flipX?: boolean
   crop?: VideoLook['crop']
   text?: string
-  role?: 'title' | 'subtitle' | 'lower-third'
+  role?: 'title' | 'subtitle' | 'lower-third' | 'credits'
+  /** Extra room between letters, as a share of the letter size. */
+  spacing?: number
+  /** Height of a line, as a share of the letter size. */
+  leading?: number
+  /** A line around the letters. Its width is a share of the letter size. */
+  outline?: { width: number; color: string }
+  /** Where the background points to, like a speech bubble. */
+  tail?: 'left' | 'center' | 'right'
+  /** Goes up through the whole frame while it is on screen. */
+  roll?: boolean
   fontFamily?: string
   fontWeight?: number
   fontSize?: number
@@ -794,6 +804,8 @@ export interface VideoTrack {
   locked?: boolean
   /** Filled by a recording. A new take of one slide replaces what is here, and leaves other rows alone. */
   take?: 'camera' | 'mic'
+  /** Made to hold subtitles, also while it is still empty. */
+  subtitles?: boolean
 }
 
 export interface VideoDoc {

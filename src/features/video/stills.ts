@@ -1,9 +1,10 @@
 import { artUrl, getArt } from '@/editor/elements/art'
-import { assetUrl, loadImageElement } from '@/services/assets'
+import { assetUrl, getAsset, loadImageElement } from '@/services/assets'
 import { collectFonts, embeddedFontCss, ensureFonts } from '@/services/fonts'
 import type { VideoDoc } from '@/types'
 import { canvasToBlob } from '@/utils'
 import { Compositor, stillKey, type FrameSource, type Picture, type Stills } from './compositor'
+import { movingPicture } from './moving'
 import { placeClips } from './timeline'
 
 /* Loads what a video draws besides its footage. This half needs the page; drawing does not. */
@@ -15,6 +16,8 @@ const pictures = (doc: VideoDoc) => [...doc.clips.filter((c) => c.kind === 'imag
 const ART_EDGE = 1600
 
 async function loadStill(x: { assetId?: string; art?: string; color?: string }): Promise<Picture | null> {
+  const file = !x.art && x.assetId ? await getAsset(x.assetId) : undefined, moving = file && (await movingPicture(file.blob))
+  if (moving) return moving
   const url = x.art ? artUrl(x.art, x.color ? [x.color] : undefined) : x.assetId ? await assetUrl(x.assetId) : null
   const img = url && (await loadImageElement(url).catch(() => null))
   if (!img) return null
@@ -46,10 +49,12 @@ export async function fontFaces(doc: VideoDoc): Promise<FaceData[]> {
   })
 }
 
+interface Ready extends Picture { source: ImageBitmap }
 /** Copies of the pictures that can be handed to a worker, no larger than the export can show. */
-export async function bitmaps(stills: Stills, edge: number): Promise<Map<string, { source: ImageBitmap; width: number; height: number }>> {
-  const out = new Map<string, { source: ImageBitmap; width: number; height: number }>()
+export async function bitmaps(stills: Stills, edge: number): Promise<Map<string, Ready>> {
+  const out = new Map<string, Ready>()
   for (const [key, p] of stills) {
+    if (p.frames) { const frames = await Promise.all(p.frames.map(async (f) => ({ ...f, source: await createImageBitmap(f.source) }))); out.set(key, { source: frames[0].source, width: p.width, height: p.height, frames }); continue }
     const k = Math.min(1, edge / Math.max(p.width, p.height))
     const c = document.createElement('canvas')
     c.width = Math.max(1, Math.round(p.width * k))

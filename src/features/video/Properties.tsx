@@ -1,4 +1,4 @@
-import { Circle, Repeat2, Rewind, Stamp, ArrowLeft, ArrowRight, ArrowDownToLine, ArrowUpToLine, AlignCenter, AlignLeft, AlignRight, FlipHorizontal2, FlipVertical2, Italic, RotateCw, Trash2 } from 'lucide-react'
+import { AudioLines, Circle, Plus, Repeat2, X, Rewind, Stamp, ArrowLeft, ArrowRight, ArrowDownToLine, ArrowUpToLine, AlignCenter, AlignLeft, AlignRight, FlipHorizontal2, FlipVertical2, Italic, RotateCw, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button, IconButton, NumberField, Segmented, Slider, Toggle } from '@/components/ui'
 import { PaintButton } from '@/components/ui/ColorPicker'
@@ -6,17 +6,22 @@ import { FontPicker } from '@/editor/text/FontPicker'
 import { EFFECTS, LOOPS } from '@/features/animation/engine'
 import { VIDEO_SIZES } from '@/features/templates/categories'
 import { fontInfo } from '@/services/fonts'
-import type { AnimationEffect, LoopEffect, VideoAudio, VideoClip, VideoEffect, VideoFade, VideoFrame, VideoJoin, VideoLook, VideoOverlay, VideoSide } from '@/types'
+import type { AnimationEffect, LoopEffect, VideoAudio, VideoClip, VideoEffect, VideoFade, VideoFrame, VideoJoin, VideoLook, VideoOverlay, VideoPoint, VideoSide } from '@/types'
+import { toast } from '@/stores/ui'
 import { clamp, cx } from '@/utils'
 import { pickAssets } from '@/features/assets/workspace'
-import { replaceMedia, reverseItem, useJob } from './clipTools'
+import { detachSound, replaceMedia, reverseItem, useJob } from './clipTools'
 import { Choice, Row, Section, deg, pct, secs } from './fields'
 import { Behind, ColourSection, PutBehind, ScreenSection } from './Grading'
+import { LINE } from './compositor'
+import { lineAt, putPoint } from './loudness'
 import { isPicture } from './make'
+import { usePlayback } from './player'
 import { ENTRANCES, JOINS, SIDED, SIDES, usualSide } from './presets'
 import { accepts, canBeClip, isLocked, trackOf, tracksOf } from './rows'
-import { liftClip, lowerOverlay, patchAudio, patchClip, patchOverlay, removeSelected, setRow, setSize, shiftClip, styleSubtitles, tweak, useVideo, watermark } from './store'
-import { MIN_LENGTH, SPEEDS, STILL_MAX, audioLength, clipLength } from './timeline'
+import { change, liftClip, lowerOverlay, patchAudio, patchClip, patchOverlay, removeSelected, setRow, setSize, shiftClip, styleSubtitles, tweak, useVideo, watermark, withLine } from './store'
+import { LOUDEST } from './Wave'
+import { MIN_LENGTH, SPEEDS, STILL_MAX, audioLength, clipLength, placeClips } from './timeline'
 
 function Fading({ f, length, onChange }: { f: VideoFade; length: number; onChange: (p: VideoFade) => void }) {
   const max = Math.max(0.5, Math.min(5, Math.floor(length * 5) / 10))
@@ -61,12 +66,34 @@ const Speed = ({ value, onChange }: { value: number; onChange: (v: number) => vo
   <Row label="Speed"><select aria-label="Speed" className="field w-28" value={value} onChange={(e) => onChange(Number(e.target.value))}>{SPEEDS.map((s) => <option key={s} value={s}>{s === 1 ? 'Normal' : `${s}×`}</option>)}</select></Row>
 )
 
+const Volume = ({ value, onChange }: { value: number; onChange: (v: number) => void }) => <Slider label="Volume" min={0} max={LOUDEST} step={0.01} value={value} format={pct} resetTo={1} onChange={onChange} />
+
+/** Points between which the volume runs in a straight line. They can be dragged on the timeline too. */
+function OverTime({ x, start, from, length, speed = 1 }: { x: { id: string; line?: VideoPoint[] }; start: number; from: number; length: number; speed?: number }) {
+  const line = x.line ?? [], put = (l: VideoPoint[]) => withLine(useVideo.getState().doc, x.id, l), when = (p: VideoPoint) => start + (p.at - from) / speed
+  const add = () => {
+    const t = usePlayback.getState().time
+    if (t < start || t > start + length) { toast('Move the playhead over this item first'); return }
+    const at = from + (t - start) * speed
+    change(put(putPoint(line, { at, v: lineAt(line, at) })))
+  }
+  return (
+    <Section title="Volume over time" mark={line.length > 0}>
+      {line.map((p, i) => when(p) >= start - 0.01 && when(p) <= start + length + 0.01 && (
+        <div key={i} className="flex items-end gap-2"><div className="min-w-0 flex-1"><Slider label={`At ${when(p).toFixed(1)} s`} min={0} max={LOUDEST} step={0.01} value={p.v} format={pct} onChange={(v) => tweak(put(line.map((q, k) => (k === i ? { ...q, v } : q))))} /></div><IconButton icon={X} size={14} label={`Remove the point at ${when(p).toFixed(1)} s`} onClick={() => change(put(line.filter((_, k) => k !== i)))} /></div>
+      ))}
+      <Button icon={Plus} className="w-full" onClick={add}>Add a point at the playhead</Button>
+      {!line.length && <p className="text-xs text-soft">Add a point where the volume should start to change and one where it should be done. Then drag them up or down on the timeline.</p>}
+    </Section>
+  )
+}
+
 /** Another file in the same place, and turning film around. */
 function Source({ x }: { x: VideoClip | VideoOverlay | VideoAudio }) {
   const busy = useJob((j) => !!j.label), sound = !('kind' in x), film = !sound && x.kind === 'video'
   return (
     <div className={cx('grid gap-2', film && 'grid-cols-2')}>
-      <Button icon={Repeat2} onClick={() => pickAssets({ title: sound ? 'Choose another sound' : 'Choose what to show instead', accepts: (a) => sound ? a.type === 'audio' : a.type === 'video' || isPicture(a), onPick: ([a]) => a && replaceMedia(x.id, a) })}>Replace</Button>
+      <Button icon={Repeat2} onClick={() => pickAssets({ title: sound ? 'Choose another sound' : 'Choose what to show instead', accepts: (a) => sound ? a.type === 'audio' || a.type === 'video' : a.type === 'video' || isPicture(a), onPick: ([a]) => a && replaceMedia(x.id, a) })}>Replace</Button>
       {film && <Button icon={Rewind} disabled={busy} aria-pressed={!!x.reversed} className={cx(x.reversed && 'border-brand bg-brand-tint')} onClick={() => void reverseItem(x.id)}>{x.reversed ? 'Forwards' : 'Reverse'}</Button>}
     </div>
   )
@@ -75,7 +102,7 @@ function Source({ x }: { x: VideoClip | VideoOverlay | VideoAudio }) {
 function ClipProps({ c, index }: { c: VideoClip; index: number }) {
   const { doc, id } = useVideo()
   const set = (p: Partial<VideoClip>) => patchClip(c.id, p)
-  const film = c.kind === 'video', min = MIN_LENGTH * (c.speed ?? 1)
+  const film = c.kind === 'video', min = MIN_LENGTH * (c.speed ?? 1), { start } = placeClips(doc.clips)[index]
   return (
     <>
       <p className="truncate text-[13px] text-soft">{c.name}</p>
@@ -85,8 +112,9 @@ function ClipProps({ c, index }: { c: VideoClip; index: number }) {
         : <NumberField label="Time on screen" suffix="s" value={clipLength(c)} min={MIN_LENGTH} max={STILL_MAX} onCommit={(v) => set({ in: 0, out: v })} />}
       {film && <>
         <Speed value={c.speed ?? 1} onChange={(speed) => set({ speed })} />
-        <Slider label="Volume" min={0} max={1} step={0.01} value={c.volume} format={pct} onChange={(volume) => set({ volume })} />
+        <Volume value={c.volume} onChange={(volume) => set({ volume })} />
         <Toggle label="Mute" checked={!!c.muted} onChange={(muted) => set({ muted })} />
+        {!c.muted && <><Button icon={AudioLines} className="w-full" onClick={() => void detachSound(c.id)}>Put its sound on its own row</Button><OverTime x={c} start={start} from={c.in} length={clipLength(c)} speed={c.speed} /></>}
       </>}
       {c.kind === 'color' ? <Row label="Colour"><PaintButton solidOnly label="Card colour" value={{ type: 'color', color: c.color ?? '#000000' }} onChange={(p) => p?.type === 'color' && set({ color: p.color })} /></Row>
         : <Row label="Fit"><Segmented label="Fit" value={c.fit} onChange={(fit) => set({ fit })} options={[{ value: 'cover', label: 'Fill' }, { value: 'contain', label: 'Whole' }]} /></Row>}
@@ -137,10 +165,20 @@ function OverlayProps({ o }: { o: VideoOverlay }) {
         <Row label="Text colour"><PaintButton solidOnly label="Text colour" value={{ type: 'color', color: o.color ?? '#ffffff' }} onChange={(p) => p?.type === 'color' && set({ color: p.color })} /></Row>
         <Row label="Background"><PaintButton solidOnly allowNone label="Text background" value={o.background ? { type: 'color', color: o.background } : null} onChange={(p) => set({ background: p?.type === 'color' ? p.color : undefined })} /></Row>
         {o.role === 'subtitle' && <Button className="w-full" onClick={() => styleSubtitles(o)}>Use this look for all subtitles</Button>}
+        <Section title="Spacing, outline and shadow" mark={!!(o.spacing || o.outline || o.shade || o.tail || (o.leading ?? LINE) !== LINE)}>
+          <Slider label="Letter spacing" min={-0.1} max={0.6} step={0.01} value={o.spacing ?? 0} format={pct} resetTo={0} onChange={(spacing) => set({ spacing: spacing || undefined })} />
+          <Slider label="Line height" min={0.8} max={2.5} step={0.05} value={o.leading ?? LINE} format={pct} resetTo={LINE} onChange={(leading) => set({ leading: leading === LINE ? undefined : leading })} />
+          <Slider label="Outline" min={0} max={0.2} step={0.01} value={o.outline?.width ?? 0} format={(v) => pct(v * 5)} resetTo={0} onChange={(width) => set({ outline: width ? { width, color: o.outline?.color ?? '#1b1226' } : undefined })} />
+          {o.outline && <Row label="Outline colour"><PaintButton solidOnly label="Outline colour" value={{ type: 'color', color: o.outline.color }} onChange={(p) => p?.type === 'color' && set({ outline: { width: o.outline!.width, color: p.color } })} /></Row>}
+          <Slider label="Shadow" min={0} max={1} step={0.05} value={o.shade ?? 0} format={pct} resetTo={0} onChange={(shade) => set({ shade: shade || undefined })} />
+          {o.background && <Choice label="Speech bubble" value={o.tail ?? 'none'} options={[{ value: 'none', label: 'No' }, { value: 'left', label: 'Points left' }, { value: 'center', label: 'Points down' }, { value: 'right', label: 'Points right' }]} onChange={(v) => set({ tail: v === 'none' ? undefined : v })} />}
+          <Toggle label="Roll like credits" hint="Goes up through the whole picture." checked={!!o.roll} onChange={(roll) => set({ roll: roll || undefined })} />
+        </Section>
       </>}
       {(o.kind === 'shape' || o.art) && <Row label={o.art ? 'Main colour' : 'Colour'}><PaintButton solidOnly label="Colour" value={{ type: 'color', color: o.color ?? '#7100d6' }} onChange={(p) => p?.type === 'color' && set({ color: p.color })} /></Row>}
       {picture && !o.art && <Source x={o} />}
-      {film && <><Speed value={o.speed ?? 1} onChange={faster} /><Slider label="Volume" min={0} max={1} step={0.01} value={o.volume ?? 1} format={pct} onChange={(volume) => set({ volume })} /><Toggle label="Mute" checked={!!o.muted} onChange={(muted) => set({ muted })} /></>}
+      {film && <><Speed value={o.speed ?? 1} onChange={faster} /><Volume value={o.volume ?? 1} onChange={(volume) => set({ volume })} /><Toggle label="Mute" checked={!!o.muted} onChange={(muted) => set({ muted })} />
+        {!o.muted && <><Button icon={AudioLines} className="w-full" onClick={() => void detachSound(o.id)}>Put its sound on its own row</Button><OverTime x={o} start={o.start} from={o.in ?? 0} length={o.end - o.start} speed={o.speed} /></>}</>}
       <div className="grid grid-cols-2 gap-2.5"><NumberField label="From" suffix="s" value={o.start} min={0} max={film ? undefined : o.end - MIN_LENGTH} onCommit={(start) => set(film ? { start, end: start + o.end - o.start } : { start })} /><NumberField label="Until" suffix="s" value={o.end} min={o.start + MIN_LENGTH} max={longest} onCommit={(end) => set({ end })} /></div>
       <Choice<VideoEffect> label="Enters with" value={o.effect} options={o.kind === 'text' ? ENTRANCES : EFFECTS} onChange={(effect) => set({ effect })} />
       <Choice<AnimationEffect> label="Leaves with" value={o.exit ?? 'none'} options={EFFECTS} onChange={(e) => set({ exit: e === 'none' ? undefined : e })} />
@@ -149,7 +187,7 @@ function OverlayProps({ o }: { o: VideoOverlay }) {
         <Slider label="Width" min={0.03} max={Math.max(1.5, o.width)} step={0.01} value={o.width} format={pct} onChange={(width) => set({ width, ...(o.kind === 'shape' ? { ratio: ((o.ratio ?? 1) * o.width) / width } : {}) })} />
         {o.kind === 'shape' && <Slider label="Height" min={0.02} max={4} step={0.01} value={clamp((o.ratio ?? 1) * o.width, 0.02, 4)} format={pct} onChange={(h) => set({ ratio: h / o.width })} />}
         <Slider label="Across" min={0} max={1} step={0.01} value={o.x} format={pct} onChange={(x) => set({ x })} />
-        <Slider label="Down" min={0} max={1} step={0.01} value={o.y} format={pct} onChange={(y) => set({ y })} />
+        {!o.roll && <Slider label="Down" min={0} max={1} step={0.01} value={o.y} format={pct} onChange={(y) => set({ y })} />}
         <Turning look={o} onChange={set} />
       </Section>
       {picture && !o.art && <><ColourSection x={o} set={set} /><ScreenSection x={o} set={set}><p className="text-[13px] text-soft">What is on the main track shows behind it.</p></ScreenSection><Section title="Crop"><Cropping crop={o.crop} onChange={(crop) => set({ crop })} /></Section><Framing f={o} onChange={set} /></>}
@@ -169,11 +207,15 @@ function AudioProps({ a }: { a: VideoAudio }) {
     <>
       <p className="truncate text-[13px] text-soft">{a.name}</p>
       <Source x={a} />
-      <Slider label="Volume" min={0} max={1} step={0.01} value={a.volume} format={pct} onChange={(volume) => set({ volume })} />
+      <Volume value={a.volume} onChange={(volume) => set({ volume })} />
       <Toggle label="Mute" checked={!!a.muted} onChange={(muted) => set({ muted })} />
+      <Toggle label="Make room for voices" hint="Goes down while anything else can be heard." checked={!!a.duck} onChange={(on) => set({ duck: on ? 0.75 : undefined })} />
+      {!!a.duck && <Slider label="How much it goes down" min={0.1} max={1} step={0.05} value={a.duck} format={pct} onChange={(duck) => set({ duck })} />}
+      <Speed value={a.speed ?? 1} onChange={(speed) => set({ speed })} />
       <NumberField label="Plays from" suffix="s" value={a.start} min={0} onCommit={(start) => set({ start })} />
       <div className="grid grid-cols-2 gap-2.5"><NumberField label="Trim start" suffix="s" value={a.in} min={0} max={a.out - MIN_LENGTH} onCommit={(v) => set({ in: v })} /><NumberField label="Trim end" suffix="s" value={a.out} min={a.in + MIN_LENGTH} max={a.sourceDuration} onCommit={(v) => set({ out: v })} /></div>
       <Fading f={a} length={audioLength(a)} onChange={set} />
+      <OverTime x={a} start={a.start} from={a.in} length={audioLength(a)} speed={a.speed} />
       <OnTrack x={a} set={(track) => set({ track })} />
     </>
   )

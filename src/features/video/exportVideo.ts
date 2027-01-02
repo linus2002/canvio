@@ -76,7 +76,7 @@ export async function exportVideo(o: ExportVideo): Promise<Blob> {
 
   if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
     const pictures = await bitmaps(stills, Math.max(width, height) * 2)
-    const blob = await inWorker({ job: { ...job, stills: pictures }, faces: await fontFaces(doc) }, [...pictures.values()].map((p) => p.source), o.onProgress, signal)
+    const blob = await inWorker({ job: { ...job, stills: pictures }, faces: await fontFaces(doc) }, [...pictures.values()].flatMap((p) => p.frames?.map((f) => f.source) ?? [p.source]), o.onProgress, signal)
     if (blob) return blob
   }
   return renderMovie({ ...job, stills }, o.onProgress, signal, pageReader)

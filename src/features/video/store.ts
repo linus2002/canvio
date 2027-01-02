@@ -5,13 +5,14 @@ import { saveFailed, saveWorked, stopTrying } from '@/services/saving'
 import { emptyVideo, loadContent, logActivity, saveContent, useLibrary } from '@/stores/library'
 import { toast } from '@/stores/ui'
 import type { SaveStatus } from '@/stores/editor'
-import type { Asset, BrandKit, TrackKind, VideoAudio, VideoClip, VideoDoc, VideoOverlay, VideoTrack } from '@/types'
+import type { Asset, BrandKit, TrackKind, VideoAudio, VideoClip, VideoDoc, VideoOverlay, VideoPoint, VideoTrack } from '@/types'
 import { canvasToBlob, clamp, debounce, uid } from '@/utils'
-import { SUBTITLE, addSubtitles, audioFrom, clipFrom, colorClip, isPicture, overlayFrom } from './make'
+import { sourcesIn } from '@/features/discover/place'
+import { SUBTITLE, addSubtitles, audioFrom, clipFrom, colorClip, isPicture, overlayFrom, subtitleRow } from './make'
 import { usePlayback, type Player } from './player'
 import { endCard } from './ends'
-import { parseSubtitles, type Cue } from './subtitles'
-import { audioEnd, clipLength, duration, moveClip, placeClips, splitAt, type Selected } from './timeline'
+import { parseSubtitles, subtitleTracks, type Cue } from './subtitles'
+import { MIN_LENGTH, audioEnd, clipLength, duration, moveClip, placeClips, splitAt, type Selected } from './timeline'
 import { addTrack, clipToOverlay, isLocked, normalize, overlayToClip, patchTrack, removeTrack, settle, shiftTrack, trackOf, tracksOf } from './rows'
 import { cutOut, insertPart } from './ripple'
 
@@ -164,6 +165,11 @@ export function addMedia(assets: Asset[]): void {
   if (sound) change(doc, { type: 'audio', id: sound })
   if (clips.length) addClips(clips)
 }
+/** Sound at the playhead: a sound file, or what can be heard in a film. */
+export function addSound(a: Asset): void {
+  const { doc } = get(), item = audioFrom(a, now() >= duration(doc) - 0.05 ? 0 : now())
+  change(settle({ ...doc, audio: [...doc.audio, item] }, item.id), { type: 'audio', id: item.id })
+}
 export const addColorClip = (color: string): void => addClips([colorClip(color)])
 
 /** The playhead moves on a little to show what was added. Whatever is added next still starts at the same moment. */
@@ -192,7 +198,12 @@ export function patchOverlay(id: string, p: Partial<VideoOverlay>): void {
 }
 export function patchAudio(id: string, p: Partial<VideoAudio>): void {
   const { doc } = get(), next = { ...doc, audio: doc.audio.map((x) => (x.id === id ? { ...x, ...p } : x)) }
-  tweak('start' in p || 'in' in p || 'out' in p || 'track' in p ? settle(next, id) : next)
+  tweak('start' in p || 'in' in p || 'out' in p || 'speed' in p || 'track' in p ? settle(next, id) : next)
+}
+/** The same video with another volume line on one item. Without points the line is gone. */
+export function withLine(doc: VideoDoc, id: string, points: VideoPoint[]): VideoDoc {
+  const line = points.length ? points : undefined, put = <T extends { id: string }>(l: T[]) => l.map((x) => (x.id === id ? { ...x, line } : x))
+  return { ...doc, clips: put(doc.clips), overlays: put(doc.overlays), audio: put(doc.audio) }
 }
 /** Ends a drag: whatever landed on another item moves to a free row, then the whole drag is one undo step. */
 export function drop(id: string): void { set({ doc: settle(get().doc, id) }); commit() }
@@ -291,13 +302,14 @@ export function addEnd(kind: 'intro' | 'outro', kit?: BrandKit): void {
 /* Subtitles */
 
 /** Puts subtitles in that were made from speech. */
-export function addHeard(cues: Cue[]): number {
-  const { doc } = get(), next = addSubtitles(doc, cues), added = next.overlays.length - doc.overlays.length
+export function addHeard(cues: Cue[], into?: string): number {
+  const { doc } = get(), next = addSubtitles(doc, cues, into), added = next.overlays.length - doc.overlays.length
   if (added) change(next, { type: 'overlay', id: next.overlays[doc.overlays.length].id })
   return added
 }
 
-export async function importSubtitles(file: File): Promise<void> {
+/** Gives back the row they went to. */
+export async function importSubtitles(file: File): Promise<string | undefined> {
   const cues = parseSubtitles(await file.text())
   if (!cues.length) { toast(`${file.name} has no subtitles in it. Pick an .srt or .vtt file.`, 'error'); return }
   const { doc } = get(), next = addSubtitles(doc, cues)
@@ -307,11 +319,40 @@ export async function importSubtitles(file: File): Promise<void> {
   change(next, { type: 'overlay', id: first.id })
   getPlayer()?.seek(first.start + 0.05)
   toast(added < cues.length ? `${added} of ${cues.length} subtitles added. The rest start after the video ends.` : `${added} ${added === 1 ? 'subtitle' : 'subtitles'} added`, 'success')
+  return first.track
 }
-export const addSubtitle = (): void => addOverlay({ kind: 'text', ...SUBTITLE, text: 'Type what is said' })
-/** Gives every subtitle the look and place of this one. */
-export function styleSubtitles(from: VideoOverlay): void {
+export function newSubtitles(name: string): string { const { doc, track } = subtitleRow(get().doc, name); change(doc); return track.id }
+/** A subtitle at the playhead. When another one is there already, it comes right after that one. */
+export function addSubtitle(track?: string): void {
+  let { doc } = get(), row = subtitleTracks(doc).find((t) => t.id === track) ?? subtitleTracks(doc)[0]
+  if (!row) { const made = subtitleRow(doc); doc = made.doc; row = made.track }
+  const on = doc.overlays.filter((o) => o.track === row.id).sort((a, b) => a.start - b.start)
+  let start = now()
+  for (const o of on) if (start < o.end - 0.001 && start + MIN_LENGTH > o.start) start = o.end
+  const like = on.findLast((o) => o.role === 'subtitle'), next = on.find((o) => o.start >= start)?.start ?? Infinity
+  const item: VideoOverlay = { id: uid(), kind: 'text', x: 0.5, y: 0.86, width: 0.86, opacity: 1, effect: 'none', ...SUBTITLE, ...(like ? lookOfText(like) : {}), role: 'subtitle', text: 'Type what is said', track: row.id, start, end: Math.min(start + 2, next) }
+  change({ ...doc, overlays: [...doc.overlays, item] }, { type: 'overlay', id: item.id })
+  getPlayer()?.seek(start + 0.01)
+}
+/** Moves one whole set in time. What would start before the video starts there. */
+export function moveSubtitles(track: string, by: number): void {
   const { doc } = get()
-  const { fontFamily, fontWeight, fontSize, italic, align, color, background, x, y, width, opacity, effect, exit } = from
-  change({ ...doc, overlays: doc.overlays.map((o) => (o.role === 'subtitle' ? { ...o, fontFamily, fontWeight, fontSize, italic, align, color, background, x, y, width, opacity, effect, exit } : o)) })
+  change({ ...doc, overlays: doc.overlays.flatMap((o) => { if (o.track !== track) return [o]; const end = o.end + by, start = Math.max(0, o.start + by); return end - start < MIN_LENGTH ? [] : [{ ...o, start, end }] }) })
+}
+const lookOfText = ({ fontFamily, fontWeight, fontSize, italic, align, color, background, spacing, leading, outline, shade, x, y, width, opacity, effect, exit }: VideoOverlay) => ({ fontFamily, fontWeight, fontSize, italic, align, color, background, spacing, leading, outline, shade, x, y, width, opacity, effect, exit })
+/** Gives every subtitle of the same set the look and place of this one. */
+export function styleSubtitles(from: VideoOverlay): void {
+  const { doc } = get(), look = lookOfText(from)
+  change({ ...doc, overlays: doc.overlays.map((o) => (o.role === 'subtitle' && o.track === from.track ? { ...o, ...look } : o)) })
+}
+
+/** A dark card at the end with names that go up through the picture. Whoever has to be named for things from the library is in it. */
+export function addCredits(): void {
+  const { doc, title } = get(), long = duration(doc), row = uid(), named = sourcesIn(doc, useLibrary.getState().assets), lines = named.map((s) => `${s.name}\n${s.author || 'Unknown'}${s.credit ? `, ${s.licence}` : ''}`)
+  const text = [title || 'The title', 'Made by\nYour name', ...(lines.length ? [`With\n${lines.join('\n\n')}`] : ['With thanks to\nEveryone who helped']), 'Thank you for watching'].join('\n\n'), seconds = Math.min(40, Math.max(8, text.split('\n').length * 0.9))
+  const roll: VideoOverlay = { id: uid(), kind: 'text', role: 'credits', roll: true, track: row, start: 0, end: seconds, x: 0.5, y: 0.5, width: 0.8, opacity: 1, effect: 'none', text, fontFamily: 'Poppins', fontWeight: 500, fontSize: 48, leading: 1.5, align: 'center', color: '#ffffff' }
+  const next = insertPart(doc, { background: '#000000', clips: [{ ...colorClip('#000000'), name: 'End credits', out: seconds, sourceDuration: seconds }], overlays: [roll], audio: [], tracks: [{ id: row, kind: 'text', name: 'Credits' }] }, long), item = next.overlays.find((o) => o.role === 'credits' && o.start >= long - 0.01)
+  change(next, item ? { type: 'overlay', id: item.id } : null)
+  getPlayer()?.seek(long + seconds * 0.35)
+  toast('Credits were added at the end. Make them longer to let them go slower.', undefined, { label: 'Undo', run: undo })
 }
