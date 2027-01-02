@@ -15,7 +15,8 @@ const GROUPS: Record<string, { label: string; has: (t: string) => boolean }> = {
   comments: { label: 'Comments and mentions', has: (t) => ['comment', 'reply', 'mention'].includes(t) },
   invitations: { label: 'Invitations and shares', has: (t) => ['team-invite', 'project-shared', 'joined'].includes(t) },
   social: { label: 'Social media', has: (t) => t.startsWith('social-') },
-  access: { label: 'Access and updates', has: (t) => !t.startsWith('social-') && !['comment', 'reply', 'mention', 'team-invite', 'project-shared', 'joined'].includes(t) },
+  market: { label: 'Marketplace', has: (t) => t.startsWith('market-') },
+  access: { label: 'Access and updates', has: (t) => !/^(social|market)-/.test(t) && !['comment', 'reply', 'mention', 'team-invite', 'project-shared', 'joined'].includes(t) },
 }
 
 function useNotifications(unreadOnly: boolean) {
@@ -38,7 +39,7 @@ function Row({ n, onOpen, onChange }: { n: Notification; onOpen?: () => void; on
     <li className={cx('flex gap-3 px-4 py-3 text-[13px]', !n.readAt && 'bg-brand-tint/50')}>
       <Avatar person={n.actor ?? { name: 'CANVIO' }} size={30} />
       <div className="min-w-0 flex-1">
-        <button type="button" className="block w-full rounded text-left" onClick={open}><span className="line-clamp-3 break-words"><span className="font-medium">{n.actor?.name ?? (n.type.startsWith('social-') ? 'CANVIO' : 'Someone')}</span> {notice(n)}</span><time className="text-xs text-soft" title={fullTime(n.at)}>{timeAgo(n.at)}</time></button>
+        <button type="button" className="block w-full rounded text-left" onClick={open}><span className="line-clamp-3 break-words"><span className="font-medium">{n.actor?.name ?? (/^(social|market)-/.test(n.type) ? 'CANVIO' : 'Someone')}</span> {notice(n)}</span><time className="text-xs text-soft" title={fullTime(n.at)}>{timeAgo(n.at)}</time></button>
         {invite && <div className="mt-2 flex gap-2"><Button size="sm" variant="primary" disabled={busy} onClick={() => answer(true)}>Accept</Button><Button size="sm" disabled={busy} onClick={() => answer(false)}>Decline</Button></div>}
       </div>
       <button type="button" aria-label={n.readAt ? 'Mark as unread' : 'Mark as read'} title={n.readAt ? 'Mark as unread' : 'Mark as read'} className="grid size-7 shrink-0 place-items-center rounded-full hover:bg-ground" onClick={() => void mark({ ids: [n.id], unread: !!n.readAt }).then(onChange, () => undefined)}><span className={cx('size-2.5 rounded-full border border-brand', !n.readAt && 'bg-brand')} /></button>

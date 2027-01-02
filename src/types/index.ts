@@ -481,6 +481,8 @@ export interface Asset {
   hidden?: boolean
   /** The outside library it was found in, with its maker and licence. */
   origin?: SourceInfo
+  /** The file in the marketplace it is a copy of, so using something twice stores it once. */
+  market?: string
   /** Comes from the online workspace: a team's library, or a project somebody shared. */
   online?: { user: string; teamId: string | null; owner: PublicUser | null; editableBy: 'editors' | 'owner'; hash: string }
 }

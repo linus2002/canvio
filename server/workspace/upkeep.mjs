@@ -26,6 +26,14 @@ export function upkeep({ db, files, log }) {
     ['visits', 'DELETE FROM play_visits WHERE at < ?', 400 * DAY],
     ['visit counts', 'DELETE FROM play_counts WHERE day * 86400000 < ?', 400 * DAY],
     ['page files never published', 'DELETE FROM play_files WHERE at < ? AND play_id IN (SELECT id FROM plays WHERE version = 0)', DAY],
+    // Marketplace: files that are in no version, the insides of versions that were replaced, and counts of over a year ago.
+    ['replaced versions', "UPDATE market_versions SET content = NULL, files = '[]', pics = '[]' WHERE state = 'old' AND files <> '[]' AND decided_at < ?", 30 * DAY],
+    ['offered files never used', 'DELETE FROM market_files WHERE at < ? AND id NOT IN (SELECT j.value FROM market_versions v, json_each(v.files) j UNION SELECT j.value FROM market_versions v, json_each(v.pics) j)', DAY],
+    ['marketplace counts', 'DELETE FROM market_counts WHERE day * 86400000 < ?', 760 * DAY],
+    ['marketplace searches', 'DELETE FROM market_words WHERE day * 86400000 < ?', 60 * DAY],
+    ['orders never paid', "DELETE FROM market_orders WHERE state IN ('open','failed') AND updated_at < ?", 30 * DAY],
+    // Once a complaint is closed for a year, nobody needs the address of who sent it.
+    ['complaint contacts', 'UPDATE market_reports SET contact = NULL WHERE contact IS NOT NULL AND decided_at < ?', 365 * DAY],
     // Files of projects that are gone. A file is only kept by a team, or by a project or social post that uses it.
     ['files', 'DELETE FROM assets WHERE team_id IS NULL AND updated_at < ? AND id NOT IN (SELECT asset_id FROM kept_assets)', DAY],
   ]

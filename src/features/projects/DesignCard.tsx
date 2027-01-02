@@ -1,4 +1,4 @@
-import { CalendarClock, Copy, Ellipsis, FileDown, FilePlus2, FolderInput, LogOut, Palette, Pencil, RotateCcw, Share2, Star, Trash2, Users } from 'lucide-react'
+import { CalendarClock, Copy, Ellipsis, FileDown, FilePlus2, FolderInput, LogOut, Palette, Pencil, RotateCcw, Share2, Star, Store, Trash2, Users } from 'lucide-react'
 import { Suspense, lazy, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Button, IconButton, Menu, MenuDivider, MenuItem, Modal } from '@/components/ui'
@@ -102,6 +102,7 @@ export function DesignCard({ design: d, asTemplate = false }: { design: DesignMe
             <>
               <MenuItem icon={Share2} onSelect={() => setSharing(true)}>Share</MenuItem>
               {d.kind !== 'document' && d.kind !== 'sheet' && d.kind !== 'email' && <MenuItem icon={CalendarClock} onSelect={() => void go(`/social/new?design=${d.id}`)}>Post to social media</MenuItem>}
+              {may('manage') && <MenuItem icon={Store} onSelect={() => void go(`/market/publish?project=${d.id}`)}>Publish to marketplace</MenuItem>}
               {may('edit') && <MenuItem icon={Pencil} onSelect={() => void rename()}>Rename</MenuItem>}
               {d.isBrandTemplate && <MenuItem icon={FilePlus2} onSelect={() => void startFromOwn(go, d)}>Use this template</MenuItem>}
               <MenuItem icon={Copy} onSelect={() => void duplicateDesign(d.id).then((x) => x && toast('Copy created', 'success'))}>Duplicate</MenuItem>

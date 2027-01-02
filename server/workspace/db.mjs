@@ -189,6 +189,65 @@ CREATE TABLE play_uploads (
   id TEXT PRIMARY KEY, play_id TEXT NOT NULL REFERENCES plays(id) ON DELETE CASCADE, answer_id TEXT REFERENCES play_answers(id) ON DELETE CASCADE, question TEXT NOT NULL, hash TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, at INTEGER NOT NULL
 );
 CREATE INDEX play_uploads_play ON play_uploads(play_id, answer_id);
+`, `
+CREATE TABLE market_creators (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, about TEXT NOT NULL DEFAULT '', links TEXT NOT NULL DEFAULT '[]', cover TEXT, verified INTEGER NOT NULL DEFAULT 0, featured INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+);
+CREATE TABLE market_staff (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, added_by TEXT, at INTEGER NOT NULL);
+CREATE TABLE market_categories (id TEXT PRIMARY KEY, name TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', accepts TEXT, place INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE market_items (
+  id TEXT PRIMARY KEY, creator_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('template','file')), live INTEGER, hidden TEXT NOT NULL DEFAULT '' CHECK (hidden IN ('','withdrawn','held','removed')), hidden_why TEXT NOT NULL DEFAULT '',
+  plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free','paid','premium')), price INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL DEFAULT 'USD', sale INTEGER, sale_until INTEGER, featured INTEGER NOT NULL DEFAULT 0, pick INTEGER NOT NULL DEFAULT 0,
+  source TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, published_at INTEGER
+);
+CREATE INDEX market_items_creator ON market_items(creator_id);
+CREATE TABLE market_versions (
+  id TEXT PRIMARY KEY, item_id TEXT NOT NULL REFERENCES market_items(id) ON DELETE CASCADE, n INTEGER NOT NULL, state TEXT NOT NULL CHECK (state IN ('draft','waiting','live','changes','rejected','old')),
+  title TEXT NOT NULL DEFAULT '', about TEXT NOT NULL DEFAULT '', category TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '', licence TEXT NOT NULL DEFAULT '', terms TEXT NOT NULL DEFAULT '', credit TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+  facts TEXT NOT NULL DEFAULT '{}', content BLOB, files TEXT NOT NULL DEFAULT '[]', pics TEXT NOT NULL DEFAULT '[]', alerts TEXT NOT NULL DEFAULT '[]', reason TEXT NOT NULL DEFAULT '', decided_by TEXT, created_at INTEGER NOT NULL, sent_at INTEGER, decided_at INTEGER, UNIQUE (item_id, n)
+);
+CREATE INDEX market_versions_state ON market_versions(state, sent_at);
+CREATE TABLE market_files (
+  id TEXT PRIMARY KEY, item_id TEXT NOT NULL REFERENCES market_items(id) ON DELETE CASCADE, part TEXT NOT NULL CHECK (part IN ('file','pic')), ref TEXT NOT NULL, hash TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, name TEXT NOT NULL, about TEXT NOT NULL DEFAULT '{}', at INTEGER NOT NULL
+);
+CREATE INDEX market_files_item ON market_files(item_id);
+CREATE INDEX market_files_hash ON market_files(hash);
+CREATE TABLE market_access (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id TEXT NOT NULL REFERENCES market_items(id) ON DELETE CASCADE, how TEXT NOT NULL CHECK (how IN ('free','bought','member')), version INTEGER NOT NULL, licence TEXT NOT NULL, terms TEXT NOT NULL DEFAULT '', credit TEXT NOT NULL DEFAULT '',
+  at INTEGER NOT NULL, last_at INTEGER NOT NULL, times INTEGER NOT NULL DEFAULT 1, ended_at INTEGER, PRIMARY KEY (user_id, item_id)
+);
+CREATE INDEX market_access_item ON market_access(item_id);
+CREATE TABLE market_saved (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id TEXT NOT NULL REFERENCES market_items(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY (user_id, item_id));
+CREATE INDEX market_saved_item ON market_saved(item_id);
+CREATE TABLE market_follows (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, creator_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY (user_id, creator_id));
+CREATE INDEX market_follows_creator ON market_follows(creator_id);
+CREATE TABLE market_reviews (
+  id TEXT PRIMARY KEY, item_id TEXT NOT NULL REFERENCES market_items(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5), body TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, hidden_why TEXT NOT NULL DEFAULT '',
+  answer TEXT NOT NULL DEFAULT '', answer_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE (item_id, user_id)
+);
+CREATE TABLE market_helpful (review_id TEXT NOT NULL REFERENCES market_reviews(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (review_id, user_id));
+CREATE TABLE market_reports (
+  id TEXT PRIMARY KEY, about TEXT NOT NULL CHECK (about IN ('item','review','creator')), target TEXT NOT NULL, item_id TEXT REFERENCES market_items(id) ON DELETE SET NULL, title TEXT NOT NULL DEFAULT '', creator_id TEXT REFERENCES users(id) ON DELETE SET NULL, by_user TEXT REFERENCES users(id) ON DELETE SET NULL,
+  reason TEXT NOT NULL, body TEXT NOT NULL, original TEXT NOT NULL DEFAULT '', contact BLOB, held INTEGER NOT NULL DEFAULT 0, answer TEXT NOT NULL DEFAULT '', answer_at INTEGER, state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open','upheld','dismissed')), decision TEXT NOT NULL DEFAULT '', decided_by TEXT, decided_at INTEGER, at INTEGER NOT NULL
+);
+CREATE INDEX market_reports_state ON market_reports(state, at);
+CREATE TABLE market_collections (
+  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('creator','editor','season')), title TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', starts_at INTEGER, ends_at INTEGER, live INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE TABLE market_collection_items (collection_id TEXT NOT NULL REFERENCES market_collections(id) ON DELETE CASCADE, item_id TEXT NOT NULL REFERENCES market_items(id) ON DELETE CASCADE, place INTEGER NOT NULL, PRIMARY KEY (collection_id, item_id));
+CREATE TABLE market_counts (item_id TEXT NOT NULL REFERENCES market_items(id) ON DELETE CASCADE, day INTEGER NOT NULL, what TEXT NOT NULL CHECK (what IN ('view','get','save')), n INTEGER NOT NULL, PRIMARY KEY (item_id, day, what));
+CREATE TABLE market_words (word TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (word, day));
+CREATE TABLE market_orders (
+  id TEXT PRIMARY KEY, item_id TEXT REFERENCES market_items(id) ON DELETE SET NULL, title TEXT NOT NULL, buyer_id TEXT REFERENCES users(id) ON DELETE SET NULL, creator_id TEXT REFERENCES users(id) ON DELETE SET NULL, provider TEXT NOT NULL, remote_id TEXT, price INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, refunded INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL, licence TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('open','paid','refunded','failed')), created_at INTEGER NOT NULL, paid_at INTEGER, updated_at INTEGER NOT NULL
+);
+CREATE INDEX market_orders_creator ON market_orders(creator_id, state);
+CREATE INDEX market_orders_buyer ON market_orders(buyer_id);
+CREATE UNIQUE INDEX market_orders_remote ON market_orders(provider, remote_id);
+CREATE TABLE market_payouts (
+  id TEXT PRIMARY KEY, creator_id TEXT REFERENCES users(id) ON DELETE SET NULL, provider TEXT NOT NULL, remote_id TEXT, amount INTEGER NOT NULL, currency TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('sending','sent','paid','failed','unsure')), note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE INDEX market_payouts_creator ON market_payouts(creator_id, created_at);
 `]
 export const SCHEMA = MIGRATIONS.length
 

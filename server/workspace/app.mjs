@@ -9,6 +9,7 @@ import { comments } from './comments.mjs'
 import { sheetRoutes } from './sheets.mjs'
 import { email } from '../email/index.mjs'
 import { reviews } from './review.mjs'
+import { market } from '../market/index.mjs'
 import { play } from '../play/index.mjs'
 import { printShop } from '../print/index.mjs'
 import { openDatabase } from './db.mjs'
@@ -60,7 +61,7 @@ export function createWorkspace({ dir, env = {}, options = {}, log = logger({ le
 
   /** Removes bytes nothing points to any more. Runs a little later, and once for many deletions. */
   let sweeping
-  const mark = () => db.all('SELECT picture AS h FROM users WHERE picture IS NOT NULL UNION SELECT logo FROM teams WHERE logo IS NOT NULL UNION SELECT thumbnail FROM projects WHERE thumbnail IS NOT NULL UNION SELECT hash FROM assets UNION SELECT thumb FROM assets WHERE thumb IS NOT NULL UNION SELECT hash FROM library_items WHERE hash IS NOT NULL UNION SELECT thumb FROM library_items WHERE thumb IS NOT NULL UNION SELECT hash FROM play_files UNION SELECT hash FROM play_uploads')
+  const mark = () => db.all('SELECT picture AS h FROM users WHERE picture IS NOT NULL UNION SELECT logo FROM teams WHERE logo IS NOT NULL UNION SELECT thumbnail FROM projects WHERE thumbnail IS NOT NULL UNION SELECT hash FROM assets UNION SELECT thumb FROM assets WHERE thumb IS NOT NULL UNION SELECT hash FROM library_items WHERE hash IS NOT NULL UNION SELECT thumb FROM library_items WHERE thumb IS NOT NULL UNION SELECT hash FROM play_files UNION SELECT hash FROM play_uploads UNION SELECT hash FROM market_files UNION SELECT cover FROM market_creators WHERE cover IS NOT NULL')
   const sweepFiles = () => {
     clearTimeout(sweeping)
     sweeping = setTimeout(() => void files.sweep(new Set(mark().map((r) => r.h))).catch((e) => log.warn('clearing files failed', { error: e })), o.sweepAfter ?? 60_000)
@@ -70,7 +71,9 @@ export function createWorkspace({ dir, env = {}, options = {}, log = logger({ le
   /** How many bytes a person, or a team, may still store. */
   /** Published pages, and the files people sent with their answers, take room too. */
   const pagesOf = (userId, teamId) => { const on = `JOIN plays y ON y.id = f.play_id JOIN projects p ON p.id = y.project_id WHERE ${teamId ? 'p.team_id = ?1' : 'p.owner_id = ?1 AND p.team_id IS NULL'}`; return db.get(`SELECT COALESCE((SELECT SUM(f.size) FROM play_files f ${on}), 0) + COALESCE((SELECT SUM(f.size) FROM play_uploads f ${on}), 0) AS n`, teamId ?? userId).n }
-  const room = (userId, teamId) => o.quota - pagesOf(userId, teamId) - db.get(teamId ? 'SELECT COALESCE(SUM(size), 0) AS n FROM assets WHERE team_id = ?' : 'SELECT COALESCE(SUM(size), 0) AS n FROM assets WHERE owner_id = ? AND team_id IS NULL', teamId ?? userId).n
+  /** What somebody offers in the marketplace is kept apart from their projects, so it counts as theirs. */
+  const offers = (userId, teamId) => (teamId ? 0 : db.get('SELECT COALESCE(SUM(f.size), 0) AS n FROM market_files f JOIN market_items i ON i.id = f.item_id WHERE i.creator_id = ?', userId).n)
+  const room = (userId, teamId) => o.quota - pagesOf(userId, teamId) - offers(userId, teamId) - db.get(teamId ? 'SELECT COALESCE(SUM(size), 0) AS n FROM assets WHERE team_id = ?' : 'SELECT COALESCE(SUM(size), 0) AS n FROM assets WHERE owner_id = ? AND team_id IS NULL', teamId ?? userId).n
   const shared = { db, routes, access, events, live, files, sign, mail, limit, signIn, sweepFiles, options: o, room, log, env }
   shared.finishUpload = uploads(shared)
   ai(shared)
@@ -87,6 +90,7 @@ export function createWorkspace({ dir, env = {}, options = {}, log = logger({ le
   email({ ...shared, people, projects, secret })
   printShop({ ...shared, secret })
   const pages = play({ ...shared, people, secret, publicOrigin })
+  market({ ...shared, people, secret })
 
   /** For whoever watches over the server. It says that things work and nothing about what is in them. */
   routes.add('GET', '/health', { guest: true }, () => { db.get('SELECT 1'); return { ok: true, uptime: Math.round(process.uptime()) } })

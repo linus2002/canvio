@@ -93,12 +93,41 @@ export function notice(h: Happening): string {
     case 'social-comment': return `commented on the post ${it}${said(d.text)}`
     case 'social-assigned': return `gave you the post ${it}`
     case 'social-campaign': return d.what === 'dates' ? `changed the dates of the campaign "${d.name}"` : `set the campaign "${d.name}" to ${{ planned: 'planned', active: 'active', paused: 'paused', done: 'finished' }[String(d.what)] ?? d.what}`
+    case 'market-waiting': return `sent ${it} to the marketplace. It waits for a review`
+    case 'market-report': return d.answered ? `answered the report about ${it}` : `got a report about ${it} in the marketplace`
+    case 'market-approved': return `approved ${it}. It is in the marketplace now${said(d.text)}`
+    case 'market-changes': return `asks for changes to ${it} before it can go in the marketplace${said(d.text)}`
+    case 'market-rejected': return `did not approve ${it} for the marketplace${said(d.text)}`
+    case 'market-held': return `took ${it} off the shelves while a report is looked at. You can answer it`
+    case 'market-removed': return `removed ${it} from the marketplace${said(d.text)}`
+    case 'market-back': return `put ${it} back in the marketplace`
+    case 'market-sold': return `bought ${it}`
+    case 'market-review': return `gave ${it} ${d.stars} of 5 stars${said(d.text)}`
+    case 'market-answer': return `answered your review of ${it}${said(d.text)}`
+    case 'market-new': return `published ${it} in the marketplace`
+    case 'market-follow': return 'follows you in the marketplace'
+    case 'market-decided': return d.upheld ? `looked at your report about ${it} and agreed with you` : `looked at your report about ${it} and left it as it is`
+    case 'market-verified': return 'marked you as a verified creator'
+    case 'market-staff': return 'made you a reviewer of the marketplace'
     default: return sentence(h)
   }
 }
 
 const socialPlace = (h: Happening) => (h.data.post ? `/social/post/${h.data.post}` : h.data.campaign ? `/social/campaigns/${h.data.campaign}` : '/social/accounts')
-export const placeOf = (h: Happening): string | null => (h.type.startsWith('social-') ? socialPlace(h) : h.type === 'answers' && h.project ? `/interactive/${h.project.id}/results` : h.project ? `/${h.project.kind}/${h.project.id}${h.data.commentId ? `?comment=${h.data.commentId}` : ''}` : h.team ? `/team/${h.team.id}/members` : null)
+const marketPlace = (h: Happening): string => {
+  switch (h.type) {
+    case 'market-waiting': case 'market-staff': return '/market/manage'
+    case 'market-report': return '/market/manage/reports'
+    case 'market-changes': case 'market-rejected': return `/market/publish?item=${h.data.item}`
+    case 'market-held': case 'market-removed': return '/market/studio'
+    case 'market-sold': return '/market/studio/earnings'
+    case 'market-follow': return '/market/studio/followers'
+    case 'market-verified': return '/market/studio/profile'
+    case 'market-decided': return '/market'
+    default: return h.data.item ? `/market/item/${h.data.item}` : '/market'
+  }
+}
+export const placeOf = (h: Happening): string | null => (h.type.startsWith('social-') ? socialPlace(h) : h.type.startsWith('market-') ? marketPlace(h) : h.type === 'answers' && h.project ? `/interactive/${h.project.id}/results` : h.project ? `/${h.project.kind}/${h.project.id}${h.data.commentId ? `?comment=${h.data.commentId}` : ''}` : h.team ? `/team/${h.team.id}/members` : null)
 
 /** A feed that adds new lines while it is open. */
 export function ActivityList({ path, projectId, teamId, link = true, short }: { path: string; projectId?: string; teamId?: string; link?: boolean; short?: boolean }) {

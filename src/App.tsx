@@ -26,6 +26,7 @@ const Sheet = lazy(() => import('@/features/sheets/SheetPage'))
 const Email = lazy(() => import('@/features/email/EmailPage'))
 const Emails = lazy(() => import('@/features/email/EmailsPage'))
 const Print = lazy(() => import('@/features/print/PrintPage'))
+const Market = lazy(() => import('@/features/market/MarketPage'))
 const Interactive = lazy(() => import('@/features/interactive/InteractivePage'))
 const Recordings = lazy(() => import('@/features/recording/RecordingsPage'))
 const Record = lazy(() => import('@/features/recording/RecordPage'))
@@ -99,6 +100,7 @@ const router = createBrowserRouter([{ element: <Root />, errorElement: <Failure 
       { path: 'sheets', element: page(<Sheets />) },
       { path: 'emails', element: page(<Emails />) },
       { path: 'print', element: page(<Print />) },
+      { path: 'market/*', element: page(<Market />) },
       { path: 'interactive', element: page(<Interactive />) },
       { path: 'interactive/:id/results', element: page(<Results />) },
       { path: 'recordings', element: page(<Recordings />) },

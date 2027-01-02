@@ -5,7 +5,7 @@ import type { Insert } from '@/editor/elements/insert'
 export type FoundType = 'graphic' | 'illustration' | 'photo' | 'icon' | 'shape' | 'sticker' | 'frame' | 'video' | 'audio' | 'background' | 'chart' | 'diagram' | 'mockup'
 export type ProviderId = 'canvio' | 'own' | 'uploads' | 'lucide' | 'iconify' | 'fluent' | 'ambientcg' | 'nasa' | 'dicebear' | 'commons' | 'openverse' | 'unsplash' | 'pexels' | 'pixabay'
 /** Where something in a design can come from: a library, or the open font collection. */
-export type SourceId = ProviderId | 'fonts'
+export type SourceId = ProviderId | 'fonts' | 'market'
 export type Orientation = 'landscape' | 'portrait' | 'square'
 export type Look = 'flat' | 'outline' | '3d' | 'gradient' | 'cartoon' | 'minimal' | 'hand' | 'retro' | 'sticker' | 'photo'
 export type Sort = 'best' | 'popular' | 'new' | 'used' | 'name'
