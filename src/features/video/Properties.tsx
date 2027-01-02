@@ -1,16 +1,16 @@
-import { AudioWaveform, CornerDownLeft, CornerDownRight, CornerUpLeft, CornerUpRight, Expand, AudioLines, Circle, Plus, Repeat2, X, Rewind, Stamp, ArrowLeft, ArrowRight, ArrowDownToLine, ArrowUpToLine, AlignCenter, AlignLeft, AlignRight, FlipHorizontal2, FlipVertical2, Italic, RotateCw, Trash2 } from 'lucide-react'
+import { AudioWaveform, ImagePlus, CornerDownLeft, CornerDownRight, CornerUpLeft, CornerUpRight, Expand, AudioLines, Circle, Plus, Repeat2, X, Rewind, Stamp, ArrowLeft, ArrowRight, ArrowDownToLine, ArrowUpToLine, AlignCenter, AlignLeft, AlignRight, FlipHorizontal2, FlipVertical2, Italic, RotateCw, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button, IconButton, NumberField, Segmented, Slider, Toggle } from '@/components/ui'
 import { PaintButton } from '@/components/ui/ColorPicker'
 import { FontPicker } from '@/editor/text/FontPicker'
 import { EFFECTS, LOOPS } from '@/features/animation/engine'
-import { VIDEO_SIZES } from '@/features/templates/categories'
+import { MAX_SIZE, MIN_SIZE, VIDEO_SIZES } from '@/features/templates/categories'
 import { fontInfo } from '@/services/fonts'
-import type { AnimationEffect, LoopEffect, VideoAudio, VideoClip, VideoEffect, VideoFade, VideoFrame, VideoJoin, VideoLook, VideoOverlay, VideoPoint, VideoSide } from '@/types'
+import type { AnimationEffect, LoopEffect, VideoAudio, VideoClip, VideoEffect, VideoFade, VideoFrame, VideoJoin, VideoLook, VideoOverlay, VideoPoint, VideoSide, VideoSlot } from '@/types'
 import { toast } from '@/stores/ui'
 import { clamp, cx } from '@/utils'
 import { pickAssets } from '@/features/assets/workspace'
-import { detachSound, lineUp, putInPlace, replaceMedia, reverseItem, useJob, type Spot } from './clipTools'
+import { choosePlace, detachSound, lineUp, putInPlace, replaceMedia, reverseItem, useJob, type Spot } from './clipTools'
 import { Masking } from './Masking'
 import { Moving, Pace, PlaceSliders } from './Motion'
 import { playedFor, sourceAfter, type Paced } from './ramp'
@@ -227,20 +227,44 @@ function AudioProps({ a }: { a: VideoAudio }) {
   )
 }
 
+/** For an empty place of a template. */
+function Waiting({ id, slot }: { id: string; slot: VideoSlot }) {
+  return (
+    <div className="rounded-xl bg-brand-soft p-3">
+      <p className="text-[13px] font-medium">{slot.hint}</p>
+      <p className="mb-2.5 mt-0.5 text-xs text-soft">This place waits for your own video or picture.</p>
+      <Button variant="primary" icon={ImagePlus} className="w-full" onClick={() => choosePlace(id)}>Add video or picture</Button>
+    </div>
+  )
+}
+
+/** The shape of the video. What is in it moves along. */
+function FrameSize() {
+  const { doc, width, height } = useVideo(), footage = doc.clips.filter((c) => c.kind !== 'color'), fits = new Set(footage.map((c) => c.fit)), set = (w: number, h: number) => setSize(Math.round(w), Math.round(h))
+  return (
+    <>
+      <div><p className="mb-2 text-[13px]">Frame</p><div className="grid grid-cols-2 gap-2">{VIDEO_SIZES.map((v) => <button key={v.id} type="button" aria-pressed={v.width === width && v.height === height} onClick={() => set(v.width, v.height)} className={cx('rounded-lg border px-2.5 py-2 text-left text-xs', v.width === width && v.height === height ? 'border-brand bg-brand-tint' : 'border-line hover:bg-ground')}><span className="block font-medium">{v.name.replace(' video', '').replace(',', '')}</span>{v.width} × {v.height}</button>)}</div></div>
+      <div className="grid grid-cols-2 gap-2.5"><NumberField label="Width" suffix="px" value={width} min={MIN_SIZE} max={MAX_SIZE} onCommit={(w) => set(w, height)} /><NumberField label="Height" suffix="px" value={height} min={MIN_SIZE} max={MAX_SIZE} onCommit={(h) => set(width, h)} /></div>
+      {footage.length > 0 && <Row label="Footage"><Segmented label="Footage" value={fits.size === 1 ? footage[0].fit : ('' as VideoClip['fit'])} onChange={(fit) => change({ ...doc, clips: doc.clips.map((c) => (c.kind === 'color' ? c : { ...c, fit })) })} options={[{ value: 'cover', label: 'Fill' }, { value: 'contain', label: 'Whole' }]} /></Row>}
+    </>
+  )
+}
+
 export function Properties({ onClose }: { onClose: () => void }) {
-  const { doc, selected, width, height } = useVideo()
+  const { doc, selected } = useVideo()
   const index = doc.clips.findIndex((c) => c.id === selected?.id)
   const o = doc.overlays.find((x) => x.id === selected?.id), a = doc.audio.find((x) => x.id === selected?.id)
   const title = index >= 0 ? 'Clip' : o ? { text: 'Text', image: o.art ? 'Sticker' : 'Image', video: 'Video on top', shape: 'Shape' }[o.kind] : a ? 'Audio' : 'Video'
-  const locked = isLocked(doc, o ?? a), row = o ?? a ? trackOf(doc, (o ?? a)!) : undefined
+  const slot = doc.clips[index]?.slot ?? o?.slot, locked = isLocked(doc, o ?? a), row = o ?? a ? trackOf(doc, (o ?? a)!) : undefined
   return (
     <aside aria-label={`${title} settings`} className="thin-scroll shrink-0 overflow-y-auto border-line bg-card p-4 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-72 max-lg:shadow-pop lg:w-76 lg:border-l">
       <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">{title}</h2><button type="button" className="rounded text-[13px] text-brand-deep lg:hidden" onClick={onClose}>Done</button></div>
       {locked && row && <div className="mb-4 rounded-lg bg-ground p-3 text-[13px]"><p>{row.name} is locked.</p><button type="button" className="mt-1 rounded font-medium text-brand-deep hover:underline" onClick={() => setRow(row.id, { locked: false })}>Unlock to edit</button></div>}
       <fieldset key={selected?.id} disabled={locked} className="min-w-0 space-y-4 disabled:opacity-60">
+        {slot && <Waiting id={selected!.id} slot={slot} />}
         {index >= 0 ? <ClipProps c={doc.clips[index]} index={index} /> : o ? <OverlayProps o={o} /> : a ? <AudioProps a={a} /> : (
           <>
-            <div><p className="mb-2 text-[13px]">Frame</p><div className="grid grid-cols-2 gap-2">{VIDEO_SIZES.map((v) => <button key={v.id} type="button" aria-pressed={v.width === width && v.height === height} onClick={() => setSize(v.width, v.height)} className={cx('rounded-lg border px-2.5 py-2 text-left text-xs', v.width === width && v.height === height ? 'border-brand bg-brand-tint' : 'border-line hover:bg-ground')}><span className="block font-medium">{v.name}</span>{v.width} × {v.height}</button>)}</div></div>
+            <FrameSize />
             <Row label="Background"><PaintButton solidOnly label="Video background" value={{ type: 'color', color: doc.background }} onChange={(p) => p?.type === 'color' && tweak({ ...doc, background: p.color })} /></Row>
             <p className="text-[13px] text-soft">Select something on the timeline to edit it. Drag its ends to trim, drag it along to move it, or drag it up and down to another track.</p>
           </>

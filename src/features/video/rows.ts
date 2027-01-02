@@ -128,7 +128,7 @@ const lookOf = (x: VideoClip | VideoOverlay) => Object.fromEntries((['adjust', '
 
 export function clipToOverlay(c: VideoClip, start: number, frame: number): VideoOverlay {
   const base = { id: c.id, start, end: start + clipLength(c), x: 0.5, y: 0.5, opacity: 1, effect: 'none' as const, fadeIn: c.fadeIn, fadeOut: c.fadeOut, name: c.name }
-  if (c.kind === 'color') return { ...base, kind: 'shape', shape: 'square', color: c.color, width: 1, ratio: frame }
+  if (c.kind === 'color') return { ...base, kind: 'shape', shape: 'square', color: c.color, slot: c.slot, width: 1, ratio: frame }
   return {
     ...base, kind: c.kind, assetId: c.assetId, width: 0.6, crop: c.crop, angle: c.angle, flipX: c.flipX, ...lookOf(c),
     ...(c.kind === 'video' ? { in: c.in, sourceDuration: c.sourceDuration, speed: c.speed, ramp: c.ramp, volume: c.volume, line: c.line, muted: c.muted, reversed: c.reversed } : {}),

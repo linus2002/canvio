@@ -106,6 +106,15 @@ export default async function (_, step) {
       await guest.reload(); await until(() => guest.evaluate(() => document.querySelector('video').readyState > 0), 'the new video loads')
       { const c = await middle(guest, 'video', 1); check(like(c, [40, 70, 210]), `with the new colour, not ${c}`) }
     })
+    await step('an email takes the picture and the address of the published video', async () => {
+      const p = await ana.page.context().newPage()
+      await p.goto(`${BASE}/emails`); await p.getByRole('button', { name: 'New email', exact: true }).first().click(); await p.getByTestId('mail-canvas').waitFor({ timeout: 60000 })
+      await p.evaluate(async () => { const { add } = await __mod('/src/features/email/store.ts'), { PIECES } = await __mod('/src/features/email/model.ts'); add(PIECES.find((b) => b.id === 'video').make()) })
+      await p.getByRole('button', { name: 'Use one of your videos' }).click(); const box = p.getByRole('dialog', { name: 'Choose one of your videos' })
+      await box.getByText('Published, so its address comes along').waitFor({ timeout: 20000 }); await box.getByRole('button', { name: /^How we pack/ }).click(); await box.waitFor({ state: 'detached', timeout: 30000 })
+      const b = await p.evaluate(async () => (await __mod('/src/features/email/store.ts')).useMail.getState().doc.blocks.find((x) => x.type === 'video')); check(b.pic && b.href === url, `${b.href} is ${url}`)
+      await p.close()
+    })
     await step('a password, another website, and taking it offline', async () => {
       const site = createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(`<iframe src="${url}" width="640" height="360"></iframe>`) }); await new Promise((ok) => site.listen(0, ok))
       try {

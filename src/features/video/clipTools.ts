@@ -16,6 +16,8 @@ import { clipFrom } from './make'
 import { runJob } from './mediaJobs'
 import { clipNow, overlayNow, rebase } from './moves'
 import { playedFor, sourceAfter } from './ramp'
+import { canFill, fillAll, placesIn } from './places'
+import { pickAssets } from '@/features/assets/workspace'
 import { usePlayback } from './player'
 import { insertPart } from './ripple'
 import { clipToOverlay, settle } from './rows'
@@ -228,10 +230,24 @@ export async function keepFrame(where: 'library' | 'download'): Promise<Asset | 
 
 /* Another file in the same place */
 
+/** Puts files in the empty places of a template, starting with one of them. */
+export function fillPlaces(files: Asset[], first?: string): boolean {
+  const { doc } = get(), { doc: next, filled, again, left } = fillAll(doc, files, first)
+  if (!filled) return false
+  const open = placesIn(doc), at = open.find((p) => p.id === first) ?? open[0]
+  change(next, first && filled === 1 ? { type: doc.clips.some((c) => c.id === first) ? 'clip' : 'overlay', id: first } : null)
+  if (filled === 1) getPlayer()?.seek((at.start + at.end) / 2)
+  if (left) toast(`All places are filled. ${left === 1 ? '1 file was' : `${left} files were`} not needed.`)
+  else if (again) toast(filled === 1 ? `${files[0].name} is shorter than its place, so it plays again until the end` : `${again === 1 ? 'One video is' : `${again} videos are`} shorter than the place, so it plays again until the end`)
+  return true
+}
+export const choosePlace = (first?: string): void => pickAssets({ title: first ? 'Choose what goes here' : 'Choose your videos and pictures', accepts: canFill, multiple: true, onPick: (l) => void fillPlaces(l, first) })
+
 /** Puts another file where a clip is. Its time, look and movement stay. */
 export function replaceMedia(id: string, a: Asset): void {
   const { doc } = get(), sound = doc.audio.find((x) => x.id === id)
   if (blocked()) return
+  if (placesIn(doc).some((p) => p.id === id)) { fillPlaces([a], id); return }
   if (sound) { const long = a.duration ?? 1; change({ ...doc, audio: doc.audio.map((x) => (x.id === id ? { ...x, assetId: a.id, name: a.name, in: 0, out: Math.min(sound.out - sound.in, long), sourceDuration: long, line: undefined, ramp: rebase(sound.ramp, sound.in) } : x)) }); return }
   const x = find(id), fresh = clipFrom(a)
   if (!x || !fresh) return

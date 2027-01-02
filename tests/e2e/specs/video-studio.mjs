@@ -400,11 +400,11 @@ export default async function ({ page }, step) {
       const { video } = await loadContent(d.id)
       return { starters: STARTERS.length, groups: [...new Set(STARTERS.map((s) => s.group))], paths, covers: made.every((m) => m.thumbnail?.size > 500), size: [d.width, d.height], clips: video.clips.map((c) => c.kind), audio: video.audio.map((a) => a.start), media: useLibrary.getState().designs.find((x) => x.id === d.id).media.length }
     })
-    check(r.starters === 6 && r.paths.every((p) => p.startsWith('/video/')) && r.covers && r.groups.length === 3, JSON.stringify(r))
+    check(r.starters === 21 && r.paths.every((p) => p.startsWith('/video/')) && r.covers && r.groups.length === 6, JSON.stringify(r))
     equal([r.size, r.clips, r.audio.map(Math.round), r.media], [[1920, 1080], ['video', 'image', 'image'], [0, 2], 3], 'videos from files')
     await page.goto(new URL('/studio/video', page.url()).href)
     await page.getByRole('button', { name: 'Channel intro, Titles' }).waitFor()
-    const blank = await until(() => page.evaluate(() => { const all = [...document.querySelectorAll('button[aria-label$="Titles"] canvas, button[aria-label$="Promo"] canvas, button[aria-label$="Social"] canvas')]; return all.length === 6 && all.every((c) => new Set(new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer)).size > 20) }), 'every outline draws a real frame')
+    const blank = await until(() => page.evaluate(() => { const all = [...document.querySelectorAll('section button[aria-label*=", "] canvas')]; return all.length === 21 && all.every((c) => new Set(new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer)).size > 20) }), 'every outline draws a real frame')
     check(blank, 'previews')
     await page.getByRole('button', { name: 'Channel intro, Titles' }).scrollIntoViewIfNeeded()
     await shot('studio-outlines')

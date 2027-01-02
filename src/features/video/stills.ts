@@ -66,14 +66,14 @@ export async function bitmaps(stills: Stills, edge: number): Promise<Map<string,
 }
 
 /** One frame, for covers and outline previews. Footage is left out unless `frames` has pictures of it. */
-export async function drawStill(canvas: HTMLCanvasElement, doc: VideoDoc, t: number, frames: FrameSource = () => null): Promise<void> {
+export async function drawStill(canvas: HTMLCanvasElement, doc: VideoDoc, t: number, frames: FrameSource = () => null, hints = false): Promise<void> {
   const stills: Stills = new Map()
   await loadStills(doc, stills)
-  new Compositor().draw(canvas.getContext('2d')!, canvas.width, canvas.height, doc, placeClips(doc.clips), t, frames, stills)
+  new Compositor(hints).draw(canvas.getContext('2d')!, canvas.width, canvas.height, doc, placeClips(doc.clips), t, frames, stills)
 }
-export async function coverOf(doc: VideoDoc, width: number, height: number, t: number, frames?: FrameSource): Promise<Blob | undefined> {
+export async function coverOf(doc: VideoDoc, width: number, height: number, t: number, frames?: FrameSource, hints = false): Promise<Blob | undefined> {
   const k = 480 / Math.max(width, height), c = document.createElement('canvas')
   c.width = Math.round(width * k)
   c.height = Math.round(height * k)
-  return drawStill(c, doc, t, frames).then(() => canvasToBlob(c, 'image/webp', 0.86)).catch(() => undefined)
+  return drawStill(c, doc, t, frames, hints).then(() => canvasToBlob(c, 'image/webp', 0.86)).catch(() => undefined)
 }

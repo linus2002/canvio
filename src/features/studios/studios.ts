@@ -53,7 +53,7 @@ export const STUDIOS: Studio[] = [
   {
     id: 'video', name: 'Video', noun: 'video', plural: 'videos', line: 'Cut clips, add titles and sound', ink: '#cf0a2a', kind: 'video',
     categories: [], accept: `.canvio,.mp4,.mov,.webm,.mkv,.m4v,.ts,.mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,${IMAGES}`, importHint: 'Clips and pictures go on the timeline in order, sound goes underneath.',
-    sizes: [{ name: 'Landscape', categoryId: 'video-wide', width: 1920, height: 1080, note: '16:9' }, { name: 'Vertical', categoryId: 'tiktok', width: 1080, height: 1920, note: '9:16' }, { name: 'Square', categoryId: 'video-square', width: 1080, height: 1080, note: '1:1' }],
+    sizes: [{ name: 'Landscape', categoryId: 'video-wide', width: 1920, height: 1080, note: '16:9' }, { name: 'Vertical', categoryId: 'tiktok', width: 1080, height: 1920, note: '9:16' }, { name: 'Square', categoryId: 'video-square', width: 1080, height: 1080, note: '1:1' }, { name: 'Feed', categoryId: 'video-45', width: 1080, height: 1350, note: '4:5' }, { name: 'Portrait', categoryId: 'video-34', width: 1080, height: 1440, note: '3:4' }, { name: 'Classic', categoryId: 'video-43', width: 1440, height: 1080, note: '4:3' }],
     starters: () => import('@/features/video/starters'),
   },
   {

@@ -1,6 +1,6 @@
 import { shapePath } from '@/editor/elements/shapes'
 import { drawTransition, exitPose, loopPose, poseAt, type Pose } from '@/features/animation/engine'
-import type { VideoDoc, VideoFrame, VideoMask, VideoOverlay } from '@/types'
+import type { VideoDoc, VideoFrame, VideoMask, VideoOverlay, VideoSlot } from '@/types'
 import { clamp } from '@/utils'
 import { cutMask } from './mask'
 import { clipNow, overlayNow } from './moves'
@@ -210,7 +210,7 @@ function drawFramed(ctx: Context, pic: Picture, c: Box, w: number, h: number, f:
   ctx.restore()
 }
 
-function drawOverlay(ctx: Context, item: VideoOverlay, t: number, w: number, h: number, pic: Picture | null | undefined): void {
+function drawOverlay(ctx: Context, item: VideoOverlay, t: number, w: number, h: number, pic: Picture | null | undefined, hints: boolean): void {
   const o = overlayNow(item, overlayClock(item, t)), b = overlayBox(ctx, o, w, h, pic, t), pose = poseOf(o, t)
   ctx.save()
   ctx.globalAlpha = clamp(o.opacity * pose.opacity * fadeAt(o, t - o.start, o.end - o.start), 0, 1)
@@ -223,10 +223,25 @@ function drawOverlay(ctx: Context, item: VideoOverlay, t: number, w: number, h: 
     ctx.scale(b.w / 100, b.h / 100)
     ctx.fillStyle = o.color ?? '#7100d6'
     ctx.fill(new Path2D(shapePath(o.shape ?? 'square')))
+    if (o.slot && hints) { ctx.scale(100 / b.w, 100 / b.h); invite(ctx, { x: 0, y: 0, w: b.w, h: b.h }, o.slot, o.color ?? '#7100d6', w, h, false) }
   } else if (pic) {
     const from = cropped(pic, o.crop), k = b.w / from.w, now = isGraded(o) ? graded(pic, o, Math.min(pic.width, pic.width * k), Math.min(pic.height, pic.height * k), t, { x: from.x / pic.width, y: from.y / pic.height, w: from.w / pic.width, h: from.h / pic.height }) : pic
     drawFramed(ctx, now, cropped(now, o.crop), b.w, b.h, o, unitOf(w, h), !!o.key)
   }
+  ctx.restore()
+}
+
+/** Invites to fill an empty place. Only the editor and template cards show it, a finished video never does. */
+function invite(ctx: Context, b: Box, slot: VideoSlot, color: string, w: number, h: number, whole: boolean): void {
+  const unit = unitOf(w, h), r = Math.min(46 * unit, b.w * 0.16, b.h * 0.16), size = Math.min(40 * unit, b.w * 0.08), x = b.x + b.w / 2, y = b.y + b.h * (slot.y ?? 0.5) - (b.h > r * 5 ? size * 0.9 : 0)
+  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)), ink = red * 0.3 + green * 0.59 + blue * 0.11 > 140 ? '#1b1226' : '#ffffff'
+  ctx.save()
+  ctx.strokeStyle = ctx.fillStyle = ink
+  if (whole) { const m = 26 * unit; ctx.globalAlpha = 0.45; ctx.lineWidth = 3 * unit; ctx.setLineDash([14 * unit, 12 * unit]); ctx.beginPath(); ctx.roundRect(b.x + m, b.y + m, b.w - m * 2, b.h - m * 2, 24 * unit); ctx.stroke(); ctx.setLineDash([]) }
+  ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
+  ctx.globalAlpha = 0.9; ctx.lineWidth = r * 0.13; ctx.lineCap = 'round'
+  ctx.beginPath(); ctx.moveTo(x - r * 0.42, y); ctx.lineTo(x + r * 0.42, y); ctx.moveTo(x, y - r * 0.42); ctx.lineTo(x, y + r * 0.42); ctx.stroke()
+  if (b.h > r * 5) { ctx.font = `600 ${size}px Poppins, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(slot.hint, x, y + r + size * 0.6, b.w * 0.86) }
   ctx.restore()
 }
 
@@ -236,6 +251,7 @@ const still = (stills: Stills, x: { assetId?: string; art?: string; color?: stri
 export class Compositor {
   private a = surface(1, 1)
   private b = surface(1, 1)
+  constructor(/** Also show what belongs in empty places. */ private hints = false) {}
 
   private clip(target: Surface, w: number, h: number, p: PlacedClip, t: number, bg: string, frames: FrameSource, stills: Stills): Surface {
     if (target.width !== w || target.height !== h) { target.width = w; target.height = h }
@@ -244,7 +260,7 @@ export class Compositor {
     ctx.fillStyle = bg
     ctx.fillRect(0, 0, w, h)
     ctx.globalAlpha = fadeAt(c, t - p.start, p.end - p.start)
-    if (c.kind === 'color') { ctx.fillStyle = c.color ?? bg; ctx.fillRect(0, 0, w, h) }
+    if (c.kind === 'color') { ctx.fillStyle = c.color ?? bg; ctx.fillRect(0, 0, w, h); if (c.slot && this.hints) invite(ctx, { x: 0, y: 0, w, h }, c.slot, c.color ?? bg, w, h, true) }
     const pic = c.kind === 'video' ? frames(c.id, sourceTime(p, t)) : c.kind === 'image' ? still(stills, c, t - p.start) : null
     if (pic?.width) {
       const from = cropped(pic, c.crop)
@@ -281,6 +297,6 @@ export class Compositor {
         if (mix > 0 && mix < 1) { ctx.globalAlpha = mix; ctx.drawImage(soft(b), 0, 0, w, h); ctx.globalAlpha = 1 }
       } else drawTransition(ctx, w, h, a, b, kind, p, from)
     } else if (on.length) ctx.drawImage(this.clip(this.a, w, h, on[0], t, doc.background, frames, stills), 0, 0)
-    for (const o of stack(doc)) if (t >= o.start && t < o.end) drawOverlay(ctx, o, t, w, h, o.kind === 'video' ? frames(o.id, overlaySource(o, t)) : o.kind === 'image' ? still(stills, o, t - o.start) : null)
+    for (const o of stack(doc)) if (t >= o.start && t < o.end) drawOverlay(ctx, o, t, w, h, o.kind === 'video' ? frames(o.id, overlaySource(o, t)) : o.kind === 'image' ? still(stills, o, t - o.start) : null, this.hints)
   }
 }

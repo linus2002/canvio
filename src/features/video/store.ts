@@ -15,6 +15,7 @@ import { parseSubtitles, subtitleTracks, type Cue } from './subtitles'
 import { MIN_LENGTH, audioEnd, clipClock, clipLength, duration, moveClip, overlayClock, overlaySource, placeClips, splitAt, type Selected } from './timeline'
 import { clipNow, overlayNow, putStop, rebase, type Place } from './moves'
 import { playedFor } from './ramp'
+import { adaptTo, type Size } from './adapt'
 import { addTrack, clipToOverlay, isLocked, normalize, overlayToClip, patchTrack, removeTrack, settle, shiftTrack, trackOf, tracksOf } from './rows'
 import { cutOut, insertPart } from './ripple'
 
@@ -117,7 +118,18 @@ const commitSoon = debounce(commit, 350)
 /** For sliders and typing: live now, one undo step when it settles. */
 export function tweak(doc: VideoDoc): void { set({ doc }); commitSoon() }
 
-export function setSize(width: number, height: number): void { set({ width, height }); commit() }
+/** The video as it was before its frame was changed, to try several shapes without losing size each time. */
+let before: { from: VideoDoc; size: Size; made: VideoDoc } | null = null
+/** Another frame shape. What is on top is moved and sized to fit it. */
+export function setSize(width: number, height: number): void {
+  commitSoon.flush()
+  const { doc, ...s } = get()
+  if (s.width === width && s.height === height) return
+  const first = before?.made === doc ? before : { from: doc, size: { width: s.width, height: s.height } }, made = adaptTo(first.from, first.size, { width, height })
+  before = { from: first.from, size: first.size, made }
+  set({ width, height, doc: made })
+  commit()
+}
 export function rename(title: string): void { set({ title }); mark() }
 
 function restore(s: Snap | null): void {

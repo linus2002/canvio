@@ -52,5 +52,6 @@ export async function sendSheet(s: Session, id: string, goods: Goods, to: Design
 }
 async function place(target: DesignMeta, name: string, o: ReturnType<typeof imageJson>, width: number, height: number): Promise<void> {
   const { sendTo } = await import('@/features/transfer/transfer')
-  await sendTo(target, { name, whole: false, width, height, page: { ...blankPage(), objects: [o] } })
+  // A video may be dark, so there it comes with its white paper.
+  await sendTo(target, { name, whole: target.kind === 'video', width, height, page: { ...blankPage(), objects: [o] } })
 }

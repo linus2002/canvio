@@ -704,12 +704,17 @@ export interface VideoFade {
   fadeOut?: number
 }
 
+/** What belongs in an empty place, and how far down the invitation stands. */
+export interface VideoSlot { hint: string; y?: number }
+
 /** The main track: clips follow each other without gaps. */
 export interface VideoClip extends VideoLook, VideoFade, VideoFrame, VideoGrade {
   id: string
   kind: 'video' | 'image' | 'color'
   assetId?: string
   color?: string
+  /** An empty place in a template, filled with this colour until you put something in it. */
+  slot?: VideoSlot
   name: string
   /** Trim points in source seconds. Stills use in = 0 and out = duration. */
   in: number
@@ -777,6 +782,8 @@ export interface VideoOverlay extends VideoFade, VideoFrame, VideoGrade {
   assetId?: string
   /** Built-in artwork, used as a sticker. */
   art?: string
+  /** An empty place in a template, in the form of this shape. */
+  slot?: VideoSlot
   shape?: string
   /** Height of a shape as a share of its width. */
   ratio?: number

@@ -53,7 +53,7 @@ export class Player {
   private unlight: () => void
   private cues: Cue[] = []
   private placed: PlacedClip[] = []
-  private compositor = new Compositor()
+  private compositor: Compositor
   /** How often each file was opened again after the browser dropped it. */
   private again = new Map<string, number>()
   private watch = 0
@@ -61,6 +61,7 @@ export class Player {
   private last = 0
   private dead = false
   constructor(readonly canvas: HTMLCanvasElement, private doc: VideoDoc, /** The editor can play slower, faster or over and over. Viewers play as it is. */ private editing = false) {
+    this.compositor = new Compositor(editing)
     usePlayback.setState({ time: 0, playing: false })
     document.addEventListener('visibilitychange', this.onHide)
     this.setDoc(doc)

@@ -2,10 +2,12 @@ import { ChevronLeft, ChevronRight, Maximize, Pause, Play, Repeat, RotateCw, Set
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { IconButton, Popover, Segmented, Toggle } from '@/components/ui'
-import type { VideoClip, VideoDoc, VideoOverlay } from '@/types'
+import { droppedAssets, hasAssets } from '@/features/assets/workspace'
+import { useLibrary } from '@/stores/library'
+import type { VideoClip, VideoDoc, VideoOverlay, VideoSlot } from '@/types'
 import { clamp, cx, formatTime } from '@/utils'
 import { overlayBox, type Box } from './compositor'
-import { colorAt, momentOf, stopPicking, usePick } from './clipTools'
+import { choosePlace, colorAt, fillPlaces, momentOf, stopPicking, usePick } from './clipTools'
 import { setLight, useLight } from './light'
 import { EDGES, Player, RATES, setWatching, usePlayback, useWatching } from './player'
 import { isLocked, stack } from './rows'
@@ -101,6 +103,19 @@ type Grip = 'move' | 'corner' | 'w' | 'e' | 'n' | 's' | 'rotate'
 
 const showOverlay = (id: string, p: Partial<VideoOverlay>) => { const { doc } = useVideo.getState(); preview({ ...doc, overlays: doc.overlays.map((x) => (x.id === id ? { ...x, ...p } : x)) }) }
 
+/** An empty place in a template: click it or drop something on it. The words in it are drawn on the canvas. */
+function Place({ id, slot, children }: { id: string; slot: VideoSlot; children?: React.ReactNode }) {
+  const [over, setOver] = useState(false)
+  return (
+    <div data-place={id} className={cx('absolute inset-0', over && 'outline-4 -outline-offset-4 outline-brand')}
+      onDragOver={(e) => { if (hasAssets(e)) { e.preventDefault(); e.stopPropagation(); setOver(true) } }} onDragLeave={() => setOver(false)}
+      onDrop={(e) => { setOver(false); if (hasAssets(e) && fillPlaces(droppedAssets(e, useLibrary.getState().assets), id)) { e.preventDefault(); e.stopPropagation() } }}>
+      {children}
+      <button type="button" aria-label={`Add your video or picture: ${slot.hint}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => choosePlace(id)} className="absolute left-1/2 h-[30%] w-1/2 -translate-x-1/2 -translate-y-1/2 rounded-xl transition-colors hover:bg-white/20" style={{ top: `${(slot.y ?? 0.5) * 100}%` }} />
+    </div>
+  )
+}
+
 function Handle({ o, item, box, w, h, selected, locked }: { /** As it is at the playhead. */ o: VideoOverlay; /** As it is kept. */ item: VideoOverlay; box: Box; w: number; h: number; selected: boolean; locked: boolean }) {
   const ratio = box.h / box.w, moves = !!item.stops?.length, place = (p: Partial<Place>) => preview(withPlace(useVideo.getState().doc, o.id, p))
   const drag = (grip: Grip) => (e: React.PointerEvent) => {
@@ -142,6 +157,7 @@ function Handle({ o, item, box, w, h, selected, locked }: { /** As it is at the 
     <div data-overlay={o.id} onPointerDown={drag('move')} onDoubleClick={() => document.getElementById('overlay-text')?.focus()}
       className={cx('absolute touch-none', locked ? 'cursor-default' : 'cursor-move', selected ? 'outline-2 outline-brand' : 'hover:outline-1 hover:outline-brand')}
       style={{ left: `${(box.x / w) * 100}%`, top: `${(box.y / h) * 100}%`, width: `${(box.w / w) * 100}%`, height: `${(box.h / h) * 100}%`, transform: o.angle ? `rotate(${o.angle}deg)` : undefined }}>
+      {item.slot && !locked && <Place id={o.id} slot={item.slot} />}
       {selected && !locked && <>
         {['left-0 top-0 cursor-nwse-resize', 'left-full top-0 cursor-nesw-resize', 'left-0 top-full cursor-nesw-resize', 'left-full top-full cursor-nwse-resize'].map((c, i) => <span key={c} data-grip={`corner-${i}`} onPointerDown={drag('corner')} className={cx(dot, c)} />)}
         {sides.map((s) => <span key={s} data-grip={s} onPointerDown={drag(s)} className={cx(dot, 'size-3', at[s])} />)}
@@ -183,10 +199,11 @@ function Handles({ player }: { player: Player }) {
   const { width: w, height: h } = player.canvas
   const ctx = player.canvas.getContext('2d')!
   const t = Math.min(time, Math.max(0, player.length - 0.001))
-  const clip = selected?.type === 'clip' ? clipsAt(placeClips(doc.clips), t).find((p) => p.clip.id === selected.id)?.clip : undefined
+  const shown = clipsAt(placeClips(doc.clips), t), clip = selected?.type === 'clip' ? shown.find((p) => p.clip.id === selected.id)?.clip : undefined, open = shown.at(-1)?.clip
   const items = stack(doc).filter((o) => t >= o.start && t < o.end)
   return (
     <div data-frame className="absolute inset-0">
+      {open?.slot && <Place id={open.id} slot={open.slot} />}
       {clip && clip.kind !== 'color' && <ClipGrip clip={clip} />}
       {items.map((item) => [item, overlayNow(item, overlayClock(item, t))] as const).map(([item, o]) => <Handle key={o.id} o={o} item={item} w={w} h={h} box={overlayBox(ctx, o, w, h, player.picture(o), t)} selected={selected?.id === o.id} locked={isLocked(doc, o)} />)}
       {guides.x && <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-danger" />}

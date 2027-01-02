@@ -6,6 +6,7 @@ import { createDesign, emptyVideo } from '@/stores/library'
 import type { Asset, DesignMeta, TransitionKind, VideoClip, VideoDoc, VideoOverlay } from '@/types'
 import { uid } from '@/utils'
 import { appendAssets, colorClip, isPicture } from './make'
+import { OUTLINES as FILMS, type Outline } from './outlines'
 import { normalize } from './rows'
 import { getAsset } from '@/services/assets'
 import { coverOf, drawStill } from './stills'
@@ -21,17 +22,7 @@ const art = (id: string, name: string, ratio: number, o: Bit): VideoOverlay => (
 const shape = (id: string, name: string, color: string, o: Bit): VideoOverlay => ({ id: uid(), kind: 'shape', shape: id, name, color, x: 0.5, y: 0.5, width: 0.4, ratio: 1, opacity: 1, effect: 'pop', ...o })
 const make = (clips: VideoClip[], overlays: VideoOverlay[]): VideoDoc => normalize({ ...emptyVideo(), clips, overlays })
 
-interface Outline {
-  id: string
-  name: string
-  group: string
-  size: string
-  /** The moment shown on the card. */
-  at: number
-  doc: () => VideoDoc
-}
-
-const OUTLINES: Outline[] = [
+const TITLES: Outline[] = [
   {
     id: 'launch', name: 'Product launch', group: 'Promo', size: 'tiktok', at: 1.6,
     doc: () => make([card(PURPLE, 3), card(LEMON, 3.2, 'push'), card(INK, 3, 'wipe')], [
@@ -97,12 +88,13 @@ const OUTLINES: Outline[] = [
   },
 ]
 
+const OUTLINES = [...FILMS, ...TITLES]
 const sizeOf = (id: string) => VIDEO_SIZES.find((s) => s.id === id)!
 
 function Frame({ o }: { o: Outline }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const { width, height } = sizeOf(o.size), k = 480 / Math.max(width, height)
-  useEffect(() => { void drawStill(ref.current!, o.doc(), o.at) }, [o])
+  useEffect(() => { void drawStill(ref.current!, o.doc(), o.at, undefined, true) }, [o])
   return <canvas ref={ref} width={width * k} height={height * k} className="max-h-full min-h-0 max-w-full rounded-md object-contain shadow-sm" aria-hidden />
 }
 
@@ -110,7 +102,7 @@ export const STARTERS: Starter[] = OUTLINES.map((o) => ({
   id: o.id, name: o.name, group: o.group, Preview: () => <Frame o={o} />,
   start: async (go) => {
     const { width, height } = sizeOf(o.size), video = o.doc()
-    const d = await createDesign({ title: o.name, categoryId: o.size, width, height, kind: 'video', video, extra: { thumbnail: await coverOf(video, width, height, o.at) } })
+    const d = await createDesign({ title: o.name, categoryId: o.size, width, height, kind: 'video', video, extra: { thumbnail: await coverOf(video, width, height, o.at, undefined, true) } })
     if (d) void go(designPath(d))
   },
 }))

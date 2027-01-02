@@ -28,7 +28,7 @@ const useHead = () => (useSyncExternalStore(onWide, () => wide.matches) ? 156 : 
 function ClipFace({ clip }: { clip: VideoClip }) {
   const asset = useLibrary((s) => s.assets.find((a) => a.id === clip.assetId))
   const src = useThumb(asset)
-  return <span className="absolute inset-0 overflow-hidden rounded-lg" style={{ backgroundColor: clip.kind === 'color' ? clip.color : '#33244a', ...(src ? { backgroundImage: `linear-gradient(rgb(16 24 20 / .25), rgb(16 24 20 / .25)), url(${src})`, backgroundSize: 'auto 100%', backgroundRepeat: 'repeat-x' } : {}) }} />
+  return <span className="absolute inset-0 overflow-hidden rounded-lg" style={{ backgroundColor: clip.kind === 'color' ? clip.color : '#33244a', ...(src ? { backgroundImage: `linear-gradient(rgb(16 24 20 / .25), rgb(16 24 20 / .25)), url(${src})`, backgroundSize: 'auto 100%', backgroundRepeat: 'repeat-x' } : {}) }}>{clip.slot && <span className="absolute inset-1 rounded-md border border-dashed border-white/80" />}</span>
 }
 
 const Fades = ({ f, px }: { f: VideoFade; px: number }) => <>

@@ -10,6 +10,7 @@ import { useLibrary } from '@/stores/library'
 import type { EmailBlock, EmailBox, EmailButton, EmailPic, SocialKind } from '@/types'
 import { cx } from '@/utils'
 import { choosePicture } from './Canvas'
+import { FromVideo } from './fromVideo'
 import { typeOf } from './html'
 import { SOCIALS, nameOf } from './model'
 import { artUrl, isArt } from './pictures'
@@ -109,6 +110,7 @@ function Content({ b }: { b: EmailBlock }) {
     </>
     case 'video': return <>
       <Group title="Video"><Address label="Address of the video" value={b.href} onChange={(href) => put({ href })} placeholder="https://youtube.com/watch?v=…" /><p className="mt-2 text-xs text-soft">Mailboxes do not play videos. Readers see this picture and the video opens in their browser.</p></Group>
+      <FromVideo id={b.id} />
       <PictureFields b={b} />
       <Group title="Look"><div className="space-y-3"><Swatch label="Play button" value={b.play} onChange={(play) => play && put({ play })} /><NumberField label="Corner radius" suffix="px" min={0} max={60} value={b.radius ?? 0} onCommit={(radius) => put({ radius: radius || undefined })} /></div></Group>
     </>

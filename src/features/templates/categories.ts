@@ -72,6 +72,9 @@ export const VIDEO_SIZES = [
   { id: 'tiktok', name: 'Vertical video', width: 1080, height: 1920 },
   { id: 'video-wide', name: 'Landscape video', width: 1920, height: 1080 },
   { id: 'video-square', name: 'Square video', width: 1080, height: 1080 },
+  { id: 'video-45', name: 'Feed video, 4:5', width: 1080, height: 1350 },
+  { id: 'video-34', name: 'Portrait video, 3:4', width: 1080, height: 1440 },
+  { id: 'video-43', name: 'Classic video, 4:3', width: 1440, height: 1080 },
 ]
 
 export const category = (id: string): Category =>

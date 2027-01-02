@@ -1,6 +1,6 @@
 import { FinderButton } from '@/features/discover/Finder'
 import { useWork } from '@/stores/work'
-import { ArrowLeft, AudioLines, LayoutTemplate, PanelBottom, PanelTop, ScrollText } from 'lucide-react'
+import { ArrowLeft, AudioLines, ImagePlus, LayoutTemplate, PanelBottom, PanelTop, ScrollText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button, EmptyState, Modal, Segmented, Spinner } from '@/components/ui'
 import { ART, artUrl, type ArtDef } from '@/editor/elements/art'
@@ -17,16 +17,17 @@ import { useObjectUrl, usePageThumb } from '@/hooks'
 import { AUDIO_KINDS, VIDEO_KINDS, createImageAsset } from '@/services/assets'
 import { addAssets, readProject, useActiveBrandKit } from '@/stores/library'
 import { toast } from '@/stores/ui'
-import type { DesignMeta, PageDoc } from '@/types'
+import type { Asset, DesignMeta, PageDoc } from '@/types'
 import { canvasToBlob, errorMessage, safeFileName } from '@/utils'
 import { TEXTS, type TextPreset } from './presets'
-import { addSoundOf } from './clipTools'
+import { addSoundOf, choosePlace, fillPlaces } from './clipTools'
+import { placesIn } from './places'
 import { Subtitles } from './SubtitleEditor'
 import { VoiceOver } from './VoiceOver'
 import { addAssetOverlay, addColorClip, addCredits, addEnd, addMedia, addOverlay, addSound, change, patchClip, patchOverlay, undo, useVideo } from './store'
 
 export const VIDEO_ACCEPT = `${VIDEO_KINDS},${AUDIO_KINDS},.png,.jpg,.jpeg,.svg,.gif,.webp`
-type Where = 'clip' | 'overlay'
+type Where = 'place' | 'clip' | 'overlay'
 
 function PageTile({ page, d, busy, onPick }: { page: PageDoc; d: DesignMeta; busy: boolean; onPick: () => void }) {
   const s = sizeOf(page, d), url = usePageThumb(page, s.width, s.height, 0)
@@ -53,7 +54,8 @@ function DesignPicker({ where, onClose }: { where: Where; onClose: () => void })
         made.push(await createImageAsset(await canvasToBlob(canvas), `${safeFileName(pages.length > 1 || p.name !== 'Page 1' ? `${d.title} ${p.name}` : d.title)}.png`, canvas.width, canvas.height))
       }
       addAssets(made)
-      if (where === 'clip') addMedia(made)
+      if (where === 'place' && fillPlaces(made)) { onClose(); return }
+      if (where !== 'overlay') addMedia(made)
       else made.forEach(addAssetOverlay)
       onClose()
     } catch (e) { toast(errorMessage(e), 'error') } finally { setBusy(false) }
@@ -68,7 +70,8 @@ function DesignPicker({ where, onClose }: { where: Where; onClose: () => void })
 }
 
 function Media() {
-  const [where, setWhere] = useState<Where>('clip')
+  const [wish, setWhere] = useState<Where>('place'), { doc, selected } = useVideo(), open = placesIn(doc), where = wish === 'place' && !open.length ? 'clip' : wish
+  const use = (a: Asset) => { if (where === 'overlay') addAssetOverlay(a); else if (where === 'clip' || !fillPlaces([a], open.find((p) => p.id === selected?.id)?.id ?? open[0].id)) addMedia([a]) }
   const [q, setQ] = useState('')
   const [designs, setDesigns] = useState(false)
   const all = useWork().assets.filter((a) => !a.hidden && !a.trashedAt && ['video', 'image', 'svg', 'gif', 'audio'].includes(a.type))
@@ -77,9 +80,10 @@ function Media() {
     <DropZone className="min-h-40">
       <div className="mb-3 grid grid-cols-2 gap-2"><UploadButton accept={VIDEO_ACCEPT} className="w-full !px-2" label="Upload" /><Button icon={LayoutTemplate} className="!px-2" onClick={() => setDesigns(true)}>My designs</Button></div>
       <LibraryButton className="mb-3 w-full" />
-      <div className="mb-3 flex items-center justify-between gap-3 text-[13px]">Add to<Segmented label="Add to" value={where} onChange={setWhere} options={[{ value: 'clip', label: 'Main track' }, { value: 'overlay', label: 'On top' }]} /></div>
+      {open.length > 0 && <section aria-label="Places to fill" className="mb-4 rounded-xl bg-brand-soft p-3"><p className="text-[13px] font-medium">{open.length === 1 ? '1 place left to fill' : `${open.length} places left to fill`}</p><p className="mb-2.5 mt-0.5 text-xs text-soft">Choose several files at once. They go in from the first place to the last.</p><Button variant="primary" size="sm" icon={ImagePlus} className="w-full" onClick={() => choosePlace()}>Add your media</Button></section>}
+      <div className="mb-3 flex items-center justify-between gap-3 text-[13px]"><span className="whitespace-nowrap">Add to</span><Segmented tight={open.length > 0} label="Add to" value={where} onChange={setWhere} options={[...(open.length ? [{ value: 'place' as const, label: 'Places' }] : []), { value: 'clip', label: 'Main track' }, { value: 'overlay', label: 'On top' }]} /></div>
       {all.length > 8 && <PanelSearch value={q} onChange={setQ} placeholder="Search media" />}
-      {assets.length ? <div className="grid grid-cols-2 gap-3">{assets.map((a) => <MediaTile key={a.id} asset={a} drag={assetDrag([a.id])} onUse={(x) => (where === 'overlay' ? addAssetOverlay(x) : addMedia([x]))} />)}</div> : <p className="py-6 text-center text-[13px] text-soft">{all.length ? 'Nothing matches your search' : 'Upload MP4, MOV, MKV, WebM, pictures, MP3, WAV, M4A or AAC'}</p>}
+      {assets.length ? <div className="grid grid-cols-2 gap-3">{assets.map((a) => <MediaTile key={a.id} asset={a} drag={assetDrag([a.id])} onUse={use} />)}</div> : <p className="py-6 text-center text-[13px] text-soft">{all.length ? 'Nothing matches your search' : 'Upload MP4, MOV, MKV, WebM, pictures, MP3, WAV, M4A or AAC'}</p>}
       {designs && <DesignPicker where={where} onClose={() => setDesigns(false)} />}
     </DropZone>
   )

@@ -16,6 +16,7 @@ import { toast } from '@/stores/ui'
 import { downloadBlob, errorMessage, formatBytes, formatTime, safeFileName, timeAgo, uid } from '@/utils'
 import { able } from './able'
 import { Section } from './fields'
+import { placesIn } from './places'
 import type { Format } from './render'
 import { isSound } from './soundOnly'
 import { getPlayer, useVideo } from './store'
@@ -147,7 +148,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const codec = s.codec !== 'auto' && kinds && !kinds.includes(s.codec) ? 'auto' : s.codec, sound = s.sound !== 'auto' && !heard.includes(s.sound) ? 'auto' : s.sound
   const made = codec === 'auto' ? kinds?.[0] : codec, w = even((width * s.size) / edge), h = even((height * s.size) / edge)
   const bits = s.rate ? s.rate * 1e6 : made && autoRate(made, w, h, s.quality), bytes = box && bits ? sizeFor(bits, 160_000, long) : 0
-  const [free, setFree] = useState<number>()
+  const [free, setFree] = useState<number>(), waiting = placesIn(useVideo((x) => x.doc)).length
   useEffect(() => { void room().then((r) => setFree(r?.free)) }, [])
   return (
     <Modal title="Download video" width={460} onClose={onClose} footer={job
@@ -170,6 +171,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </Section>}
         {!!earlier?.length && <Earlier list={earlier} />}
         {box && kinds?.length === 0 && <p role="alert" className="flex gap-2 rounded-lg bg-warn-tint p-3 text-[13px] text-warn"><CircleAlert size={16} className="mt-0.5 shrink-0" />This browser cannot make a {note.label} file of this size. Choose a smaller resolution or another format.</p>}
+        {kind === 'video' && waiting > 0 && <p role="status" className="flex gap-2 rounded-lg bg-warn-tint p-3 text-[13px] text-warn"><CircleAlert size={16} className="mt-0.5 shrink-0" />{waiting === 1 ? '1 place still waits for your video or picture. It will be' : `${waiting} places still wait for your video or picture. They will be`} a plain colour.</p>}
         {free !== undefined && bytes > free && <p role="alert" className="flex gap-2 rounded-lg bg-warn-tint p-3 text-[13px] text-warn"><CircleAlert size={16} className="mt-0.5 shrink-0" />This may need up to {formatBytes(bytes)}, and your browser says about {formatBytes(free)} is free.</p>}
         <KeepToggle on={s.keep} onChange={(keep) => set({ ...s, keep })} />
         <Credits work={useVideo.getState().doc} />
