@@ -686,6 +686,13 @@ export type VideoJoin = TransitionKind | 'blur'
 
 /** A point of the line that raises and lowers the volume. `at` is a moment of the file, so it stays with the sound when a clip is cut or moved. */
 export interface VideoPoint { at: number; v: number }
+/**
+ * A place on the way of something that moves. `at` counts like the clock of the item: moments of the file for a film, and seconds from
+ * its start for anything else. `size` is a share of its own size.
+ */
+export interface VideoStop { at: number; x: number; y: number; size: number; angle: number; opacity: number; /** How it gets here. Gently when missing. */ ease?: 'even' | 'jump' }
+/** The part of a picture that shows. Places are shares of the picture, `size` of its shorter side, and `tall` is the height as a share of the width. */
+export interface VideoMask { shape: string; x: number; y: number; size: number; tall: number; angle?: number; /** How soft the edge is, from 0 to 1. */ soft?: number; /** Shows what is around the shape instead. */ inside?: boolean }
 /** Seconds over which picture and sound come up and go down. */
 export interface VideoFade {
   fadeIn?: number
@@ -707,6 +714,10 @@ export interface VideoClip extends VideoLook, VideoFade, VideoFrame, VideoGrade 
   line?: VideoPoint[]
   muted?: boolean
   speed?: number
+  /** Speed at moments of the file, instead of one speed for all of it. */
+  ramp?: VideoPoint[]
+  stops?: VideoStop[]
+  mask?: VideoMask
   fit: 'cover' | 'contain'
   /** Plays over the join with the previous clip. */
   transition: { kind: VideoJoin; duration: number; /** Where the new clip comes from. */ from?: VideoSide }
@@ -768,6 +779,9 @@ export interface VideoOverlay extends VideoFade, VideoFrame, VideoGrade {
   in?: number
   sourceDuration?: number
   speed?: number
+  ramp?: VideoPoint[]
+  stops?: VideoStop[]
+  mask?: VideoMask
   volume?: number
   line?: VideoPoint[]
   muted?: boolean
@@ -788,6 +802,7 @@ export interface VideoAudio extends VideoFade {
   line?: VideoPoint[]
   muted?: boolean
   speed?: number
+  ramp?: VideoPoint[]
   /** How much quieter it gets while there is sound on other rows, from 0 to 1. */
   duck?: number
 }

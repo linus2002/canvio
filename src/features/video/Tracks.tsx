@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Copy, Ellipsis, Eye, EyeOff, Film, Image as ImageIcon, Lock, LockOpen, Magnet, Maximize2, Music, Pencil, Plus, Scissors, ScissorsLineDashed, Shapes, Trash2, Type, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, Ellipsis, Eye, EyeOff, Film, Gauge, Image as ImageIcon, Lock, LockOpen, Magnet, Maximize2, Music, Pencil, Plus, Scissors, ScissorsLineDashed, Shapes, Trash2, Type, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, IconButton, Menu, MenuDivider, MenuItem, type IconType } from '@/components/ui'
 import { useThumb } from '@/hooks'
@@ -13,7 +13,9 @@ import { commit, cutPart, deleteRow, drop, duplicateSelected, getPlayer, liftCli
 import { FrameTools } from './Work'
 import { track } from './drag'
 import { VolumeLine, Wave } from './Wave'
-import { audioLength, clipLength, duration, moveClip, placeClips, snapPoints, snapShift, trimAudio, trimClip, trimOverlay, type ItemType, type PlacedClip } from './timeline'
+import { StopMarks } from './Motion'
+import type { Paced } from './ramp'
+import { audioLength, clipLength, duration, moveClip, overlaySource, placeClips, snapPoints, snapShift, trimAudio, trimClip, trimOverlay, type ItemType, type PlacedClip } from './timeline'
 
 const LEFT = 16
 const MIN_PX = 2, MAX_PX = 400
@@ -239,7 +241,7 @@ export function Timeline() {
   }
 
   /** The volume over time of the selected item, when it has points and nothing else is going on. */
-  const lineOf = (id: string, points: VideoPoint[] | undefined, from: number, to: number, speed = 1) => points?.length && selected?.id === id && !isLocked(doc, [...doc.overlays, ...doc.audio].find((x) => x.id === id)) ? <VolumeLine points={points} from={from} to={to} speed={speed} px={px} onChange={(l) => preview(withLine(useVideo.getState().doc, id, l))} onDone={commit} /> : null
+  const lineOf = (id: string, points: VideoPoint[] | undefined, from: number, to: number, pace: Paced) => points?.length && selected?.id === id && !isLocked(doc, [...doc.overlays, ...doc.audio].find((x) => x.id === id)) ? <VolumeLine points={points} from={from} to={to} pace={pace} px={px} onChange={(l) => preview(withLine(useVideo.getState().doc, id, l))} onDone={commit} /> : null
   const lane = (e: React.PointerEvent) => { if ((e.target as HTMLElement).dataset.empty) { useVideo.setState({ selected: null }); seekFrom(e) } }
   const row = (key: string, label: React.ReactNode, tall: string, children: React.ReactNode) => (
     <div key={key} data-track={key} className="flex">
@@ -289,10 +291,11 @@ export function Timeline() {
             const f = FACES[o.kind]
             return (
               <Item key={o.id} type="overlay" id={o.id} name={o.kind === 'text' ? `Text ${o.text}` : `${f.name} overlay`} left={LEFT + o.start * px} width={(o.end - o.start) * px} locked={isLocked(doc, o)} onGrab={grabItem(o)} onEdge={trim('overlay', o.id, o.start, o.end)} onNudge={nudge('overlay', o.id)} className={cx('my-0.5', f.tint, t.hidden && 'opacity-50')}>
-                {o.kind === 'video' && o.assetId && !o.muted && <Wave assetId={o.assetId} from={o.in ?? 0} to={(o.in ?? 0) + (o.end - o.start) * (o.speed ?? 1)} width={(o.end - o.start) * px} volume={o.volume ?? 1} points={o.line} className="h-full opacity-25" />}
+                {o.kind === 'video' && o.assetId && !o.muted && <Wave assetId={o.assetId} pace={o} from={o.in ?? 0} to={overlaySource(o, o.end)} width={(o.end - o.start) * px} volume={o.volume ?? 1} points={o.line} className="h-full opacity-25" />}
                 <Fades f={o} px={px} />
                 <span className="flex h-full items-center gap-1.5 truncate px-2.5"><f.icon size={13} className="shrink-0" /><span className="truncate">{overlayName(o)}</span></span>
-                {o.kind === 'video' && lineOf(o.id, o.line, o.in ?? 0, (o.in ?? 0) + (o.end - o.start) * (o.speed ?? 1), o.speed)}
+                {o.kind === 'video' && lineOf(o.id, o.line, o.in ?? 0, overlaySource(o, o.end), o)}
+                {selected?.id === o.id && !isLocked(doc, o) && !!o.stops?.length && <StopMarks x={o} px={px} />}
               </Item>
             )
           })))}
@@ -305,21 +308,22 @@ export function Timeline() {
             {placed.map((p) => (
               <Item key={p.clip.id} type="clip" id={p.clip.id} name={`Clip ${p.index + 1}, ${p.clip.name}`} left={LEFT + p.start * px} width={clipLength(p.clip) * px} shift={drag?.id === p.clip.id ? drag : null} onGrab={grabClip(p)} onEdge={trim('clip', p.clip.id, p.start, p.end)} onNudge={nudge('clip', p.clip.id)} className="my-0.5 text-white">
                 <ClipFace clip={p.clip} />
-                {p.clip.kind === 'video' && p.clip.assetId && !p.clip.muted && <Wave assetId={p.clip.assetId} from={p.clip.in} to={p.clip.out} width={clipLength(p.clip) * px} volume={p.clip.volume} points={p.clip.line} className="h-1/2 text-white opacity-60" />}
+                {p.clip.kind === 'video' && p.clip.assetId && !p.clip.muted && <Wave assetId={p.clip.assetId} pace={p.clip} from={p.clip.in} to={p.clip.out} width={clipLength(p.clip) * px} volume={p.clip.volume} points={p.clip.line} className="h-1/2 text-white opacity-60" />}
                 <Fades f={p.clip} px={px} />
-                <span className="absolute inset-x-2 bottom-1 flex items-center gap-1 truncate [text-shadow:0_1px_2px_rgb(0_0_0/.8)]">{p.clip.muted && <VolumeX size={12} className="shrink-0" />}{(p.clip.speed ?? 1) !== 1 && <span className="shrink-0">{p.clip.speed}×</span>}<span className="truncate">{p.clip.name}</span></span>
+                <span className="absolute inset-x-2 bottom-1 flex items-center gap-1 truncate [text-shadow:0_1px_2px_rgb(0_0_0/.8)]">{p.clip.muted && <VolumeX size={12} className="shrink-0" />}{p.clip.ramp?.length ? <Gauge size={12} className="shrink-0" /> : (p.clip.speed ?? 1) !== 1 && <span className="shrink-0">{p.clip.speed}×</span>}<span className="truncate">{p.clip.name}</span></span>
                 {p.overlap > 0 && <span className="absolute inset-y-0 left-0 rounded-l-lg bg-white/45" style={{ width: p.overlap * px }} />}
-                {p.clip.kind === 'video' && lineOf(p.clip.id, p.clip.line, p.clip.in, p.clip.out, p.clip.speed)}
+                {p.clip.kind === 'video' && lineOf(p.clip.id, p.clip.line, p.clip.in, p.clip.out, p.clip)}
+                {selected?.id === p.clip.id && !!p.clip.stops?.length && <StopMarks x={p.clip} px={px} />}
               </Item>
             ))}
             {!doc.clips.length && <p className="pointer-events-none sticky inline-flex h-full items-center text-[13px] text-soft" style={{ left: head + 16, marginLeft: 16 }}>Add a video, photo or colour card to begin</p>}
           </>)}
           {audio.map((t, i) => row(t.id, <RowHead t={t} first={i === 0} last={i === audio.length - 1} />, 'h-11', doc.audio.filter((a) => a.track === t.id).map((a) => (
             <Item key={a.id} type="audio" id={a.id} name={`Audio ${a.name}`} left={LEFT + a.start * px} width={audioLength(a) * px} locked={isLocked(doc, a)} onGrab={grabItem(a)} onEdge={trim('audio', a.id, a.start, itemEnd(a))} onNudge={nudge('audio', a.id)} className={cx('my-0.5 bg-mint text-[#1b1226]', (t.muted || a.muted) && 'opacity-50')}>
-              {!a.muted && <Wave assetId={a.assetId} from={a.in} to={a.out} width={audioLength(a) * px} volume={a.volume} points={a.line} className="h-full opacity-30" />}
+              {!a.muted && <Wave assetId={a.assetId} pace={a} from={a.in} to={a.out} width={audioLength(a) * px} volume={a.volume} points={a.line} className="h-full opacity-30" />}
               <Fades f={a} px={px} />
               <span className="flex h-full items-center gap-1.5 truncate px-2.5">{a.muted ? <VolumeX size={13} className="shrink-0" /> : <Music size={13} className="shrink-0" />}<span className="truncate">{a.name}</span></span>
-              {lineOf(a.id, a.line, a.in, a.out, a.speed)}
+              {lineOf(a.id, a.line, a.in, a.out, a)}
             </Item>
           ))))}
         </div>

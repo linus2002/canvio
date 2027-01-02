@@ -1,7 +1,8 @@
 import type { VideoAudio, VideoClip, VideoDoc, VideoOverlay } from '@/types'
 import { uid } from '@/utils'
 import { isAudio, isLocked, itemEnd, settle, trackOf, tracksOf } from './rows'
-import { overlaySource, placeClips, sourceTime, type PlacedClip } from './timeline'
+import { rebase } from './moves'
+import { audioSource, overlaySource, placeClips, sourceTime, type PlacedClip } from './timeline'
 
 /* Changes that move everything after them, on every row, so picture, voice and titles stay together. */
 
@@ -13,17 +14,17 @@ const noJoin = (): VideoClip['transition'] => ({ kind: 'none', duration: 0.6 })
 function pieceOfClip(p: PlacedClip, from: number, to: number, fresh: boolean): VideoClip | null {
   const a = Math.max(from, p.start), b = Math.min(to, p.end)
   if (b - a < SLIVER) return null
-  const atStart = a <= p.start + EPS, atEnd = b >= p.end - EPS, still = p.clip.kind !== 'video', k = p.clip.speed ?? 1
-  const first = atStart ? p.clip.in : sourceTime(p, a), last = atEnd ? p.clip.out : p.clip.in + (b - p.start) * k
-  return { ...p.clip, ...(fresh ? { id: uid() } : {}), ...(still ? { in: 0, out: b - a } : { in: first, out: last }), ...(atStart ? {} : { fadeIn: undefined, transition: noJoin() }), ...(atEnd ? {} : { fadeOut: undefined }) }
+  const atStart = a <= p.start + EPS, atEnd = b >= p.end - EPS, still = p.clip.kind !== 'video'
+  const first = atStart ? p.clip.in : sourceTime(p, a), last = atEnd ? p.clip.out : sourceTime(p, b)
+  return { ...p.clip, ...(fresh ? { id: uid() } : {}), ...(still ? { in: 0, out: b - a, stops: rebase(p.clip.stops, a - p.start) } : { in: first, out: last }), ...(atStart ? {} : { fadeIn: undefined, transition: noJoin() }), ...(atEnd ? {} : { fadeOut: undefined }) }
 }
 function pieceOfItem<T extends Item>(x: T, from: number, to: number, fresh: boolean): T | null {
   const a = Math.max(from, x.start), b = Math.min(to, itemEnd(x))
   if (b - a < SLIVER) return null
   const atStart = a <= x.start + EPS, atEnd = b >= itemEnd(x) - EPS
   const ends = { ...(atStart ? {} : { fadeIn: undefined }), ...(atEnd ? {} : { fadeOut: undefined }) }, id = fresh ? uid() : x.id
-  if (isAudio(x)) return { ...x, id, start: a, in: x.in + (a - x.start) * (x.speed ?? 1), out: x.in + (b - x.start) * (x.speed ?? 1), ...ends }
-  return { ...x, id, start: a, end: b, ...(x.kind === 'video' ? { in: overlaySource(x, a) } : {}), ...ends, ...(atStart ? {} : { effect: 'none' as const }), ...(atEnd ? {} : { exit: undefined }) }
+  if (isAudio(x)) return { ...x, id, start: a, in: audioSource(x, a), out: audioSource(x, b), ...ends }
+  return { ...x, id, start: a, end: b, ...(x.kind === 'video' ? { in: overlaySource(x, a) } : { stops: rebase(x.stops, a - x.start) }), ...ends, ...(atStart ? {} : { effect: 'none' as const }), ...(atEnd ? {} : { exit: undefined }) }
 }
 const moved = <T extends Item>(x: T, by: number): T => (isAudio(x) ? { ...x, start: x.start + by } : { ...x, start: x.start + by, end: x.end + by })
 const films = (x: Item) => isAudio(x) || x.kind === 'video'

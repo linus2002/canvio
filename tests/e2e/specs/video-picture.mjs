@@ -5,7 +5,10 @@ const doc = (page) => page.evaluate(async (s) => (await __mod(s)).useVideo.getSt
 const seek = (page, t) => page.evaluate(async ([s, t]) => { (await __mod(s)).getPlayer().seek(t) }, [S, t])
 /** A point of the preview, once the player has drawn the frame it was asked for. */
 const dot = (page, x, y) => page.evaluate(([x, y]) => { const c = document.querySelector('canvas[aria-label="Video preview"]'); return [...c.getContext('2d').getImageData(Math.round(x * c.width), Math.round(y * c.height), 1, 1).data] }, [x, y])
-const shows = (page, x, y, rgb, what, by = 40) => until(async () => near(await dot(page, x, y), rgb, by), `${what}: ${rgb}`, 12000)
+const shows = (page, x, y, rgb, what, by = 40) => until(async () => near(await dot(page, x, y), rgb, by), `${what}: ${rgb}`, 12000).catch(async (e) => {
+  e.message += `, but ${await dot(page, x, y)}. ${await page.evaluate(async (s) => (await __mod(s)).getPlayer()?.report() ?? 'no player', S)}`
+  throw e
+})
 const pick = async (page, name) => { const d = page.getByRole('dialog'); await d.getByRole('button', { name: new RegExp(name) }).first().click(); await d.getByRole('button', { name: 'Use', exact: true }).click() }
 
 /** A red ball that crosses a green screen in three seconds, while a tone climbs. */
@@ -38,6 +41,9 @@ export default async function ({ page }, step) {
   await step('the preview comes back when the browser drops the film', async () => {
     await page.evaluate(async (s) => { const m = await __mod(s), p = m.getPlayer(); p.media.get(m.useVideo.getState().doc.clips[0].id).src = URL.createObjectURL(new Blob(['not a film'])); p.canvas.getContext('2d').fillRect(0, 0, 9999, 9999) }, S)
     await shows(page, 0.25, 0.5, [208, 32, 48], 'the ball again')
+    // Without an address the browser does not even say that something is wrong.
+    await page.evaluate(async (s) => { const m = await __mod(s), p = m.getPlayer(), el = p.media.get(m.useVideo.getState().doc.clips[0].id); el.removeAttribute('src'); el.load(); p.seek(0.5) }, S)
+    await shows(page, 0.25, 0.5, [208, 32, 48], 'the ball without an address')
   })
 
   await step('a filter changes the picture, and its strength matters', async () => {

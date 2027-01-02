@@ -8,8 +8,9 @@ import { overlayBox, type Box } from './compositor'
 import { colorAt, momentOf, stopPicking, usePick } from './clipTools'
 import { EDGES, Player, RATES, setWatching, usePlayback, useWatching } from './player'
 import { isLocked, stack } from './rows'
-import { commit, preview, setPlayer, useVideo } from './store'
-import { clipsAt, duration, placeClips } from './timeline'
+import { clockOf, commit, preview, setPlayer, useVideo, withPlace } from './store'
+import { clipsAt, duration, overlayClock, placeClips } from './timeline'
+import { clipNow, overlayNow, type Place } from './moves'
 
 export function MuteButton({ player }: { player: Player | null }) {
   const muted = usePlayback((s) => s.muted)
@@ -97,8 +98,8 @@ type Grip = 'move' | 'corner' | 'w' | 'e' | 'n' | 's' | 'rotate'
 
 const showOverlay = (id: string, p: Partial<VideoOverlay>) => { const { doc } = useVideo.getState(); preview({ ...doc, overlays: doc.overlays.map((x) => (x.id === id ? { ...x, ...p } : x)) }) }
 
-function Handle({ o, box, w, h, selected, locked }: { o: VideoOverlay; box: Box; w: number; h: number; selected: boolean; locked: boolean }) {
-  const ratio = box.h / box.w
+function Handle({ o, item, box, w, h, selected, locked }: { /** As it is at the playhead. */ o: VideoOverlay; /** As it is kept. */ item: VideoOverlay; box: Box; w: number; h: number; selected: boolean; locked: boolean }) {
+  const ratio = box.h / box.w, moves = !!item.stops?.length, place = (p: Partial<Place>) => preview(withPlace(useVideo.getState().doc, o.id, p))
   const drag = (grip: Grip) => (e: React.PointerEvent) => {
     useVideo.setState({ selected: { type: 'overlay', id: o.id } })
     if (locked) { e.stopPropagation(); return }
@@ -110,20 +111,23 @@ function Handle({ o, box, w, h, selected, locked }: { o: VideoOverlay; box: Box;
         if (sx) x = 0.5
         if (sy) y = 0.5
         useGuides.setState({ x: sx, y: sy })
-        showOverlay(o.id, { x, y })
+        place({ x, y })
       } else if (grip === 'rotate') {
         const deg = (Math.atan2(at.y - mid.y, at.x - mid.x) * 180) / Math.PI + 90
         const near = Math.round(deg / 45) * 45, angle = Math.abs(deg - near) < 4 ? near : Math.round(deg)
-        showOverlay(o.id, { angle: ((angle + 540) % 360) - 180 })
+        const to = ((angle + 540) % 360) - 180
+        // Something that turned around more than once goes on from there.
+        place({ angle: moves ? to + Math.round(((o.angle ?? 0) - to) / 360) * 360 : to })
       } else if (grip === 'corner') {
         const k = clamp(Math.hypot(at.x - mid.x, at.y - mid.y) / Math.max(1, Math.hypot(from.x - mid.x, from.y - mid.y)), 0.03 / o.width, 3 / o.width)
-        showOverlay(o.id, { width: o.width * k, ...(o.kind === 'text' ? { fontSize: Math.max(8, (o.fontSize ?? 60) * k) } : {}) })
+        if (moves) place({ size: (o.width / item.width) * k })
+        else showOverlay(o.id, { width: o.width * k, ...(o.kind === 'text' ? { fontSize: Math.max(8, (o.fontSize ?? 60) * k) } : {}) })
       } else {
         // Side grips work along the item's own axes, so they feel right when it is turned.
         const a = ((o.angle ?? 0) * Math.PI) / 180, dx = at.x - from.x, dy = at.y - from.y
         const out = { e: dx * Math.cos(a) + dy * Math.sin(a), w: -dx * Math.cos(a) - dy * Math.sin(a), s: dy * Math.cos(a) - dx * Math.sin(a), n: -dy * Math.cos(a) + dx * Math.sin(a) }[grip]
         const wide = o.width * frame.width, tall = wide * ratio
-        if (grip === 'e' || grip === 'w') { const next = Math.max(8, wide + out * 2); showOverlay(o.id, { width: next / frame.width, ...(o.kind === 'shape' ? { ratio: tall / next } : {}) }) }
+        if (grip === 'e' || grip === 'w') { const next = Math.max(8, wide + out * 2); showOverlay(o.id, { width: (item.width * next) / wide, ...(o.kind === 'shape' ? { ratio: tall / next } : {}) }) }
         else showOverlay(o.id, { ratio: Math.max(4, tall + out * 2) / wide })
       }
     })
@@ -146,18 +150,20 @@ function Handle({ o, box, w, h, selected, locked }: { o: VideoOverlay; box: Box;
 
 /** The selected main clip can be pulled around inside its frame, and scaled from a corner. */
 function ClipGrip({ clip }: { clip: VideoClip }) {
-  const show = (p: Partial<VideoClip>) => { const { doc } = useVideo.getState(); preview({ ...doc, clips: doc.clips.map((x) => (x.id === clip.id ? { ...x, ...p } : x)) }) }
+  const show = (p: Partial<VideoClip>) => { const { doc } = useVideo.getState(); preview({ ...doc, clips: doc.clips.map((x) => (x.id === clip.id ? { ...x, ...p } : x)) }) }, place = (p: Partial<Place>) => preview(withPlace(useVideo.getState().doc, clip.id, p))
+  const now = clipNow(clip, clockOf(useVideo.getState().doc, clip)), moves = !!clip.stops?.length
   const pan = (e: React.PointerEvent) => follow(e, (at, from, f) => {
-    let x = (clip.offsetX ?? 0) + (at.x - from.x) / f.width, y = (clip.offsetY ?? 0) + (at.y - from.y) / f.height
+    let x = (now.offsetX ?? 0) + (at.x - from.x) / f.width, y = (now.offsetY ?? 0) + (at.y - from.y) / f.height
     const sx = Math.abs(x) < SNAP, sy = Math.abs(y) < SNAP
     if (sx) x = 0
     if (sy) y = 0
     useGuides.setState({ x: sx, y: sy })
-    show({ offsetX: clamp(x, -1, 1), offsetY: clamp(y, -1, 1) })
+    place({ x: clamp(x, -1, 1), y: clamp(y, -1, 1) })
   })
   const zoom = (e: React.PointerEvent) => follow(e, (at, from, f) => {
     const far = (p: Point) => Math.max(20, Math.hypot(p.x - f.width / 2, p.y - f.height / 2))
-    show({ zoom: clamp(((clip.zoom ?? 1) * far(at)) / far(from), 0.1, 5) })
+    const k = far(at) / far(from)
+    if (moves) place({ size: clamp(((now.zoom ?? 1) / (clip.zoom ?? 1)) * k, 0.1, 5) }); else show({ zoom: clamp((clip.zoom ?? 1) * k, 0.1, 5) })
   })
   return (
     <div data-clip-grip onPointerDown={pan} className="absolute inset-0 cursor-move touch-none outline-2 -outline-offset-2 outline-brand">
@@ -179,7 +185,7 @@ function Handles({ player }: { player: Player }) {
   return (
     <div data-frame className="absolute inset-0">
       {clip && clip.kind !== 'color' && <ClipGrip clip={clip} />}
-      {items.map((o) => <Handle key={o.id} o={o} w={w} h={h} box={overlayBox(ctx, o, w, h, player.picture(o), t)} selected={selected?.id === o.id} locked={isLocked(doc, o)} />)}
+      {items.map((item) => [item, overlayNow(item, overlayClock(item, t))] as const).map(([item, o]) => <Handle key={o.id} o={o} item={item} w={w} h={h} box={overlayBox(ctx, o, w, h, player.picture(o), t)} selected={selected?.id === o.id} locked={isLocked(doc, o)} />)}
       {guides.x && <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-danger" />}
       {guides.y && <span className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-danger" />}
     </div>

@@ -5,6 +5,7 @@ import { clamp } from '@/utils'
 import { Compositor, stillKey, type FrameSource, type Picture, type Stills } from './compositor'
 import { loadStills } from './stills'
 import { useLevels, wantLevels } from './levels'
+import { speedAt } from './ramp'
 import { audioEnd, audioSource, duration, needLevels, overlaySource, placeClips, sounds, sourceTime, type PlacedClip } from './timeline'
 
 /** The playhead lives outside the document store, so playback does not re-render the editor. */
@@ -20,7 +21,18 @@ export const useWatching = create<Watching>(remembered)
 export function setWatching(p: Partial<Watching>): void { useWatching.setState(p); try { const { loop, edge } = useWatching.getState(); localStorage.setItem(WATCH, JSON.stringify({ loop, edge })) } catch { /* Private windows may refuse. */ } }
 
 /** One item that needs a media element, and when. */
-interface Cue { id: string; assetId: string; tag: 'video' | 'audio'; start: number; end: number; speed: number; source: (t: number) => number; gain: (t: number) => number }
+interface Cue { id: string; assetId: string; tag: 'video' | 'audio'; start: number; end: number; speed: (t: number) => number; source: (t: number) => number; gain: (t: number) => number }
+
+let probe: CanvasRenderingContext2D | null = null
+/** Whether a film really gives a picture. A browser can say it has one and then draw nothing. */
+function gives(el: HTMLVideoElement): boolean {
+  if (el.readyState < 2 || !el.videoWidth) return false
+  probe ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
+  if (!probe) return true
+  probe.clearRect(0, 0, 1, 1)
+  probe.drawImage(el, 0, 0, 1, 1)
+  return probe.getImageData(0, 0, 1, 1).data[3] > 0
+}
 
 /** Seconds before an item starts that its file is opened, and how long it stays open afterwards. */
 const AHEAD = 2, BEHIND = 6
@@ -66,9 +78,9 @@ export class Player {
     const gains = new Map(sounds(doc, this.placed, need.length ? useLevels.getState().map : undefined).map((s) => [s.id, s.gain]))
     const gain = (id: string) => gains.get(id) ?? (() => 0)
     this.cues = [
-      ...this.placed.filter((p) => p.clip.kind === 'video' && p.clip.assetId).map((p): Cue => ({ id: p.clip.id, assetId: p.clip.assetId!, tag: 'video', start: p.start, end: p.end, speed: p.clip.speed ?? 1, source: (t) => sourceTime(p, t), gain: gain(p.clip.id) })),
-      ...doc.overlays.filter((o) => o.kind === 'video' && o.assetId).map((o): Cue => ({ id: o.id, assetId: o.assetId!, tag: 'video', start: o.start, end: o.end, speed: o.speed ?? 1, source: (t) => overlaySource(o, t), gain: gain(o.id) })),
-      ...doc.audio.map((a): Cue => ({ id: a.id, assetId: a.assetId, tag: 'audio', start: a.start, end: audioEnd(a), speed: a.speed ?? 1, source: (t) => audioSource(a, t), gain: gain(a.id) })),
+      ...this.placed.filter((p) => p.clip.kind === 'video' && p.clip.assetId).map((p): Cue => ({ id: p.clip.id, assetId: p.clip.assetId!, tag: 'video', start: p.start, end: p.end, speed: (t) => speedAt(p.clip, sourceTime(p, t)), source: (t) => sourceTime(p, t), gain: gain(p.clip.id) })),
+      ...doc.overlays.filter((o) => o.kind === 'video' && o.assetId).map((o): Cue => ({ id: o.id, assetId: o.assetId!, tag: 'video', start: o.start, end: o.end, speed: (t) => speedAt(o, overlaySource(o, t)), source: (t) => overlaySource(o, t), gain: gain(o.id) })),
+      ...doc.audio.map((a): Cue => ({ id: a.id, assetId: a.assetId, tag: 'audio', start: a.start, end: audioEnd(a), speed: (t) => speedAt(a, audioSource(a, t)), source: (t) => audioSource(a, t), gain: gain(a.id) })),
     ]
     const known = new Map(this.cues.map((c) => [c.id, c.assetId]))
     for (const id of [...this.media.keys()]) if (known.get(id) !== this.files.get(id)) this.close(id)
@@ -85,11 +97,13 @@ export class Player {
     // Speeding a clip up also raises its pitch, exactly as the export does.
     el.preservesPitch = false
     if (el instanceof HTMLVideoElement) el.playsInline = true
+    let tries = 0
     const redraw = () => {
-      if (usePlayback.getState().playing) return
+      if (usePlayback.getState().playing || this.media.get(c.id) !== el) return
       this.draw()
       // A browser can say it has arrived just before it has the picture, and says nothing once it does.
-      if (el.readyState < 2 && !el.seeking && !el.error && this.media.get(c.id) === el) setTimeout(redraw, 30)
+      if (!(el instanceof HTMLVideoElement) || el.seeking || el.error) return
+      if (gives(el)) { tries = 0; this.again.delete(c.assetId) } else if (tries++ < 100) setTimeout(redraw, 30)
     }
     el.addEventListener('error', () => { if (el.error && this.media.get(c.id) === el) setTimeout(() => this.reopen(c.id, el), 200) })
     el.addEventListener('canplay', redraw)
@@ -97,7 +111,7 @@ export class Player {
     el.addEventListener('loadeddata', () => { this.sync(); redraw() })
     this.media.set(c.id, el)
     this.files.set(c.id, c.assetId)
-    void assetUrl(c.assetId).then((url) => { if (url && !this.dead && this.media.get(c.id) === el) el.src = url })
+    void assetUrl(c.assetId).then((url) => { if (url && !this.dead && this.media.get(c.id) === el) el.src = url }).catch(() => undefined)
     return el
   }
   /** A browser can drop a film or get stuck on it, for example when the graphics card is busy. Opening it again helps, but not for ever. */
@@ -113,7 +127,7 @@ export class Player {
   private look = (): void => {
     const t = this.shown
     if (this.dead || usePlayback.getState().playing) return
-    for (const c of this.cues) { const el = this.media.get(c.id); if (c.tag === 'video' && el?.src && t >= c.start && t < c.end && el.readyState < 2) this.reopen(c.id, el) }
+    for (const c of this.cues) { const el = this.media.get(c.id); if (c.tag === 'video' && el && t >= c.start && t < c.end && !gives(el as HTMLVideoElement)) this.reopen(c.id, el) }
   }
   private close(id: string): void {
     const el = this.media.get(id)
@@ -133,6 +147,8 @@ export class Player {
     const el = this.media.get(id) as HTMLVideoElement | undefined
     return el && el.readyState >= 2 && el.videoWidth ? { source: el, width: el.videoWidth, height: el.videoHeight } : null
   }
+  /** What the browser says about every open film, to find out why one is not seen. */
+  report(): string { return [...this.media].map(([id, el]) => `${id}: ready ${el.readyState}, network ${el.networkState}, at ${el.currentTime}${el.seeking ? ', seeking' : ''}${el.src ? '' : ', no address'}${el.error ? `, ${el.error.message}` : ''}${el instanceof HTMLVideoElement && !gives(el) ? ', no picture' : ''}, opened again ${this.again.get(this.files.get(id)!) ?? 0}`).join('; ') || 'nothing is open' }
   picture(o: VideoOverlay): Picture | null { return o.kind === 'video' ? this.frames(o.id, 0) : this.stills.get(stillKey(o)) ?? null }
 
   /** Past the last frame, keep showing it instead of an empty background. */
@@ -160,7 +176,7 @@ export class Player {
       // Only files near the playhead stay open, so a long video does not hold hundreds of decoders.
       if (!on && (t < c.start - AHEAD || t > c.end + BEHIND)) { if (el) this.close(c.id); continue }
       el ??= this.open(c)
-      const speed = clamp(c.speed * this.rate, 0.0625, 16)
+      const speed = clamp(c.speed(clamp(t, c.start, c.end)) * this.rate, 0.0625, 16)
       if (el.playbackRate !== speed) { el.defaultPlaybackRate = speed; el.playbackRate = speed }
       if (!on) {
         if (!el.paused) el.pause()

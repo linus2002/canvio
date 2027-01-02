@@ -1,4 +1,5 @@
 import type { TrackKind, VideoAudio, VideoClip, VideoDoc, VideoOverlay, VideoTrack } from '@/types'
+import { sourceAfter } from './ramp'
 import { uid } from '@/utils'
 import { MIN_LENGTH, audioEnd, clipLength, lanes, type Room } from './timeline'
 
@@ -123,24 +124,24 @@ export function stack(doc: VideoDoc): VideoOverlay[] {
 /* The main track holds whole-frame clips; anything on another track is placed freely. These turn one into the other. */
 
 /** What moves along with an item because it is about the picture itself. */
-const lookOf = (x: VideoClip | VideoOverlay) => Object.fromEntries((['adjust', 'look', 'lookAmount', 'key', 'round', 'edge', 'shade'] as const).filter((k) => x[k] !== undefined).map((k) => [k, x[k]])) as Pick<VideoClip, 'adjust' | 'look' | 'lookAmount' | 'key' | 'round' | 'edge' | 'shade'>
+const lookOf = (x: VideoClip | VideoOverlay) => Object.fromEntries((['adjust', 'look', 'lookAmount', 'key', 'round', 'edge', 'shade', 'mask'] as const).filter((k) => x[k] !== undefined).map((k) => [k, x[k]])) as Pick<VideoClip, 'adjust' | 'look' | 'lookAmount' | 'key' | 'round' | 'edge' | 'shade'>
 
 export function clipToOverlay(c: VideoClip, start: number, frame: number): VideoOverlay {
   const base = { id: c.id, start, end: start + clipLength(c), x: 0.5, y: 0.5, opacity: 1, effect: 'none' as const, fadeIn: c.fadeIn, fadeOut: c.fadeOut, name: c.name }
   if (c.kind === 'color') return { ...base, kind: 'shape', shape: 'square', color: c.color, width: 1, ratio: frame }
   return {
     ...base, kind: c.kind, assetId: c.assetId, width: 0.6, crop: c.crop, angle: c.angle, flipX: c.flipX, ...lookOf(c),
-    ...(c.kind === 'video' ? { in: c.in, sourceDuration: c.sourceDuration, speed: c.speed, volume: c.volume, line: c.line, muted: c.muted, reversed: c.reversed } : {}),
+    ...(c.kind === 'video' ? { in: c.in, sourceDuration: c.sourceDuration, speed: c.speed, ramp: c.ramp, volume: c.volume, line: c.line, muted: c.muted, reversed: c.reversed } : {}),
   }
 }
 export const canBeClip = (o: VideoOverlay): boolean => (o.kind === 'video' || o.kind === 'image') && !o.art
 export function overlayToClip(o: VideoOverlay): VideoClip | null {
   if (!canBeClip(o)) return null
   const len = Math.max(MIN_LENGTH, o.end - o.start), film = o.kind === 'video', from = film ? o.in ?? 0 : 0
-  const out = from + len * (film ? o.speed ?? 1 : 1)
+  const out = film ? sourceAfter(o, from, len) : from + len
   return {
     id: o.id, kind: film ? 'video' : 'image', assetId: o.assetId, name: o.name ?? (film ? 'Video' : 'Image'), in: from, out, sourceDuration: film ? o.sourceDuration ?? out : len,
     volume: film ? o.volume ?? 1 : 0, fit: 'cover', transition: { kind: 'none', duration: 0.6 }, crop: o.crop, angle: o.angle, flipX: o.flipX, fadeIn: o.fadeIn, fadeOut: o.fadeOut, ...lookOf(o),
-    ...(film ? { speed: o.speed, line: o.line, muted: o.muted, reversed: o.reversed } : {}),
+    ...(film ? { speed: o.speed, ramp: o.ramp, line: o.line, muted: o.muted, reversed: o.reversed } : {}),
   }
 }

@@ -6,16 +6,21 @@ import { addAssets, emptyVideo, useLibrary } from '@/stores/library'
 import { toast } from '@/stores/ui'
 import type { Asset, VideoAudio, VideoClip, VideoOverlay } from '@/types'
 import { canvasToBlob, downloadBlob, errorMessage, safeFileName, uid } from '@/utils'
-import { Compositor, type Picture } from './compositor'
+import { Compositor, overlayBox, type Picture } from './compositor'
+import { levelsOf } from './levels'
+import { offsetBetween } from './lineUp'
+import { LEVEL_RATE } from './loudness'
 import { pageReader, pictureAt } from './exportVideo'
 import { colorAround, edgeColor } from './keying'
 import { clipFrom } from './make'
 import { runJob } from './mediaJobs'
+import { clipNow, overlayNow, rebase } from './moves'
+import { playedFor, sourceAfter } from './ramp'
 import { usePlayback } from './player'
 import { insertPart } from './ripple'
 import { clipToOverlay, settle } from './rows'
 import { addSound, blocked, change, getPlayer, itemOf, undo, useVideo } from './store'
-import { MIN_LENGTH, clipLength, duration, overlaySource, placeClips, sourceTime } from './timeline'
+import { MIN_LENGTH, audioEnd, audioLength, clipLength, duration, overlaySource, placeClips, sourceTime } from './timeline'
 
 /* Tools that need the file behind a clip, not just its place on the timeline. */
 
@@ -25,7 +30,7 @@ const now = () => usePlayback.getState().time
 const isClip = (x: Film): x is VideoClip => 'fit' in x
 const find = (id: string): Film | undefined => get().doc.clips.find((c) => c.id === id) ?? get().doc.overlays.find((o) => o.id === id)
 /** The stretch of its file that an item plays. */
-export const spanOf = (x: Film): { from: number; to: number } => isClip(x) ? { from: x.in, to: x.out } : { from: x.in ?? 0, to: (x.in ?? 0) + (x.end - x.start) * (x.speed ?? 1) }
+export const spanOf = (x: Film): { from: number; to: number } => isClip(x) ? { from: x.in, to: x.out } : { from: x.in ?? 0, to: overlaySource(x, x.end) }
 /** The moment of the timeline where an item is on screen: the playhead when it is there, or else its middle. */
 export function momentOf(x: Film): number {
   const p = isClip(x) ? placeClips(get().doc.clips).find((q) => q.clip.id === x.id)! : x, t = now()
@@ -56,12 +61,15 @@ const made = new Map<string, string>()
 /** The same stretch in the other direction. In a copy, time runs from the end of the original to its start. */
 export const turned = (at: { from: number; to: number }, r: { in: number; out: number }): { in: number; out: number } => ({ in: Math.max(0, r.out - at.to), out: r.out - at.from })
 
+/** How something gets to a place belongs to the way there, so it changes hands when the way is turned around. */
+const turnPoints = <T extends { at: number; ease?: string }>(l: T[] | undefined, by: number): T[] | undefined => l?.map((p, i) => ({ ...p, at: by - p.at, ...(l.some((q) => q.ease) ? { ease: l[i + 1]?.ease } : {}) })).reverse()
+export const backwards = (x: Film, by: number) => ({ line: turnPoints(x.line, by), ramp: turnPoints(x.ramp, by), stops: turnPoints(x.stops, by) })
+
 export async function reverseItem(id: string): Promise<void> {
   const x = find(id)
   if (!x?.assetId || x.kind !== 'video' || blocked()) return
-  // In the copy the volume line runs the other way too.
-  const at = spanOf(x), set = (assetId: string, from: number, to: number, sourceDuration: number, reversed: VideoClip['reversed']) => put(id, { assetId, in: from, sourceDuration, reversed, line: flip((reversed ?? x.reversed)!.out), ...(isClip(x) ? { out: to } : {}) })
-  const flip = (by: number) => x.line?.map((p) => ({ at: by - p.at, v: p.v })).reverse()
+  // In the copy everything that goes by its moments runs the other way too.
+  const at = spanOf(x), set = (assetId: string, from: number, to: number, sourceDuration: number, reversed: VideoClip['reversed']) => put(id, { assetId, in: from, sourceDuration, reversed, ...backwards(x, (reversed ?? x.reversed)!.out), ...(isClip(x) ? { out: to } : {}) })
   if (x.reversed) { const r = x.reversed, back = turned(at, r); set(r.assetId, back.in, back.out, r.sourceDuration, undefined); return }
   const was = { assetId: x.assetId, in: at.from, out: at.to, sourceDuration: x.sourceDuration ?? at.to }, key = `${was.assetId} ${at.from.toFixed(3)} ${at.to.toFixed(3)}`, project = get().id
   const known = useLibrary.getState().assets.find((a) => a.id === made.get(key) && !a.trashedAt)
@@ -97,7 +105,7 @@ export async function detachSound(id: string): Promise<void> {
   if (!(await hasSound(a.blob))) { toast('This video has no sound'); return }
   const { doc } = get(), y = find(id)
   if (!y || y.assetId !== x.assetId) return
-  const at = spanOf(y), item: VideoAudio = { id: uid(), assetId: a.id, name: `Sound of ${y.name ?? a.name}`, start: isClip(y) ? placeClips(doc.clips).find((p) => p.clip.id === id)!.start : y.start, in: at.from, out: at.to, sourceDuration: y.sourceDuration ?? at.to, volume: y.volume || 1, line: y.line, speed: y.speed, fadeIn: y.fadeIn, fadeOut: y.fadeOut }
+  const at = spanOf(y), item: VideoAudio = { id: uid(), assetId: a.id, name: `Sound of ${y.name ?? a.name}`, start: isClip(y) ? placeClips(doc.clips).find((p) => p.clip.id === id)!.start : y.start, in: at.from, out: at.to, sourceDuration: y.sourceDuration ?? at.to, volume: y.volume || 1, line: y.line, speed: y.speed, ramp: y.ramp, fadeIn: y.fadeIn, fadeOut: y.fadeOut }
   const silent = <T extends { id: string }>(l: T[]) => l.map((o) => (o.id === id ? { ...o, muted: true } : o))
   change(settle({ ...doc, clips: silent(doc.clips), overlays: silent(doc.overlays), audio: [...doc.audio, item] }, item.id), { type: 'audio', id: item.id })
   toast('The sound has its own row now. The clip itself is muted.', undefined, { label: 'Undo', run: undo })
@@ -107,6 +115,53 @@ export async function addSoundOf(a: Asset): Promise<void> {
   const file = a.type === 'video' ? await getAsset(a.id) : undefined
   if (file && !(await hasSound(file.blob))) toast(`${a.name} has no sound`)
   else addSound(a)
+}
+
+/** Moves a second recording of the same moment, such as another camera or a separate microphone, to where both sound the same. */
+export async function lineUp(id: string): Promise<void> {
+  const { doc } = get(), x = doc.overlays.find((o) => o.id === id) ?? doc.audio.find((a) => a.id === id)
+  if (!x?.assetId || blocked()) return
+  const plain = (y: { speed?: number; ramp?: unknown[] }) => (y.speed ?? 1) === 1 && !y.ramp?.length
+  const end = 'kind' in x ? x.end : audioEnd(x), others = [
+    ...placeClips(doc.clips).filter((p) => p.clip.kind === 'video').map((p) => ({ assetId: p.clip.assetId!, name: p.clip.name, start: p.start, end: p.end, in: p.clip.in, plain: plain(p.clip), main: 1 })),
+    ...doc.overlays.filter((o) => o.kind === 'video').map((o) => ({ assetId: o.assetId!, name: o.name ?? 'the video', start: o.start, end: o.end, in: o.in ?? 0, plain: plain(o), main: 0, id: o.id })),
+    ...doc.audio.map((a) => ({ assetId: a.assetId, name: a.name, start: a.start, end: audioEnd(a), in: a.in, plain: plain(a), main: 0, id: a.id })),
+  ].filter((o) => !('id' in o && o.id === id) && o.assetId !== x.assetId && o.plain)
+  // The main track comes first, and then whatever it has the most time in common with.
+  const near = (o: { start: number; end: number }) => Math.min(o.end, end) - Math.max(o.start, x.start), to = others.sort((a, b) => b.main - a.main || near(b) - near(a))[0]
+  if (!plain(x)) { toast('Set its speed to Normal first'); return }
+  if (!to) { toast('There is nothing else with sound to line it up with. Clips at another speed do not count.'); return }
+  await slow(`Listening to ${x.name ?? 'the recording'} and ${to.name}`, async (tell, signal) => {
+    const a = await levelsOf(to.assetId)
+    tell(0.4)
+    const b = await levelsOf(x.assetId!)
+    if (signal.aborted) throw new ExportCancelled()
+    if (!a || !b) { toast(`${a ? x.name ?? 'This recording' : to.name} has no sound to compare`); return }
+    tell(0.7)
+    await new Promise((r) => setTimeout(r, 30))
+    // Ten minutes are plenty to recognise a moment, and keep this quick.
+    const first = Math.floor(to.in * LEVEL_RATE), most = 600 * LEVEL_RATE, by = offsetBetween(a.subarray(first, Math.min(first + most, Math.ceil((to.in + to.end - to.start) * LEVEL_RATE))), b.subarray(0, most))
+    if (by === null) { toast(`These two do not clearly sound alike, so nothing was moved`); return }
+    const { doc: latest } = get(), y = latest.overlays.find((o) => o.id === id) ?? latest.audio.find((o) => o.id === id)
+    if (!y) return
+    const start = to.start + by + (y.in ?? 0), early = Math.max(0, -start), at = { start: start + early, in: (y.in ?? 0) + early }
+    if (('kind' in y ? y.end - y.start : audioLength(y)) - early < MIN_LENGTH) { toast('It belongs before the start of the video, so it cannot be lined up'); return }
+    const next = { ...latest, overlays: latest.overlays.map((o) => (o.id === id ? { ...o, ...at, end: at.start + o.end - o.start - early } : o)), audio: latest.audio.map((o) => (o.id === id ? { ...o, ...at } : o)) }
+    change(settle(next, id))
+    toast(`Lined up with ${to.name}`, 'success', { label: 'Undo', run: undo })
+  })
+}
+
+/* Picture in picture */
+
+export type Spot = 'nw' | 'ne' | 'sw' | 'se' | 'all'
+/** Puts a picture in a corner, a third as wide as the video, or makes it cover everything. */
+export function putInPlace(id: string, spot: Spot): void {
+  const { doc } = get(), o = doc.overlays.find((x) => x.id === id), p = getPlayer()
+  if (!o || !p || blocked()) return
+  const { width: w, height: h } = p.canvas, b = overlayBox(p.canvas.getContext('2d')!, o, w, h, p.picture(o)), tall = b.h / b.w, edge = 0.04 * Math.min(w, h)
+  const wide = spot === 'all' ? Math.max(w, h / tall) : Math.min(w * 0.34, (h * 0.45) / tall), side = (near: boolean, all: number, own: number) => (near ? edge + own / 2 : all - edge - own / 2) / all
+  put(id, { width: wide / w, angle: 0, ...(spot === 'all' ? { x: 0.5, y: 0.5 } : { x: side(spot[1] === 'w', w, wide), y: side(spot[0] === 'n', h, wide * tall) }) })
 }
 
 /* Single frames */
@@ -138,12 +193,12 @@ export async function freezeFrame(): Promise<void> {
     addAssets([a])
     const { doc: latest } = get(), y = find(x.id)
     if (get().id !== project || !y) return
-    const quiet = { fadeIn: undefined, fadeOut: undefined, reversed: undefined, speed: undefined, muted: undefined }
+    const quiet = { fadeIn: undefined, fadeOut: undefined, reversed: undefined, speed: undefined, ramp: undefined, stops: undefined, muted: undefined }
     if (isClip(y)) {
-      const still: VideoClip = { ...y, ...quiet, id: uid(), kind: 'image', assetId: a.id, name: a.name, in: 0, out: HOLD, sourceDuration: HOLD, volume: 0, transition: { kind: 'none', duration: 0.6 }, slide: undefined }
+      const still: VideoClip = { ...clipNow(y, sourceNow(y, t)), ...quiet, id: uid(), kind: 'image', assetId: a.id, name: a.name, in: 0, out: HOLD, sourceDuration: HOLD, volume: 0, transition: { kind: 'none', duration: 0.6 }, slide: undefined }
       change(insertPart(latest, { ...emptyVideo(), clips: [still] }, t), { type: 'clip', id: still.id })
     } else {
-      const still: VideoOverlay = { ...y, ...quiet, id: uid(), kind: 'image', assetId: a.id, name: a.name, start: t, end: t + HOLD, in: undefined, sourceDuration: undefined, volume: undefined, effect: 'none', exit: undefined }
+      const still: VideoOverlay = { ...overlayNow(y, overlaySource(y, t)), ...quiet, id: uid(), kind: 'image', assetId: a.id, name: a.name, start: t, end: t + HOLD, in: undefined, sourceDuration: undefined, volume: undefined, effect: 'none', exit: undefined }
       const first = { ...y, end: t, exit: undefined, fadeOut: undefined }, rest: VideoOverlay = { ...y, id: uid(), start: t + HOLD, end: y.end + HOLD, in: overlaySource(y, t), effect: 'none', fadeIn: undefined }
       const parts = [...(t - y.start >= MIN_LENGTH ? [first] : []), still, ...(y.end - t >= MIN_LENGTH ? [rest] : [])]
       change(parts.reduce((d, p) => settle(d, p.id), { ...latest, overlays: latest.overlays.flatMap((o) => (o.id === y.id ? parts : [o])) }), { type: 'overlay', id: still.id })
@@ -177,13 +232,16 @@ export async function keepFrame(where: 'library' | 'download'): Promise<Asset | 
 export function replaceMedia(id: string, a: Asset): void {
   const { doc } = get(), sound = doc.audio.find((x) => x.id === id)
   if (blocked()) return
-  if (sound) { const long = a.duration ?? 1; change({ ...doc, audio: doc.audio.map((x) => (x.id === id ? { ...x, assetId: a.id, name: a.name, in: 0, out: Math.min(sound.out - sound.in, long), sourceDuration: long, line: undefined } : x)) }); return }
+  if (sound) { const long = a.duration ?? 1; change({ ...doc, audio: doc.audio.map((x) => (x.id === id ? { ...x, assetId: a.id, name: a.name, in: 0, out: Math.min(sound.out - sound.in, long), sourceDuration: long, line: undefined, ramp: rebase(sound.ramp, sound.in) } : x)) }); return }
   const x = find(id), fresh = clipFrom(a)
   if (!x || !fresh) return
-  const film = fresh.kind === 'video', speed = film ? x.speed ?? 1 : 1, had = isClip(x) ? clipLength(x) : x.end - x.start, long = film ? fresh.sourceDuration : Infinity, use = Math.min(had * speed, long)
-  const same = { kind: fresh.kind as 'video' | 'image', assetId: a.id, name: a.name, in: 0, sourceDuration: film ? long : had, reversed: undefined, crop: undefined, line: undefined, speed: film ? x.speed : undefined, volume: film ? x.volume || 1 : 0 }
-  put(id, isClip(x) ? { ...same, out: use } : { ...same, end: x.start + use / speed, ...(a.width && a.height ? { ratio: a.height / a.width } : {}) })
-  if (film && use < had * speed - 0.05) toast(`${a.name} is shorter, so this part now lasts ${(use / speed).toFixed(1)} seconds`)
+  const film = fresh.kind === 'video', was = spanOf(x), pace = film ? { speed: x.speed, ramp: rebase(x.ramp, was.from) } : {}, had = isClip(x) ? clipLength(x) : x.end - x.start, long = film ? fresh.sourceDuration : Infinity, use = Math.min(sourceAfter(pace, 0, had), long)
+  // A film counts moments of its file, a picture counts seconds on screen.
+  const stops = x.kind === 'video' ? rebase(x.stops, was.from, film ? 1 : had / Math.max(0.01, was.to - was.from)) : x.stops
+  const same = { kind: fresh.kind as 'video' | 'image', assetId: a.id, name: a.name, in: 0, sourceDuration: film ? long : had, reversed: undefined, crop: undefined, line: undefined, speed: undefined, ramp: undefined, ...pace, stops, volume: film ? x.volume || 1 : 0 }
+  put(id, isClip(x) ? { ...same, out: use } : { ...same, end: x.start + playedFor(pace, 0, use), ...(a.width && a.height ? { ratio: a.height / a.width } : {}) })
+  const now = playedFor(pace, 0, use)
+  if (film && now < had - 0.05) toast(`${a.name} is shorter, so this part now lasts ${now.toFixed(1)} seconds`)
 }
 
 /** Lifts a clip to a track on top, where it looks the same, and puts something else in its place on the main track. */
@@ -193,7 +251,7 @@ export function putBehind(id: string, a: Asset): void {
   const c = p.clip, source = useLibrary.getState().assets.find((x) => x.id === c.assetId), crop = { left: 0, top: 0, right: 0, bottom: 0, ...c.crop }
   const sw = (source?.width ?? width) * (1 - crop.left - crop.right), sh = (source?.height ?? height) * (1 - crop.top - crop.bottom)
   const k = (c.fit === 'cover' ? Math.max : Math.min)(width / sw, height / sh) * (c.zoom ?? 1), long = clipLength(c)
-  const front: VideoOverlay = { ...clipToOverlay(c, p.start, height / width), width: (sw * k) / width, x: 0.5 + (c.offsetX ?? 0), y: 0.5 + (c.offsetY ?? 0) }
+  const front: VideoOverlay = { ...clipToOverlay(c, p.start, height / width), width: (sw * k) / width, x: 0.5 + (c.offsetX ?? 0), y: 0.5 + (c.offsetY ?? 0), stops: c.stops?.map((s) => ({ ...s, x: 0.5 + s.x, y: 0.5 + s.y })) }
   // A short film behind a long clip plays again until the end.
   const back: VideoClip[] = [], one = fresh.kind === 'video' ? Math.max(MIN_LENGTH, fresh.sourceDuration) : long
   for (let left = long; left > 0.01; left -= one) {

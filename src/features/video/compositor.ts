@@ -1,8 +1,10 @@
 import { shapePath } from '@/editor/elements/shapes'
 import { drawTransition, exitPose, loopPose, poseAt, type Pose } from '@/features/animation/engine'
-import type { VideoDoc, VideoFrame, VideoOverlay } from '@/types'
+import type { VideoDoc, VideoFrame, VideoMask, VideoOverlay } from '@/types'
 import { clamp } from '@/utils'
-import { clipsAt, fadeAt, overlaySource, sourceTime, type PlacedClip } from './timeline'
+import { cutMask } from './mask'
+import { clipNow, overlayNow } from './moves'
+import { clipClock, clipsAt, fadeAt, overlayClock, overlaySource, sourceTime, type PlacedClip } from './timeline'
 import { pictureNow } from './moving'
 import { stack } from './rows'
 import { blurred, graded, isGraded } from './grade'
@@ -166,8 +168,26 @@ function drawText(ctx: Context, o: VideoOverlay, b: Box, unit: number, local: nu
 /** The same soft shadow for everything that can have one. */
 const cast = (ctx: Context, strength: number, unit: number) => { ctx.shadowColor = `rgba(0, 0, 0, ${clamp(strength, 0, 1)})`; ctx.shadowBlur = 40 * unit; ctx.shadowOffsetY = 12 * unit }
 
+/** Where a picture is cut out before it is put in its place. One is enough, because they are drawn one after the other. */
+let bench: Surface | null = null, stencil: Surface | null = null
+/** More than this is never seen, even when a clip is zoomed in a lot. */
+const BENCH = 4096
+function masked(pic: Picture, c: Box, w: number, h: number, m: VideoMask): { pic: Picture; c: Box } {
+  const k = Math.min(1, BENCH / Math.max(w, h)), bw = Math.max(1, Math.round(w * k)), bh = Math.max(1, Math.round(h * k))
+  bench ??= surface(bw, bh)
+  // Setting the size also wipes it.
+  bench.width = bw; bench.height = bh
+  const ctx = context(bench)
+  ctx.drawImage(pic.source, c.x, c.y, c.w, c.h, 0, 0, bw, bh)
+  stencil ??= surface(1, 1)
+  if (m.soft) { stencil.width = bw; stencil.height = bh }
+  cutMask(ctx, context(stencil), m, bw, bh)
+  return { pic: { source: bench, width: bw, height: bh }, c: { x: 0, y: 0, w: bw, h: bh } }
+}
+
 /** A picture around the middle, with its corners, border and shadow. `unit` keeps them the same at any resolution. */
-function drawFramed(ctx: Context, pic: Picture, c: Box, w: number, h: number, f: VideoFrame, unit: number, cut = false): void {
+function drawFramed(ctx: Context, pic: Picture, c: Box, w: number, h: number, f: VideoFrame & { mask?: VideoMask }, unit: number, cut = false): void {
+  if (f.mask) { ({ pic, c } = masked(pic, c, w, h, f.mask)); cut = true }
   const x = -w / 2, y = -h / 2, r = clamp(f.round ?? 0, 0, 0.5) * Math.min(w, h)
   const outline = (grow = 0) => { ctx.beginPath(); ctx.roundRect(x - grow, y - grow, w + grow * 2, h + grow * 2, r ? r + grow : 0) }
   const edge = f.edge?.width ? f.edge.width * unit : 0
@@ -190,8 +210,8 @@ function drawFramed(ctx: Context, pic: Picture, c: Box, w: number, h: number, f:
   ctx.restore()
 }
 
-function drawOverlay(ctx: Context, o: VideoOverlay, t: number, w: number, h: number, pic: Picture | null | undefined): void {
-  const b = overlayBox(ctx, o, w, h, pic, t), pose = poseOf(o, t)
+function drawOverlay(ctx: Context, item: VideoOverlay, t: number, w: number, h: number, pic: Picture | null | undefined): void {
+  const o = overlayNow(item, overlayClock(item, t)), b = overlayBox(ctx, o, w, h, pic, t), pose = poseOf(o, t)
   ctx.save()
   ctx.globalAlpha = clamp(o.opacity * pose.opacity * fadeAt(o, t - o.start, o.end - o.start), 0, 1)
   ctx.translate(b.x + b.w / 2 + pose.dx * h, b.y + b.h / 2 + pose.dy * h)
@@ -219,7 +239,7 @@ export class Compositor {
 
   private clip(target: Surface, w: number, h: number, p: PlacedClip, t: number, bg: string, frames: FrameSource, stills: Stills): Surface {
     if (target.width !== w || target.height !== h) { target.width = w; target.height = h }
-    const ctx = context(target), c = p.clip
+    const ctx = context(target), c = clipNow(p.clip, clipClock(p, t))
     ctx.save()
     ctx.fillStyle = bg
     ctx.fillRect(0, 0, w, h)
@@ -237,6 +257,7 @@ export class Compositor {
       }
       const sw = Math.min(from.w, w / k), sh = Math.min(from.h, h / k)
       const now = isGraded(c) ? graded(pic, c, Math.min(pic.width, pic.width * k), Math.min(pic.height, pic.height * k), t, { x: (from.x + (from.w - sw) / 2) / pic.width, y: (from.y + (from.h - sh) / 2) / pic.height, w: sw / pic.width, h: sh / pic.height }) : pic
+      ctx.globalAlpha *= c.opacity ?? 1
       ctx.translate(w / 2 + (c.offsetX ?? 0) * w, h / 2 + (c.offsetY ?? 0) * h)
       ctx.rotate(((c.angle ?? 0) * Math.PI) / 180)
       if (c.flipX) ctx.scale(-1, 1)

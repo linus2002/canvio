@@ -5,14 +5,16 @@ import { saveFailed, saveWorked, stopTrying } from '@/services/saving'
 import { emptyVideo, loadContent, logActivity, saveContent, useLibrary } from '@/stores/library'
 import { toast } from '@/stores/ui'
 import type { SaveStatus } from '@/stores/editor'
-import type { Asset, BrandKit, TrackKind, VideoAudio, VideoClip, VideoDoc, VideoOverlay, VideoPoint, VideoTrack } from '@/types'
+import type { Asset, BrandKit, TrackKind, VideoAudio, VideoClip, VideoDoc, VideoOverlay, VideoPoint, VideoStop, VideoTrack } from '@/types'
 import { canvasToBlob, clamp, debounce, uid } from '@/utils'
 import { sourcesIn } from '@/features/discover/place'
 import { SUBTITLE, addSubtitles, audioFrom, clipFrom, colorClip, isPicture, overlayFrom, subtitleRow } from './make'
 import { usePlayback, type Player } from './player'
 import { endCard } from './ends'
 import { parseSubtitles, subtitleTracks, type Cue } from './subtitles'
-import { MIN_LENGTH, audioEnd, clipLength, duration, moveClip, placeClips, splitAt, type Selected } from './timeline'
+import { MIN_LENGTH, audioEnd, clipClock, clipLength, duration, moveClip, overlayClock, overlaySource, placeClips, splitAt, type Selected } from './timeline'
+import { clipNow, overlayNow, putStop, rebase, type Place } from './moves'
+import { playedFor } from './ramp'
 import { addTrack, clipToOverlay, isLocked, normalize, overlayToClip, patchTrack, removeTrack, settle, shiftTrack, trackOf, tracksOf } from './rows'
 import { cutOut, insertPart } from './ripple'
 
@@ -193,7 +195,9 @@ export function addAssetOverlay(a: Asset): void {
 /** Changes one item live. Changes of time also make sure it still fits on its track. */
 export function patchClip(id: string, p: Partial<VideoClip>): void { const { doc } = get(); tweak({ ...doc, clips: doc.clips.map((x) => (x.id === id ? { ...x, ...p } : x)) }) }
 export function patchOverlay(id: string, p: Partial<VideoOverlay>): void {
-  const { doc } = get(), next = { ...doc, overlays: doc.overlays.map((x) => (x.id === id ? { ...x, ...p } : x)) }
+  // A new start without a new end takes time off the front. What moves keeps moving at the same moments.
+  const cut = (x: VideoOverlay) => (p.start !== undefined && p.end === undefined && x.kind !== 'video' ? { stops: rebase(x.stops, p.start - x.start) } : {})
+  const { doc } = get(), next = { ...doc, overlays: doc.overlays.map((x) => (x.id === id ? { ...x, ...cut(x), ...p } : x)) }
   tweak('start' in p || 'end' in p || 'track' in p ? settle(next, id) : next)
 }
 export function patchAudio(id: string, p: Partial<VideoAudio>): void {
@@ -204,6 +208,30 @@ export function patchAudio(id: string, p: Partial<VideoAudio>): void {
 export function withLine(doc: VideoDoc, id: string, points: VideoPoint[]): VideoDoc {
   const line = points.length ? points : undefined, put = <T extends { id: string }>(l: T[]) => l.map((x) => (x.id === id ? { ...x, line } : x))
   return { ...doc, clips: put(doc.clips), overlays: put(doc.overlays), audio: put(doc.audio) }
+}
+const withItem = (doc: VideoDoc, id: string, f: <T extends VideoClip | VideoOverlay>(x: T) => T): VideoDoc => ({ ...doc, clips: doc.clips.map((x) => (x.id === id ? f(x) : x)), overlays: doc.overlays.map((x) => (x.id === id ? f(x) : x)) })
+/** What the movement of an item goes by, at the playhead. Before and after the item it is its first or last moment. */
+export function clockOf(doc: VideoDoc, x: VideoClip | VideoOverlay): number {
+  if (!('fit' in x)) return overlayClock(x, clamp(now(), x.start, x.end))
+  const p = placeClips(doc.clips).find((q) => q.clip.id === x.id)!
+  return clipClock(p, clamp(now(), p.start, p.end))
+}
+/** Puts an item somewhere. Something that moves only gets there at the moment of the playhead. */
+export const withPlace = (doc: VideoDoc, id: string, p: Partial<Place>): VideoDoc => withItem(doc, id, (x) => {
+  if (x.stops?.length) return { ...x, stops: putStop(x, clockOf(doc, x), p) }
+  const turned = p.angle === undefined ? {} : { angle: p.angle }
+  return 'fit' in x ? { ...x, ...turned, offsetX: p.x ?? x.offsetX, offsetY: p.y ?? x.offsetY } : { ...x, ...turned, x: p.x ?? x.x, y: p.y ?? x.y }
+})
+/** Without places it stands still again, where it is seen now. */
+export const withStops = (doc: VideoDoc, id: string, stops: VideoStop[]): VideoDoc => withItem(doc, id, (x) => {
+  if (stops.length) return { ...x, stops }
+  const still = 'fit' in x ? clipNow(x, clockOf(doc, x)) : overlayNow(x, clockOf(doc, x))
+  return { ...x, ...still, opacity: 'fit' in x ? undefined : x.opacity, stops: undefined }
+})
+/** Another speed, or a speed that changes. The same part of the file is used, so it lasts longer or shorter. */
+export function withPace(doc: VideoDoc, id: string, p: Pick<VideoClip, 'speed' | 'ramp'>): VideoDoc {
+  const next = { ...doc, clips: doc.clips.map((x) => (x.id === id ? { ...x, ...p } : x)), audio: doc.audio.map((x) => (x.id === id ? { ...x, ...p } : x)), overlays: doc.overlays.map((x) => (x.id === id ? { ...x, ...p, end: x.start + playedFor(p, x.in ?? 0, overlaySource(x, x.end)) } : x)) }
+  return settle(next, id)
 }
 /** Ends a drag: whatever landed on another item moves to a free row, then the whole drag is one undo step. */
 export function drop(id: string): void { set({ doc: settle(get().doc, id) }); commit() }

@@ -1,6 +1,8 @@
 import type { VideoAudio, VideoClip, VideoDoc, VideoFade, VideoOverlay } from '@/types'
 import { clamp, uid } from '@/utils'
 import { lineAt, presence, type Levels } from './loudness'
+import { rebase } from './moves'
+import { playedFor, sourceAfter } from './ramp'
 
 /* Pure timeline arithmetic. Times are in seconds. */
 
@@ -11,10 +13,10 @@ export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
 export interface PlacedClip { clip: VideoClip; index: number; start: number; end: number; overlap: number }
 
 /** Time on the timeline, which is shorter than the source when a clip is sped up. */
-export const clipLength = (c: Pick<VideoClip, 'in' | 'out' | 'speed'>): number => (c.out - c.in) / (c.speed ?? 1)
-export const audioLength = (a: Pick<VideoAudio, 'in' | 'out' | 'speed'>): number => (a.out - a.in) / (a.speed ?? 1)
-export const audioEnd = (a: Pick<VideoAudio, 'start' | 'in' | 'out' | 'speed'>): number => a.start + audioLength(a)
-export const audioSource = (a: VideoAudio, t: number): number => a.in + clamp(t - a.start, 0, audioLength(a)) * (a.speed ?? 1)
+export const clipLength = (c: Pick<VideoClip, 'in' | 'out' | 'speed' | 'ramp'>): number => playedFor(c, c.in, c.out)
+export const audioLength = (a: Pick<VideoAudio, 'in' | 'out' | 'speed' | 'ramp'>): number => playedFor(a, a.in, a.out)
+export const audioEnd = (a: Pick<VideoAudio, 'start' | 'in' | 'out' | 'speed' | 'ramp'>): number => a.start + audioLength(a)
+export const audioSource = (a: VideoAudio, t: number): number => sourceAfter(a, a.in, clamp(t - a.start, 0, audioLength(a)))
 
 /** A transition plays while both clips are on screen, so the later clip starts early by its length. */
 export function placeClips(clips: VideoClip[]): PlacedClip[] {
@@ -36,8 +38,11 @@ export function duration(doc: VideoDoc): number {
 /** The one or two clips on screen at `t`, earliest first. */
 export const clipsAt = (placed: PlacedClip[], t: number): PlacedClip[] => placed.filter((p) => t >= p.start && t < p.end)
 
-export const sourceTime = (p: PlacedClip, t: number): number => p.clip.in + clamp(t - p.start, 0, clipLength(p.clip)) * (p.clip.speed ?? 1)
-export const overlaySource = (o: VideoOverlay, t: number): number => (o.in ?? 0) + clamp(t - o.start, 0, o.end - o.start) * (o.speed ?? 1)
+export const sourceTime = (p: PlacedClip, t: number): number => sourceAfter(p.clip, p.clip.in, clamp(t - p.start, 0, clipLength(p.clip)))
+export const overlaySource = (o: VideoOverlay, t: number): number => sourceAfter(o, o.in ?? 0, clamp(t - o.start, 0, o.end - o.start))
+/** What the movement of an item goes by. */
+export const clipClock = (p: PlacedClip, t: number): number => (p.clip.kind === 'video' ? sourceTime(p, t) : t - p.start)
+export const overlayClock = (o: VideoOverlay, t: number): number => (o.kind === 'video' ? overlaySource(o, t) : t - o.start)
 
 /** 0 to 1 over the fades at both ends of something that lasts `length` seconds. */
 export function fadeAt(f: VideoFade, t: number, length: number): number {
@@ -57,15 +62,15 @@ export function clipGain(placed: PlacedClip[], p: PlacedClip, t: number): number
 }
 
 /** One stretch of sound. The preview and the export both play this list, so they agree. */
-export interface Sound { id: string; assetId: string; name: string; start: number; end: number; in: number; speed: number; gain: (t: number) => number }
+export interface Sound { id: string; assetId: string; name: string; start: number; end: number; in: number; speed: number; /** The moment of the file at a moment of the video, when the speed changes on the way. */ at?: (t: number) => number; gain: (t: number) => number }
 
 /** `levels` says where there is sound, for the ones that make room for a voice. Without it they stay at their own volume. */
 export function sounds(doc: VideoDoc, placed = placeClips(doc.clips), levels?: Levels): Sound[] {
   const muted = new Set(doc.tracks?.filter((t) => t.muted).map((t) => t.id))
   const quiet = (x: { track?: string; muted?: boolean; volume?: number }) => x.muted || !x.volume || muted.has(x.track ?? '')
   const list = [
-    ...placed.filter((p) => p.clip.kind === 'video' && p.clip.assetId && !quiet(p.clip)).map((p): Sound => ({ id: p.clip.id, assetId: p.clip.assetId!, name: p.clip.name, start: p.start, end: p.end, in: p.clip.in, speed: p.clip.speed ?? 1, gain: (t) => clipGain(placed, p, t) })),
-    ...doc.overlays.filter((o) => o.kind === 'video' && o.assetId && !quiet(o)).map((o): Sound => ({ id: o.id, assetId: o.assetId!, name: o.name ?? 'Video', start: o.start, end: o.end, in: o.in ?? 0, speed: o.speed ?? 1, gain: (t) => o.volume! * lineAt(o.line, overlaySource(o, t)) * fadeAt(o, t - o.start, o.end - o.start) })),
+    ...placed.filter((p) => p.clip.kind === 'video' && p.clip.assetId && !quiet(p.clip)).map((p): Sound => ({ id: p.clip.id, assetId: p.clip.assetId!, name: p.clip.name, start: p.start, end: p.end, in: p.clip.in, speed: p.clip.speed ?? 1, ...(p.clip.ramp?.length ? { at: (t: number) => sourceTime(p, t) } : {}), gain: (t) => clipGain(placed, p, t) })),
+    ...doc.overlays.filter((o) => o.kind === 'video' && o.assetId && !quiet(o)).map((o): Sound => ({ id: o.id, assetId: o.assetId!, name: o.name ?? 'Video', start: o.start, end: o.end, in: o.in ?? 0, speed: o.speed ?? 1, ...(o.ramp?.length ? { at: (t: number) => overlaySource(o, t) } : {}), gain: (t) => o.volume! * lineAt(o.line, overlaySource(o, t)) * fadeAt(o, t - o.start, o.end - o.start) })),
   ]
   const music: Sound[] = []
   let heard: ((t: number) => number) | null = null
@@ -73,7 +78,7 @@ export function sounds(doc: VideoDoc, placed = placeClips(doc.clips), levels?: L
   for (const a of doc.audio) {
     if (quiet(a)) continue
     const own = (t: number) => a.volume * lineAt(a.line, audioSource(a, t)) * fadeAt(a, t - a.start, audioLength(a)), { duck } = a
-    ;(duck ? music : list).push({ id: a.id, assetId: a.assetId, name: a.name, start: a.start, end: audioEnd(a), in: a.in, speed: a.speed ?? 1, gain: duck && levels ? (t) => own(t) * (1 - duck * voice(t)) : own })
+    ;(duck ? music : list).push({ id: a.id, assetId: a.assetId, name: a.name, start: a.start, end: audioEnd(a), in: a.in, speed: a.speed ?? 1, ...(a.ramp?.length ? { at: (t: number) => audioSource(a, t) } : {}), gain: duck && levels ? (t) => own(t) * (1 - duck * voice(t)) : own })
   }
   return [...list, ...music]
 }
@@ -88,7 +93,7 @@ export function splitAt(doc: VideoDoc, t: number, selected: Selected | null): Vi
   if (selected?.type === 'overlay') {
     const o = doc.overlays.find((x) => x.id === selected.id)
     if (!o || t <= o.start + MIN_LENGTH || t >= o.end - MIN_LENGTH) return null
-    const right: VideoOverlay = { ...o, id: uid(), start: t, effect: 'none', fadeIn: undefined, ...(o.kind === 'video' ? { in: overlaySource(o, t) } : {}) }
+    const right: VideoOverlay = { ...o, id: uid(), start: t, effect: 'none', fadeIn: undefined, ...(o.kind === 'video' ? { in: overlaySource(o, t) } : { stops: rebase(o.stops, t - o.start) }) }
     return { ...doc, overlays: doc.overlays.flatMap((x) => (x === o ? [{ ...o, end: t, exit: undefined, fadeOut: undefined }, right] : [x])) }
   }
   if (selected?.type === 'audio') {
@@ -102,30 +107,28 @@ export function splitAt(doc: VideoDoc, t: number, selected: Selected | null): Vi
   if (!p || t - p.start < MIN_LENGTH || p.end - t < MIN_LENGTH) return null
   const cut = sourceTime(p, t)
   const still = p.clip.kind !== 'video'
-  const right: VideoClip = { ...p.clip, id: uid(), in: still ? 0 : cut, out: still ? p.clip.out - cut : p.clip.out, fadeIn: undefined, transition: { kind: 'none', duration: 0.6 } }
+  const right: VideoClip = { ...p.clip, id: uid(), in: still ? 0 : cut, out: still ? p.clip.out - cut : p.clip.out, ...(still ? { stops: rebase(p.clip.stops, cut) } : {}), fadeIn: undefined, transition: { kind: 'none', duration: 0.6 } }
   return { ...doc, clips: doc.clips.flatMap((c) => (c === p.clip ? [{ ...c, out: cut, fadeOut: undefined }, right] : [c])) }
 }
 
 /** Moves one edge of a clip by `d` seconds of the timeline. Stills have no source to run out of. */
 export function trimClip(c: VideoClip, edge: 'start' | 'end', d: number): VideoClip {
-  if (c.kind !== 'video') return { ...c, in: 0, out: clamp(c.out + (edge === 'end' ? d : -d), MIN_LENGTH, STILL_MAX) }
-  const k = c.speed ?? 1, min = MIN_LENGTH * k
-  return edge === 'start' ? { ...c, in: clamp(c.in + d * k, 0, c.out - min) } : { ...c, out: clamp(c.out + d * k, c.in + min, c.sourceDuration) }
+  if (c.kind !== 'video') { const out = clamp(c.out + (edge === 'end' ? d : -d), MIN_LENGTH, STILL_MAX); return { ...c, in: 0, out, ...(edge === 'start' ? { stops: rebase(c.stops, c.out - out) } : {}) } }
+  return edge === 'start' ? { ...c, in: clamp(sourceAfter(c, c.in, d), 0, sourceAfter(c, c.out, -MIN_LENGTH)) } : { ...c, out: clamp(sourceAfter(c, c.out, d), sourceAfter(c, c.in, MIN_LENGTH), c.sourceDuration) }
 }
 /** `room` is the free time around the item on its track. */
 export type Room = [number, number]
 const OPEN: Room = [0, Infinity]
 export function trimAudio(a: VideoAudio, edge: 'start' | 'end', d: number, room = OPEN): VideoAudio {
-  const s = a.speed ?? 1
-  if (edge === 'end') return { ...a, out: clamp(a.out + d * s, a.in + MIN_LENGTH * s, Math.min(a.sourceDuration, a.in + (room[1] - a.start) * s)) }
-  const k = clamp(d, Math.max(-a.in / s, room[0] - a.start), audioLength(a) - MIN_LENGTH)
-  return { ...a, in: a.in + k * s, start: a.start + k }
+  if (edge === 'end') return { ...a, out: clamp(sourceAfter(a, a.out, d), sourceAfter(a, a.in, MIN_LENGTH), Math.min(a.sourceDuration, sourceAfter(a, a.in, room[1] - a.start))) }
+  const k = clamp(d, Math.max(-playedFor(a, 0, a.in), room[0] - a.start), audioLength(a) - MIN_LENGTH)
+  return { ...a, in: Math.max(0, sourceAfter(a, a.in, k)), start: a.start + k }
 }
 export function trimOverlay(o: VideoOverlay, edge: 'start' | 'end', d: number, room = OPEN): VideoOverlay {
-  const speed = o.speed ?? 1, film = o.kind === 'video'
-  if (edge === 'end') return { ...o, end: clamp(o.end + d, o.start + MIN_LENGTH, Math.min(room[1], film ? o.start + ((o.sourceDuration ?? Infinity) - (o.in ?? 0)) / speed : Infinity)) }
-  const start = clamp(o.start + d, Math.max(room[0], film ? o.start - (o.in ?? 0) / speed : 0), o.end - MIN_LENGTH)
-  return { ...o, start, ...(film ? { in: (o.in ?? 0) + (start - o.start) * speed } : {}) }
+  const film = o.kind === 'video'
+  if (edge === 'end') return { ...o, end: clamp(o.end + d, o.start + MIN_LENGTH, Math.min(room[1], film && o.sourceDuration ? o.start + playedFor(o, o.in ?? 0, o.sourceDuration) : Infinity)) }
+  const start = clamp(o.start + d, Math.max(room[0], film ? o.start - playedFor(o, 0, o.in ?? 0) : 0), o.end - MIN_LENGTH)
+  return { ...o, start, ...(film ? { in: Math.max(0, sourceAfter(o, o.in ?? 0, start - o.start)) } : { stops: rebase(o.stops, start - o.start) }) }
 }
 
 export function moveClip(clips: VideoClip[], id: string, to: number): VideoClip[] {

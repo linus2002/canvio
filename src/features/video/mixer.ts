@@ -15,8 +15,10 @@ export function between(b: Float32Array, i: number, f: number): number {
   return ((a * f - (w + a)) * f + c) * f + p1
 }
 
+const inFile = (s: Pick<Sound, 'start' | 'in' | 'speed' | 'at'>, t: number) => s.at?.(t) ?? s.in + (t - s.start) * s.speed
+
 /** Adds part of a sound to the mix. `from` and `source` say which output frame and source frame the window starts at. */
-export function addSound(out: Planes, from: number, s: Pick<Sound, 'start' | 'end' | 'in' | 'speed' | 'gain'>, source: Planes, sourceFrom: number, sourceRate: number): void {
+export function addSound(out: Planes, from: number, s: Pick<Sound, 'start' | 'end' | 'in' | 'speed' | 'at' | 'gain'>, source: Planes, sourceFrom: number, sourceRate: number): void {
   const n = out[0].length
   const first = Math.max(0, Math.ceil(s.start * RATE - 1e-6) - from), last = Math.min(n, Math.ceil(s.end * RATE - 1e-6) - from)
   // Loudness changes slowly, so it is worked out every few samples and drawn in between.
@@ -24,8 +26,10 @@ export function addSound(out: Planes, from: number, s: Pick<Sound, 'start' | 'en
   for (let a = first; a < last; a += STEP) {
     const b = Math.min(last, a + STEP), g0 = s.gain((from + a) / RATE), g1 = s.gain(Math.min((from + b) / RATE, s.end - 1e-6))
     if (!g0 && !g1) continue
+    // A speed that changes is as good as even over so short a time.
+    const s0 = s.at?.((from + a) / RATE), s1 = s.at?.((from + b) / RATE)
     for (let i = a; i < b; i++) {
-      const at = (s.in + ((from + i) / RATE - s.start) * s.speed) * sourceRate - sourceFrom
+      const at = (s0 === undefined ? s.in + ((from + i) / RATE - s.start) * s.speed : s0 + ((s1! - s0) * (i - a)) / (b - a)) * sourceRate - sourceFrom
       const k = Math.floor(at), f = at - k, g = g0 + ((g1 - g0) * (i - a)) / (b - a)
       out[0][i] += between(source[0], k, f) * g
       out[1][i] += between(source[1], k, f) * g
@@ -114,8 +118,8 @@ export async function openMix(list: Sound[], open: (assetId: string, name: strin
       if (s.end <= t0 || s.start >= t1) { if (s.end <= t0) { await readers.get(s.id)?.close(); readers.delete(s.id) } continue }
       const track = tracks.get(s.assetId)!
       let r = readers.get(s.id)
-      if (!r) { r = new Reader(track, track.sampleRate, s.in + (s.end - s.start) * s.speed + 0.1); readers.set(s.id, r) }
-      const a = s.in + Math.max(0, t0 - s.start) * s.speed, b = s.in + (Math.min(t1, s.end) - s.start) * s.speed
+      if (!r) { r = new Reader(track, track.sampleRate, inFile(s, s.end) + 0.1); readers.set(s.id, r) }
+      const a = inFile(s, Math.max(t0, s.start)), b = inFile(s, Math.min(t1, s.end))
       const start = Math.floor(a * r.rate) - 2
       addSound(out, from, s, await r.window(start, Math.ceil(b * r.rate) + 4 - start), start, r.rate)
     }

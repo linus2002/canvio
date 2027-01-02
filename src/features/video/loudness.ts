@@ -19,10 +19,10 @@ export function lineAt(points: VideoPoint[] | undefined, at: number): number {
 export const putPoint = (points: VideoPoint[] | undefined, p: VideoPoint): VideoPoint[] => [...(points ?? []).filter((x) => Math.abs(x.at - p.at) > 0.02), p].sort((a, b) => a.at - b.at)
 
 /** An outline of how loud a stretch of a file is, for a drawing that is `columns` wide and runs from 0 to 2 in height. */
-export function waveShape(levels: Float32Array, from: number, to: number, columns: number, volume: number, points?: VideoPoint[]): string {
-  const top: number[] = [], step = ((to - from) * LEVEL_RATE) / columns
+export function waveShape(levels: Float32Array, from: number, to: number, columns: number, volume: number, points?: VideoPoint[], /** The moment of the file at a share of the way, when it does not go evenly. */ along?: (share: number) => number): string {
+  const top: number[] = [], even = ((to - from) * LEVEL_RATE) / columns
   for (let i = 0; i < columns; i++) {
-    const a = from * LEVEL_RATE + i * step
+    const a = along ? along(i / columns) * LEVEL_RATE : from * LEVEL_RATE + i * even, step = along ? along((i + 1) / columns) * LEVEL_RATE - a : even
     let m = 0
     for (let k = Math.max(0, Math.floor(a)); k < Math.max(a + step, Math.floor(a) + 1) && k < levels.length; k++) if (levels[k] > m) m = levels[k]
     top.push(Math.min(1, Math.max(0.02, m * volume * lineAt(points, a / LEVEL_RATE))))
@@ -31,7 +31,7 @@ export function waveShape(levels: Float32Array, from: number, to: number, column
   return `M0 1${top.map((v, i) => `L${i} ${at(1 - v)}L${i + 1} ${at(1 - v)}`).join('')}L${columns} 1${top.map((v, i) => [v, i] as const).reverse().map(([v, i]) => `L${i + 1} ${at(1 + v)}L${i} ${at(1 + v)}`).join('')}Z`
 }
 
-interface Voice { assetId: string; start: number; end: number; in: number; speed: number; gain: (t: number) => number }
+interface Voice { assetId: string; start: number; end: number; in: number; speed: number; at?: (t: number) => number; gain: (t: number) => number }
 const STEP = 0.05, HEARD = 0.03, GAP = 0.7, DOWN = 0.25, UP = 0.6
 
 /** Says from 0 to 1 how much something is being heard, moving gently. Short pauses between words count as speech. */
@@ -43,7 +43,7 @@ export function presence(voices: Voice[], levels: Levels, total: number): (t: nu
     for (let i = Math.max(0, Math.floor(v.start / STEP)); i < n && i * STEP < v.end; i++) {
       const t = i * STEP
       if (t < v.start || p[i]) continue
-      const a = (v.in + (t - v.start) * v.speed) * LEVEL_RATE, b = a + STEP * v.speed * LEVEL_RATE
+      const a = (v.at?.(t) ?? v.in + (t - v.start) * v.speed) * LEVEL_RATE, b = v.at ? Math.max(a + 1e-6, v.at(t + STEP) * LEVEL_RATE) : a + STEP * v.speed * LEVEL_RATE
       let top = 0
       for (let k = Math.max(0, Math.floor(a)); k < b && k < l.length; k++) if (l[k] > top) top = l[k]
       if (top * v.gain(t) > HEARD) p[i] = 1
