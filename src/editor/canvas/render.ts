@@ -1,3 +1,4 @@
+import { withoutCamera } from '@/editor/export/details'
 import { FabricImage, FabricObject, Group, Path, Rect, StaticCanvas, loadSVGFromString, util } from 'fabric'
 import { makeWire, routeAll } from '@/editor/board/route'
 import { patternUrl } from '@/editor/background/patterns'
@@ -227,7 +228,7 @@ export async function renderPageSvg(page: PageDoc, w: number, h: number, transpa
   if (mm) svg = svg.replace('<svg ', '<svg preserveAspectRatio="none" ')
   scene.dispose()
   for (const url of new Set(svg.match(/blob:[^"')\s]+/g) ?? [])) {
-    svg = svg.replaceAll(url, await blobToDataUrl(await (await fetch(url)).blob()))
+    svg = svg.replaceAll(url, await blobToDataUrl(await withoutCamera(await (await fetch(url)).blob())))
   }
   return css ? svg.replace(/<defs>/, `<defs><style>${css}</style>`) : svg
 }

@@ -65,7 +65,7 @@ function Dialogs() {
       {dialog === 'review' && designId && <ReviewDialog id={designId} before={async () => editorOrNull()?.flush()} onClose={close} />}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={close} />}
       {dialog === 'crop' && <CropDialog onClose={close} />}
-      {(dialog === 'cutout' || dialog === 'select' || dialog === 'retouch') && <PhotoLab start={dialog === 'cutout' ? 'background' : dialog} onClose={close} />}
+      {(dialog === 'cutout' || dialog === 'select' || dialog === 'retouch' || dialog === 'size') && <PhotoLab start={dialog === 'cutout' ? 'background' : dialog} onClose={close} />}
       {dialog === 'share' && designId && <ShareDialog designId={designId} onClose={close} beforeExport={() => editorOrNull()?.flush()} />}
       {dialog === 'history' && designId && <HistoryDialog designId={designId} onClose={close} before={() => editorOrNull()?.flush()} />}
       {dialog === 'transfer' && <TransferDialog onClose={close} />}

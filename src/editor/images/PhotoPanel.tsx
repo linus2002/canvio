@@ -1,4 +1,4 @@
-import { Bandage, ChevronDown, Eye, Scissors, Sparkles, SquareDashed } from 'lucide-react'
+import { Bandage, ChevronDown, Eye, Scaling, Scissors, Sparkles, SquareDashed } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, Segmented, Slider } from '@/components/ui'
 import { PaintButton } from '@/components/ui/ColorPicker'
@@ -106,7 +106,7 @@ export function PhotoPanel({ s }: { s: SelectionInfo }) {
         <Button size="sm" className="flex-1" icon={Eye} disabled={!edited} aria-pressed={peek} title="Hold to see the photo without edits" onPointerDown={() => look(true)} onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); look(true) } }} onKeyUp={() => look(false)}>{peek ? 'Before' : 'Hold to compare'}</Button>
         <Button size="sm" disabled={!edited} onClick={() => editor().setAdjust(NEUTRAL, 'none')}>Reset all</Button>
       </div>
-      {im.assetId && <div className="grid grid-cols-3 gap-1.5">{([['cutout', 'Background', Scissors], ['retouch', 'Retouch', Bandage], ['select', 'Select', SquareDashed]] as const).map(([dialog, name, I]) => <button key={dialog} type="button" onClick={() => useEditor.setState({ dialog })} className="flex flex-col items-center gap-1 rounded-lg border border-line py-2 text-[11px] hover:bg-ground"><I size={16} />{name}</button>)}</div>}
+      {im.assetId && <div className="grid grid-cols-4 gap-1.5">{([['cutout', 'Background', Scissors], ['retouch', 'Retouch', Bandage], ['select', 'Select', SquareDashed], ['size', 'Size', Scaling]] as const).map(([dialog, name, I]) => <button key={dialog} type="button" onClick={() => useEditor.setState({ dialog })} className="flex flex-col items-center gap-1 rounded-lg border border-line py-2 text-[11px] hover:bg-ground"><I size={16} />{name}</button>)}</div>}
       <Segmented label="Photo tools" value={tab} onChange={(photoTab) => useEditor.setState({ photoTab })} options={[{ value: 'filters', label: 'Filters' }, { value: 'adjust', label: 'Adjust' }, { value: 'effects', label: 'Effects' }]} />
       {tab === 'filters' && <Filters s={s} url={url} />}
       {tab === 'adjust' && <div className="space-y-2">

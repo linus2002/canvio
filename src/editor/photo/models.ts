@@ -58,20 +58,21 @@ export async function findSubject(img: Pic): Promise<Mask> {
 }
 
 const TILE = 112, LAP = 8
-/** Four times as large, with edges and texture drawn again by the model. Worked through in squares that overlap a little. */
-export async function enlarge(img: Pic, onProgress: (share: number) => void): Promise<Pic> {
-  const { width: w, height: h, data } = img, W = w * 4, H = h * 4, out = new Uint8ClampedArray(W * H * 4), across = Math.ceil(w / TILE), down = Math.ceil(h / TILE)
+/** Two or four times as large, with edges and texture drawn again by the model. Worked through in squares that overlap a little. */
+export async function enlarge(img: Pic, times: 2 | 4, onProgress: (share: number) => void): Promise<Pic> {
+  const { width: w, height: h, data } = img, W = w * times, H = h * times, T = TILE * times, per = 4 / times, out = new Uint8ClampedArray(W * H * 4), across = Math.ceil(w / TILE), down = Math.ceil(h / TILE)
   for (let ty = 0; ty < down; ty++) for (let tx = 0; tx < across; tx++) {
     const side = TILE + LAP * 2, input = new Float32Array(side * side * 3)
     for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) { const sx = Math.min(w - 1, Math.max(0, tx * TILE + x - LAP)), sy = Math.min(h - 1, Math.max(0, ty * TILE + y - LAP)), i = (sy * w + sx) * 4; for (let c = 0; c < 3; c++) input[c * side * side + y * side + x] = data[i + c] / 255 }
     const d = await ask('enlarge', input, side), big = side * 4
-    for (let y = 0; y < TILE * 4; y++) { const Y = ty * TILE * 4 + y; if (Y >= H) break; for (let x = 0; x < TILE * 4; x++) { const X = tx * TILE * 4 + x; if (X >= W) break; const i = (Y * W + X) * 4, q = (y + LAP * 4) * big + x + LAP * 4; for (let c = 0; c < 3; c++) out[i + c] = d[c * big * big + q] * 255 } }
+    // The model always makes it four times as large; for twice, four of its pixels become one.
+    for (let y = 0; y < T; y++) { const Y = ty * T + y; if (Y >= H) break; for (let x = 0; x < T; x++) { const X = tx * T + x; if (X >= W) break; const i = (Y * W + X) * 4; for (let c = 0; c < 3; c++) { let v = 0; for (let b = 0; b < per; b++) for (let a = 0; a < per; a++) v += d[c * big * big + (y * per + b + LAP * 4) * big + x * per + a + LAP * 4]; out[i + c] = (v * 255) / (per * per) } } }
     onProgress((ty * across + tx + 1) / (across * down))
   }
   // The model knows nothing of see-through parts, so those are enlarged evenly.
   const a = (X: number, Y: number) => data[(Y * w + X) * 4 + 3]
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const u = Math.min(w - 1, Math.max(0, (x + 0.5) / 4 - 0.5)), v = Math.min(h - 1, Math.max(0, (y + 0.5) / 4 - 0.5)), x0 = u | 0, y0 = v | 0, x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), fx = u - x0, fy = v - y0
+    const u = Math.min(w - 1, Math.max(0, (x + 0.5) / times - 0.5)), v = Math.min(h - 1, Math.max(0, (y + 0.5) / times - 0.5)), x0 = u | 0, y0 = v | 0, x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), fx = u - x0, fy = v - y0
     out[(y * W + x) * 4 + 3] = (a(x0, y0) * (1 - fx) + a(x1, y0) * fx) * (1 - fy) + (a(x0, y1) * (1 - fx) + a(x1, y1) * fx) * fy
   }
   return { width: W, height: H, data: out }

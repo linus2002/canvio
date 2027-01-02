@@ -1,3 +1,4 @@
+import { withoutCamera } from '@/editor/export/details'
 import { getAsset, loadImageElement } from '@/services/assets'
 import { blobToDataUrl, canvasToBlob } from '@/utils'
 
@@ -6,7 +7,7 @@ async function ready(id: string, width: number, height: number): Promise<{ blob:
   const a = await getAsset(id)
   if (!a) return null
   const plain = a.mime === 'image/png' ? 'png' : a.mime === 'image/jpeg' ? 'jpg' : null
-  if (plain && a.size < 900_000) return { blob: a.blob, type: plain }
+  if (plain && a.size < 900_000) return { blob: await withoutCamera(a.blob), type: plain }
   const url = URL.createObjectURL(a.blob)
   try {
     const img = await loadImageElement(url)

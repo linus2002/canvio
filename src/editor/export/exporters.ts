@@ -5,9 +5,10 @@ import { TRANSITION_SECONDS, drawTransition } from '@/features/animation/engine'
 import { paperOf } from '@/features/print/products'
 import type { PageDoc, PrintSpec } from '@/types'
 import { canvasToBlob, safeFileName } from '@/utils'
+import { withDetails, type Details } from './details'
 import { ExportCancelled, breathe, encodeMp4, withFallback, type Progress } from './movie'
 
-export type ExportFormat = 'png' | 'jpg' | 'svg' | 'pdf' | 'pptx' | 'gif' | 'mp4' | 'webm'
+export type ExportFormat = 'png' | 'jpg' | 'webp' | 'svg' | 'pdf' | 'pptx' | 'gif' | 'mp4' | 'webm'
 
 export interface ExportJob {
   title: string
@@ -18,13 +19,15 @@ export interface ExportJob {
   format: ExportFormat
   /** Output size relative to the design. */
   scale: number
-  /** 0 to 1, for JPG and PDF. */
+  /** 0 to 1, for JPG, WebP and PDF. */
   quality: number
   transparent: boolean
   /** With print settings, a PDF gets the size on paper that was chosen. */
   print?: PrintSpec
   /** Frames a second, for video. */
   fps?: number
+  /** What a picture file says about itself. */
+  details?: Details
   onProgress: Progress
   signal: AbortSignal
 }
@@ -49,12 +52,19 @@ export async function exportDesign(job: ExportJob): Promise<{ blob: Blob; fileNa
   const name = safeFileName(job.title)
   // Films and slides have one size throughout.
   if (['pptx', 'gif', 'mp4', 'webm'].includes(job.format)) job = { ...job, pages: await onOneSize(job.pages, job) }
-  const run = { png: images, jpg: images, svg: images, pdf, pptx, gif, mp4: movie, webm: movie }[job.format]
+  const run = { png: images, jpg: images, webp: images, svg: images, pdf, pptx, gif, mp4: movie, webm: movie }[job.format]
   const out = await run(job)
   return { blob: out.blob, fileName: `${name}.${out.ext}` }
 }
 
 type Out = Promise<{ blob: Blob; ext: string }>
+
+/** Browsers that cannot make a WebP hand back a PNG without a word, so that is checked. */
+async function picture(c: HTMLCanvasElement, format: 'png' | 'jpg' | 'webp', job: ExportJob): Promise<Blob> {
+  const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[format], blob = await canvasToBlob(c, type, job.quality)
+  if (blob.type !== type) throw new Error('This browser cannot make WebP files. Choose PNG or JPG, or use Chrome, Edge or Firefox.')
+  return withDetails(blob, job.details ?? {}, c.width, c.height)
+}
 
 async function images(job: ExportJob): Out {
   const { format, pages } = job
@@ -66,7 +76,7 @@ async function images(job: ExportJob): Out {
     const { width: w, height: h } = sizeOf(p, job), scale = Math.min(job.scale, maxScale(w, h))
     const blob = format === 'svg'
       ? new Blob([await renderPageSvg(p, w, h, job.transparent)], { type: 'image/svg+xml' })
-      : await canvasToBlob(await renderPage(p, w, h, scale, format === 'png' && job.transparent), format === 'png' ? 'image/png' : 'image/jpeg', job.quality)
+      : await picture(await renderPage(p, w, h, scale, format !== 'jpg' && job.transparent), format as 'png', job)
     files.push({ name: `${String(i + 1).padStart(2, '0')} ${safeFileName(p.name)}.${format}`, blob })
   }
   if (files.length === 1) return { blob: files[0].blob, ext: format }

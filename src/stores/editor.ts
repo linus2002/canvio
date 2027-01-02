@@ -119,7 +119,7 @@ interface EditorState extends ViewPrefs {
   /** The part of the photo panel that is open. */
   photoTab: 'filters' | 'adjust' | 'effects'
   fullscreen: boolean
-  dialog: 'export' | 'resize' | 'resizePage' | 'share' | 'shortcuts' | 'crop' | 'cutout' | 'select' | 'retouch' | 'transfer' | 'history' | 'print' | 'play' | 'publish' | 'review' | null
+  dialog: 'export' | 'resize' | 'resizePage' | 'share' | 'shortcuts' | 'crop' | 'cutout' | 'select' | 'retouch' | 'size' | 'transfer' | 'history' | 'print' | 'play' | 'publish' | 'review' | null
   presenting: boolean
   /** The moment of the animation that is shown, or null for the page as designed. */
   time: number | null

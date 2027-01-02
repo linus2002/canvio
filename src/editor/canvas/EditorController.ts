@@ -1196,7 +1196,7 @@ export class EditorController {
    * Puts an edited photo in the place of the one it was made from, as one step: its picture, what is cut away, what lies
    * behind it and parts of it on layers of their own. What is left out stays. Returns the layers it made.
    */
-  async applyPhoto(id: string, p: { assetId?: string; cut?: string | null; backing?: PhotoBacking | null; layers?: string[] }): Promise<string[] | null> {
+  async applyPhoto(id: string, p: { assetId?: string; cut?: string | null; backing?: PhotoBacking | null; layers?: string[]; /** How the old photo lies in the new one, when that has another size. */ lie?: { k: number; x: number; y: number } }): Promise<string[] | null> {
     const first = this.find(id)
     if (!(first instanceof FabricImage) || this.heldFast()) return null
     const url = p.assetId && (await assetUrl(p.assetId)), behind = p.backing && 'assetId' in p.backing ? await assetUrl(p.backing.assetId) : null
@@ -1205,13 +1205,19 @@ export class EditorController {
     // The page may have been drawn again while the pictures were read.
     const img = this.find(id) as ImageC | undefined
     if (!(img instanceof FabricImage)) return null
+    let grown: { dx: number; dy: number; width: number; height: number } | null = null
     if (el) {
-      const was = img.getOriginalSize().width, center = img.getRelativeCenterPoint(), { cropX, cropY, width, height, scaleX, scaleY } = img, round = img.clipPath instanceof Rect ? img.clipPath.rx : 0
+      const { width: was, height: high } = img.getOriginalSize(), center = img.getRelativeCenterPoint(), { cropX, cropY, width, height, scaleX, scaleY } = img, round = img.clipPath instanceof Rect ? img.clipPath.rx : 0, whole = this.fills(img)
       img.setElement(el)
-      const k = el.naturalWidth / was
+      const k = p.lie?.k ?? el.naturalWidth / was, more = p.lie && (p.lie.x || p.lie.y || Math.abs(el.naturalWidth - was * k) > 1.5 || Math.abs(el.naturalHeight - high * k) > 1.5) ? p.lie : null
+      // With room around it the whole photo shows again, and what was there stays where it is.
+      const way = more && util.transformPoint(new Point((el.naturalWidth / 2 - more.x) / k - (cropX + width / 2), (el.naturalHeight / 2 - more.y) / k - (cropY + height / 2)), img.calcOwnMatrix(), true)
+      const filled = more && whole ? { left: center.x - (width * scaleX) / 2, top: center.y - (height * scaleY) / 2 } : null
       img.set({ assetId: p.assetId, cropX: cropX * k, cropY: cropY * k, width: width * k, height: height * k, scaleX: scaleX / k, scaleY: scaleY / k, ...(img.strokeUniform ? {} : { strokeWidth: img.strokeWidth * k }) } as Partial<ImageC>)
-      if (round) img.clipPath = roundedClip(width * k, height * k, round * k)
-      img.setPositionByOrigin(center, 'center', 'center')
+      if (more) img.set({ cropX: 0, cropY: 0, width: el.naturalWidth, height: el.naturalHeight })
+      if (round) img.clipPath = roundedClip(img.width, img.height, round * k)
+      img.setPositionByOrigin(way ? center.add(way) : center, 'center', 'center')
+      if (filled) { const w = img.width * img.scaleX, h = img.height * img.scaleY, c = img.getRelativeCenterPoint(); grown = { dx: c.x - w / 2 - filled.left, dy: c.y - h / 2 - filled.top, width: Math.round(w), height: Math.round(h) } }
     }
     if (p.cut !== undefined) img.cut = p.cut ? { assetId: p.cut } : undefined
     updateMask(img)
@@ -1243,8 +1249,19 @@ export class EditorController {
     img.set('dirty', true)
     this.settle(parent)
     this.canvas.requestRenderAll()
-    this.commit()
+    const page = grown && currentPage()
+    if (!grown || !page) { this.commit(); return made }
+    // The page was this photo, so it gets the new size along with it.
+    for (const o of this.canvas.getObjects()) if (!o.excludeFromExport) { o.set({ left: o.left - grown.dx, top: o.top - grown.dy }); o.setCoords() }
+    const { objects } = this.motion.poser.atRest(() => this.collect(page.objects))
+    this.applyPages([{ ...page, objects }], { width: grown.width, height: grown.height })
+    await this.drawing
     return made
+  }
+  /** Whether a photo is the whole of a design with one page. */
+  private fills(o: FabricObject): boolean {
+    const { pages, base } = store.getState(), c = o.getRelativeCenterPoint()
+    return pages.length === 1 && !pages[0].size && !base.print && !o.parent && !o.angle && Math.abs(o.getScaledWidth() - base.width) < 2 && Math.abs(o.getScaledHeight() - base.height) < 2 && Math.abs(c.x - base.width / 2) < 2 && Math.abs(c.y - base.height / 2) < 2
   }
 
   /* Editing the selection */

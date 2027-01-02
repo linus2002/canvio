@@ -304,7 +304,10 @@ export function NumberField({ label, value, onCommit, min = -Infinity, max = Inf
   // `value` follows a commit a moment later. Until then, going straight back to the old number is still a change.
   const sent = useRef(value)
   useEffect(() => { sent.current = value }, [value])
+  // Escape leaves the field too, and leaving must not send what was just taken back.
+  const dropped = useRef(false)
   const commit = () => {
+    if (dropped.current) { dropped.current = false; return }
     if (draft !== null) {
       const n = parseFloat(draft)
       if (!Number.isNaN(n) && (n !== value || n !== sent.current)) onCommit((sent.current = clamp(n, min, max)))
@@ -324,7 +327,7 @@ export function NumberField({ label, value, onCommit, min = -Infinity, max = Inf
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === 'Enter') { commit(); e.currentTarget.blur() }
-            if (e.key === 'Escape') { setDraft(null); e.currentTarget.blur() }
+            if (e.key === 'Escape') { dropped.current = true; setDraft(null); e.currentTarget.blur() }
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
               e.preventDefault()
               setDraft(null)

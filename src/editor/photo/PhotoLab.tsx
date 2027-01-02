@@ -1,4 +1,4 @@
-import { Bandage, Brush, CircleDashed, Copy, Eraser, Eye, Hand, History, Lasso, LoaderCircle, Maximize, Minus, Paintbrush, Pentagon, Pipette, Plus, Redo2, Scissors, Smile, Sparkles, SquareDashed, Stamp, Sun, Undo2, WandSparkles, Waves, X, Zap } from 'lucide-react'
+import { Bandage, Brush, CircleDashed, Copy, Eraser, Eye, Hand, History, Lasso, LoaderCircle, Maximize, Minus, Paintbrush, Pentagon, Pipette, Plus, Redo2, Scaling, Scissors, Smile, Sparkles, SquareDashed, Stamp, Sun, Undo2, WandSparkles, Waves, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Button, IconButton, Segmented, Slider } from '@/components/ui'
@@ -17,12 +17,13 @@ import { canvasToBlob, cx, errorMessage } from '@/utils'
 import { release } from './jobs'
 import { Lab, NAMES, isBrush, type ToolId } from './lab'
 import { blank, share, type How, type Mask } from './masks'
+import { SizeTab } from './SizeTab'
 import { versionsOf } from './versions'
 
-export type LabTab = 'select' | 'background' | 'retouch' | 'history'
+export type LabTab = 'select' | 'background' | 'retouch' | 'size' | 'history'
 type Icon = ComponentType<{ size?: number; className?: string }>
-const TABS: [LabTab, string, Icon][] = [['select', 'Select', SquareDashed], ['background', 'Background', Scissors], ['retouch', 'Retouch', Bandage], ['history', 'History', History]]
-const FIRST: Record<LabTab, ToolId> = { select: 'rect', background: 'erase', retouch: 'heal', history: 'hand' }
+const TABS: [LabTab, string, Icon][] = [['select', 'Select', SquareDashed], ['background', 'Background', Scissors], ['retouch', 'Retouch', Bandage], ['size', 'Size', Scaling], ['history', 'History', History]]
+const FIRST: Record<LabTab, ToolId> = { select: 'rect', background: 'erase', retouch: 'heal', size: 'hand', history: 'hand' }
 const SELECT: [ToolId, Icon][] = [['rect', SquareDashed], ['ellipse', CircleDashed], ['lasso', Lasso], ['polygon', Pentagon], ['paint', Brush], ['colour', Pipette]]
 const RETOUCH: [ToolId, Icon, string][] = [
   ['heal', Bandage, 'Paint over a spot. It is replaced with clean skin or surface from nearby.'], ['remove', Eraser, 'Paint over something that should go. The gap is filled from the rest of the photo.'], ['clone', Stamp, 'Click where to copy from, then paint. Hold Alt and click to choose another place.'], ['redeye', Eye, 'Paint over a red pupil.'],
@@ -187,7 +188,7 @@ function Bench({ lab, tab }: { lab: Lab; tab: LabTab }) {
       <IconButton tip="none" icon={Plus} label="Zoom in" onClick={() => lab.zoom(lab.view.k * 1.25)} />
       <IconButton tip="none" icon={Maximize} label="Fit the photo" onClick={() => lab.fit()} />
     </div>
-    {lab.busy && <div role="status" className="absolute left-1/2 top-4 flex -translate-x-1/2 items-center gap-2.5 rounded-lg border border-line bg-card px-3 py-2 text-[13px] shadow-lift"><LoaderCircle size={15} className="animate-spin text-brand" />{lab.busy.name}{lab.busy.share !== undefined && <span className="tabular-nums text-soft">{say(lab.busy.share)}</span>}<Button size="sm" onClick={() => lab.cancel()}>Stop</Button></div>}
+    {lab.busy && <div role="status" className="absolute left-1/2 top-4 flex -translate-x-1/2 items-center gap-2.5 rounded-lg border border-line bg-card px-3 py-2 text-[13px] shadow-lift"><LoaderCircle size={15} className="animate-spin text-brand" />{lab.busy.name}{lab.busy.share !== undefined && <span className="tabular-nums text-soft">{say(lab.busy.share)}{lab.busy.left !== undefined && lab.busy.left > 5 ? `, about ${lab.busy.left < 55 ? `${Math.ceil(lab.busy.left / 5) * 5} seconds` : `${Math.ceil(lab.busy.left / 60)} min`} left` : ''}</span>}<Button size="sm" onClick={() => lab.cancel()}>Stop</Button></div>}
   </div>
 }
 
@@ -202,13 +203,13 @@ function Work({ o, start, onClose }: { o: Opened; start: LabTab; onClose: () => 
     if (!lab.changed) return onClose()
     setSaving(true)
     try {
-      const name = asset.name.replace(/\.[^.]+$/, ''), before: PhotoVersion = { assetId: asset.id, cut: o.cut, name: [...new Set(lab.steps.slice(0, lab.at).filter((s) => s.blocks || s.keep || s.backing).map((s) => s.name))].slice(0, 3).join(', ') || 'Edit', at: Date.now() }
+      const name = asset.name.replace(/\.[^.]+$/, ''), before: PhotoVersion = { assetId: asset.id, cut: o.cut, name: [...new Set(lab.steps.slice(0, lab.at).filter((s) => s.blocks || s.frame || s.keep || s.backing).map((s) => s.name))].slice(0, 3).join(', ') || 'Edit', at: Date.now() }
       const mask = async (m: Mask, first: boolean) => { const c = lab.grey(m), a = await createImageAsset(await canvasToBlob(c), `${name} cut-out`, m.w, m.h, { hidden: true, role: 'cut', ...(first ? { before } : {}) }); addAssets([a]); keepCut(a.id, c); return a.id }
       // In a collage a photo has one fixed place, so what lies behind it becomes part of the picture.
       const flat = o.cell && lab.backing.type !== 'none', paint = flat ? lab.flat() : lab.picture()
       let assetId: string | undefined, cut: string | null | undefined
       if (lab.repainted || flat) {
-        const type = asset.mime === 'image/jpeg' || (asset.mime === 'image/webp' && !asset.alpha) ? 'image/jpeg' : 'image/png', a = await createImageAsset(await canvasToBlob(paint, type, 0.95), `${name} edited.${type === 'image/png' ? 'png' : 'jpg'}`, paint.width, paint.height, { hidden: true, before, ...(asset.origin ? { origin: asset.origin } : {}) })
+        const type = (asset.mime === 'image/jpeg' || (asset.mime === 'image/webp' && !asset.alpha)) && !lab.seeThrough() ? 'image/jpeg' : 'image/png', a = await createImageAsset(await canvasToBlob(paint, type, 0.95), `${name} edited.${type === 'image/png' ? 'png' : 'jpg'}`, paint.width, paint.height, { hidden: true, before, ...(asset.origin ? { origin: asset.origin } : {}) })
         addAssets([a]); assetId = a.id
       }
       if (flat) cut = null
@@ -223,7 +224,7 @@ function Work({ o, start, onClose }: { o: Opened; start: LabTab; onClose: () => 
       }
       const layers: string[] = []
       for (const m of lab.layers) layers.push(await mask(m, false))
-      const made = await editor().applyPhoto(o.id, { assetId, cut, backing, layers })
+      const made = await editor().applyPhoto(o.id, { assetId, cut, backing, layers, ...(lab.reframed ? { lie: lab.lie } : {}) })
       if (!made) throw new Error('The photo is no longer on this page')
       if (adjust && made.length) { editor().select([made.at(-1)!]); useEditor.setState({ inspector: 'adjust', photoTab: 'adjust' }) } else editor().select([o.id])
       onClose()
@@ -245,8 +246,9 @@ function Work({ o, start, onClose }: { o: Opened; start: LabTab; onClose: () => 
       // The library and questions open on top and have keys of their own.
       if (e.target !== document.body && !(e.target instanceof Node && el.contains(e.target))) return
       const does = (fn: () => void) => { e.preventDefault(); fn() }
-      if (k === 'escape') return does(() => { if (lab.drawing) lab.drop(); else if (lab.busy) lab.cancel(); else if (lab.sel) lab.setSel(null, 'Clear selection'); else void latest.current.leave() })
+      // In a field, Escape takes back what was typed; the field sees to that.
       if (typing) return
+      if (k === 'escape') return does(() => { if (lab.drawing) lab.drop(); else if (lab.busy) lab.cancel(); else if (lab.sel) lab.setSel(null, 'Clear selection'); else void latest.current.leave() })
       if (mod && k === 'z') does(() => (e.shiftKey ? lab.redo() : lab.undo()))
       else if (mod && k === 'y') does(() => lab.redo())
       else if (mod && k === 'a') does(() => lab.all())
@@ -255,15 +257,15 @@ function Work({ o, start, onClose }: { o: Opened; start: LabTab; onClose: () => 
       else if (k === '[' || k === ']') does(() => lab.setting({ size: Math.min(300, Math.max(2, Math.round(lab.set.size * (k === ']' ? 1.2 : 0.83)) + (k === ']' ? 1 : 0))) }))
     }
     // A button that turns itself off while it works lets go of the keyboard; its keys still belong here, not to the design behind.
-    const quiet = (e: KeyboardEvent) => e.stopPropagation(), lost = (e: KeyboardEvent) => { if (e.target === document.body) { keys(e); e.stopPropagation() } }, warn = (e: BeforeUnloadEvent) => { if (lab.changed) e.preventDefault() }
-    el.addEventListener('keydown', keys); el.addEventListener('keydown', quiet); document.addEventListener('keydown', lost); addEventListener('beforeunload', warn)
-    return () => { el.removeEventListener('keydown', keys); el.removeEventListener('keydown', quiet); document.removeEventListener('keydown', lost); removeEventListener('beforeunload', warn); before?.focus?.() }
+    const lost = (e: KeyboardEvent) => { if (e.target === document.body) { keys(e); e.stopPropagation() } }, warn = (e: BeforeUnloadEvent) => { if (lab.changed) e.preventDefault() }
+    el.addEventListener('keydown', keys); document.addEventListener('keydown', lost); addEventListener('beforeunload', warn)
+    return () => { el.removeEventListener('keydown', keys); document.removeEventListener('keydown', lost); removeEventListener('beforeunload', warn); before?.focus?.() }
   }, [lab])
   // Comparing ends wherever the button is let go.
   useEffect(() => { const end = () => { if (lab.comparing) { lab.comparing = false; lab.draw() } }; addEventListener('pointerup', end); addEventListener('blur', end); return () => { removeEventListener('pointerup', end); removeEventListener('blur', end) } }, [lab])
   const look = (on: boolean) => { lab.comparing = on; lab.draw() }
   return (
-    <div ref={root} role="dialog" aria-modal="true" aria-label="Photo workspace" tabIndex={-1} className="fixed inset-0 z-50 flex flex-col bg-card outline-none">
+    <div ref={root} role="dialog" aria-modal="true" aria-label="Photo workspace" tabIndex={-1} onKeyDown={(e) => e.stopPropagation()} className="fixed inset-0 z-50 flex flex-col bg-card outline-none">
       <header className="brand-bar flex h-14 shrink-0 items-center gap-1 px-2 sm:gap-1.5 sm:px-3">
         <span className="mr-auto min-w-0 truncate pl-1 text-sm font-medium">{asset.name}</span>
         <IconButton icon={Undo2} label="Undo" disabled={!lab.canUndo} onClick={() => lab.undo()} />
@@ -282,6 +284,7 @@ function Work({ o, start, onClose }: { o: Opened; start: LabTab; onClose: () => 
           {tab === 'select' && <SelectTab lab={lab} done={(a) => void done(a)} />}
           {tab === 'background' && <BackgroundTab lab={lab} done={(a) => void done(a)} />}
           {tab === 'retouch' && <RetouchTab lab={lab} />}
+          {tab === 'size' && <SizeTab lab={lab} cell={o.cell} />}
           {tab === 'history' && <HistoryTab lab={lab} versions={versions} onUse={(v) => void revert(v)} />}
           {o.edited && <p className="mt-5 text-xs text-soft">The filter and sliders of this photo are not shown here. They are back when you are done.</p>}
           {lab.shrunk < 1 && <p className="mt-5 text-xs text-soft">This photo is very large. Retouching makes it {lab.w} × {lab.h} pixels.</p>}

@@ -1,11 +1,11 @@
 import { FabricImage } from 'fabric'
 import { useEffect, useRef, useState } from 'react'
-import { Button, Modal } from '@/components/ui'
+import { Button, Modal, NumberField } from '@/components/ui'
 import { editor } from '@/editor/canvas/EditorController'
 import { clamp, cx } from '@/utils'
 
 interface Box { x: number; y: number; width: number; height: number }
-const RATIOS: [string, number | null][] = [['Free', null], ['Original', 0], ['1:1', 1], ['4:5', 0.8], ['3:2', 1.5], ['16:9', 16 / 9], ['9:16', 9 / 16]]
+const RATIOS: [string, number | null][] = [['Free', null], ['Original', 0], ['1:1', 1], ['4:5', 0.8], ['3:4', 0.75], ['2:3', 2 / 3], ['9:16', 9 / 16], ['3:2', 1.5], ['4:3', 4 / 3], ['16:9', 16 / 9]]
 
 /** Resizes from a corner or side while keeping the opposite edge still. */
 export function dragBox(b: Box, handle: string, dx: number, dy: number, W: number, H: number, ratio: number | null): Box {
@@ -43,6 +43,11 @@ export default function CropDialog({ onClose }: { onClose: () => void }) {
     const width = Math.min(W, H * v), height = width / v
     setBox({ x: clamp(box.x + box.width / 2 - width / 2, 0, W - width), y: clamp(box.y + box.height / 2 - height / 2, 0, H - height), width, height })
   }
+  /** A size in numbers, around the same middle and never past the edge of the photo. */
+  const size = (w: number, h: number) => {
+    const k = ratio ? Math.min(1, W / w, H / h) : 1, width = clamp(w * k, 1, W), height = clamp(h * k, 1, H)
+    setBox({ x: clamp(box.x + box.width / 2 - width / 2, 0, W - width), y: clamp(box.y + box.height / 2 - height / 2, 0, H - height), width, height })
+  }
   const start = (handle: string) => (e: React.PointerEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -68,7 +73,11 @@ export default function CropDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
       </div>
-      <p className="mt-2 text-[13px] tabular-nums text-soft">{Math.round(box.width)} × {Math.round(box.height)} pixels of the original photo</p>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <NumberField label="Width" suffix="px" digits={0} min={Math.min(20, W)} max={W} className="w-32" value={box.width} onCommit={(v) => size(v, ratio ? v / ratio : box.height)} />
+        <NumberField label="Height" suffix="px" digits={0} min={Math.min(20, H)} max={H} className="w-32" value={box.height} onCommit={(v) => size(ratio ? v * ratio : box.width, v)} />
+        <p className="pb-2 text-xs text-soft">Pixels of the original photo, which has {W} × {H}.</p>
+      </div>
     </Modal>
   )
 }

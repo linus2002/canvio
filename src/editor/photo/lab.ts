@@ -13,10 +13,19 @@ export type Backing = { type: 'none' } | { type: 'color'; color: string } | { ty
 export type ToolId = 'hand' | 'rect' | 'ellipse' | 'lasso' | 'polygon' | 'paint' | 'colour' | 'restore' | 'erase' | 'heal' | 'remove' | 'clone' | Brush
 export interface Settings { tool: ToolId; how: How; /** Of 100: a tenth of the longest side. */ size: number; strength: number; soft: number; tolerance: number; joined: boolean }
 interface Block { x: number; y: number; before: ImageData; after: ImageData }
-interface Step { name: string; tag?: string; blocks?: Block[]; keep?: [Mask | null, Mask | null]; sel?: [Mask | null, Mask | null]; backing?: [Backing, Backing]; layer?: Mask }
+/** How the photo that was opened lies in the one on the bench: its scale and where its corner is. */
+export interface Lie { k: number; x: number; y: number }
+/** Pixels to add on each side. */
+export interface Room { left: number; right: number; top: number; bottom: number }
+export const NO_ROOM: Room = { left: 0, right: 0, top: 0, bottom: 0 }
+/** Everything that changes with the size of the photo. */
+interface Frame { c: HTMLCanvasElement; keep: Mask | null; sel: Mask | null; lie: Lie }
+interface Step { name: string; tag?: string; frame?: [Frame, Frame]; blocks?: Block[]; keep?: [Mask | null, Mask | null]; sel?: [Mask | null, Mask | null]; backing?: [Backing, Backing]; layer?: Mask }
 type Spot = [number, number]
 
 export const MOST = 24e6
+/** The longest side a photo may have; filters work on no more. */
+export const LONGEST = 4096
 const FINE = 2048, BLOCK = 256, ROOM = 320e6
 const NEEDS_SELECTION = new Set<ToolId>(['rect', 'ellipse', 'lasso', 'polygon', 'paint', 'colour'])
 const BRUSHES = new Set<ToolId>(['paint', 'restore', 'erase', 'heal', 'remove', 'clone', 'redeye', 'smooth', 'teeth', 'eyes', 'wrinkles'])
@@ -43,18 +52,24 @@ class Shade {
   }
 }
 
+/** The size of the masks that go with a photo. */
+const fine = (c: HTMLCanvasElement): { w: number; h: number } => { const k = Math.min(1, FINE / Math.max(c.width, c.height)); return { w: Math.max(1, Math.round(c.width * k)), h: Math.max(1, Math.round(c.height * k)) } }
+
 export class Lab {
-  readonly w: number
-  readonly h: number
+  w = 1
+  h = 1
   /** Smaller than 1 when the photo has more pixels than can be worked on. */
   readonly shrunk: number
-  readonly mw: number
-  readonly mh: number
-  private work: HTMLCanvasElement
-  private g: CanvasRenderingContext2D
+  mw = 1
+  mh = 1
+  lie: Lie
+  /** Room that is about to be added, shown around the photo. */
+  plan: Room | null = null
+  private work!: HTMLCanvasElement
+  private g!: CanvasRenderingContext2D
   /** A small copy for looking at the whole photo and for finding things in it. */
-  private mini: HTMLCanvasElement
-  private mg: CanvasRenderingContext2D
+  private mini!: HTMLCanvasElement
+  private mg!: CanvasRenderingContext2D
   /** What stays of the photo, or null for all of it. */
   keep: Mask | null = null
   sel: Mask | null = null
@@ -62,16 +77,16 @@ export class Lab {
   set: Settings = { tool: 'rect', how: 'new', size: 40, strength: 100, soft: 40, tolerance: 12, joined: true }
   steps: Step[] = []
   at = 0
-  busy: { name: string; share?: number } | null = null
+  busy: { name: string; share?: number; /** Seconds to go, as far as can be told. */ left?: number } | null = null
   /** Where the clone stamp copies from. */
   source: Spot | null = null
   view = { k: 1, x: 0, y: 0 }
   comparing = false
   /** In the background tools, what was cut away shows faintly. */
   ghost = false
-  private keepShade: Shade
-  private selShade: Shade
-  private holeShade: Shade
+  private keepShade!: Shade
+  private selShade!: Shade
+  private holeShade!: Shade
   private rim: Path2D | null = null
   private behind: CanvasImageSource | null = null
   private soft: { amount: number; c: HTMLCanvasElement } | null = null
@@ -88,14 +103,22 @@ export class Lab {
   constructor(private original: HTMLImageElement, keep: Mask | null) {
     const W = original.naturalWidth, H = original.naturalHeight
     this.shrunk = Math.min(1, Math.sqrt(MOST / (W * H)))
-    this.w = Math.max(1, Math.round(W * this.shrunk)); this.h = Math.max(1, Math.round(H * this.shrunk))
-    const k = Math.min(1, FINE / Math.max(this.w, this.h))
-    this.mw = Math.max(1, Math.round(this.w * k)); this.mh = Math.max(1, Math.round(this.h * k));
-    [this.work, this.g] = sheet(this.w, this.h); [this.mini, this.mg] = sheet(this.mw, this.mh)
-    this.g.imageSmoothingQuality = this.mg.imageSmoothingQuality = 'high'
-    this.g.drawImage(original, 0, 0, this.w, this.h); this.mg.drawImage(original, 0, 0, this.mw, this.mh)
-    this.keepShade = new Shade(this.mw, this.mh); this.selShade = new Shade(this.mw, this.mh); this.holeShade = new Shade(this.mw, this.mh, [255, 79, 203])
-    if (keep) { this.keep = resized(keep, this.mw, this.mh); this.keepShade.put(this.keep) }
+    const [c, g] = sheet(W * this.shrunk, H * this.shrunk), { w, h } = fine(c)
+    g.imageSmoothingQuality = 'high'; g.drawImage(original, 0, 0, c.width, c.height)
+    this.lie = { k: this.shrunk, x: 0, y: 0 }
+    this.lay({ c, keep: keep && resized(keep, w, h), sel: null, lie: this.lie })
+  }
+  /** Puts a photo of any size on the bench. */
+  private lay(f: Frame): void {
+    this.work = f.c; this.g = f.c.getContext('2d', { willReadFrequently: true })!; this.w = f.c.width; this.h = f.c.height; this.lie = f.lie
+    const { w, h } = fine(f.c)
+    this.mw = w; this.mh = h; [this.mini, this.mg] = sheet(w, h)
+    this.g.imageSmoothingQuality = this.mg.imageSmoothingQuality = 'high'; this.mg.drawImage(f.c, 0, 0, w, h)
+    this.keepShade = new Shade(w, h); this.selShade = new Shade(w, h); this.holeShade = new Shade(w, h, [255, 79, 203])
+    this.showKeep(f.keep); this.showSel(f.sel)
+    this.source = null; this.soft = null; this.plan = null
+    void this.readyBacking(this.backing)
+    if (this.host) { this.fitted = true; this.fit() }
   }
 
   /* Listening, for the interface */
@@ -107,7 +130,9 @@ export class Lab {
   get canUndo(): boolean { return this.at > 0 && !this.busy }
   get canRedo(): boolean { return this.at < this.steps.length && !this.busy }
   private get done(): Step[] { return this.steps.slice(0, this.at) }
-  get repainted(): boolean { return this.lost.blocks || this.done.some((s) => s.blocks) }
+  get repainted(): boolean { return this.lost.blocks || this.done.some((s) => s.blocks || s.frame) }
+  /** The photo got another size, or room around it. */
+  get reframed(): boolean { return this.lost.frame || this.done.some((s) => s.frame) }
   get recut(): boolean { return this.lost.keep || this.done.some((s) => s.keep) }
   get rebacked(): boolean { return this.lost.backing || this.done.some((s) => s.backing) }
   get layers(): Mask[] { return [...this.lost.layers, ...this.done.flatMap((s) => (s.layer ? [s.layer] : []))] }
@@ -115,7 +140,7 @@ export class Lab {
 
   /* Steps */
 
-  private weight(s: Step): number { return (s.blocks?.reduce((n, b) => n + b.before.data.length * 2, 0) ?? 0) + (s.keep || s.sel || s.layer ? this.mw * this.mh : 0) }
+  private weight(s: Step): number { return (s.frame?.reduce((n, f) => n + f.c.width * f.c.height * 4, 0) ?? 0) + (s.blocks?.reduce((n, b) => n + b.before.data.length * 2, 0) ?? 0) + (s.keep || s.sel || s.layer ? this.mw * this.mh : 0) }
   private push(s: Step): void {
     const last = this.steps[this.at - 1]
     this.steps.length = this.at
@@ -124,13 +149,14 @@ export class Lab {
     else this.steps.push(s)
     // The oldest steps are let go when they take too much memory. What they did stays; only taking them back does not.
     let sum = this.steps.reduce((n, x) => n + this.weight(x), 0)
-    while (sum > ROOM && this.steps.length > 1) { const old = this.steps[0]; sum -= this.weight(old); this.lost = { blocks: this.lost.blocks || !!old.blocks, keep: this.lost.keep || !!old.keep, backing: this.lost.backing || !!old.backing, layers: [...this.lost.layers, ...(old.layer ? [old.layer] : [])] }; this.steps.shift() }
+    while (sum > ROOM && this.steps.length > 1) { const old = this.steps[0]; sum -= this.weight(old); this.lost = { blocks: this.lost.blocks || !!old.blocks, keep: this.lost.keep || !!old.keep, backing: this.lost.backing || !!old.backing, frame: this.lost.frame || !!old.frame, layers: [...this.lost.layers, ...(old.layer ? [old.layer] : [])] }; this.steps.shift() }
     this.at = this.steps.length
     this.tell()
   }
   /** What steps that were let go had done. */
-  lost = { blocks: false, keep: false, backing: false, layers: [] as Mask[] }
+  lost = { blocks: false, keep: false, backing: false, frame: false, layers: [] as Mask[] }
   private apply(s: Step, k: 0 | 1): void {
+    if (s.frame) this.lay(s.frame[k])
     if (s.blocks) for (const b of s.blocks) { const d = k ? b.after : b.before; this.g.putImageData(d, b.x, b.y); this.small({ x: b.x, y: b.y, w: d.width, h: d.height }) }
     if (s.keep) this.showKeep(s.keep[k])
     if (s.sel) this.showSel(s.sel[k])
@@ -189,6 +215,52 @@ export class Lab {
     if (!s?.size) return
     this.push({ name, blocks: [...s.values()].map((b) => ({ x: b.x, y: b.y, before: b.d, after: this.read({ x: b.x, y: b.y, w: b.d.width, h: b.d.height }) })) })
   }
+  /* Size */
+
+  /** Shows where room would be added. */
+  planned(p: Room | null): void { if (p === this.plan) return; this.plan = p && Object.values(p).some((v) => v > 0) ? p : null; if (this.fitted) this.fit(); else this.tell() }
+  private reframe(name: string, c: HTMLCanvasElement, keep: Mask | null, lie: Lie, tag?: string): void {
+    const was: Frame = { c: this.work, keep: this.keep, sel: this.sel, lie: this.lie }, now: Frame = { c, keep, sel: null, lie }
+    this.drop(); this.lay(now); this.push({ name, tag, frame: [was, now] })
+  }
+  /** Fewer or more pixels, evenly. */
+  scale(f: number): void {
+    const w = Math.round(this.w * f), h = Math.round(this.h * f)
+    if (this.busy || (w === this.w && h === this.h) || w < 1 || h < 1) return
+    let from = this.work
+    // Halving step by step uses every pixel, so a much smaller photo does not flicker.
+    while (from.width > w * 2 && from.height > h * 2) { const [c, g] = sheet(from.width / 2, from.height / 2); g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, c.width, c.height); from = c }
+    const [c, g] = sheet(w, h), m = fine(c), k = w / this.w
+    g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, w, h)
+    this.reframe('Number of pixels', c, this.keep && resized(this.keep, m.w, m.h), { k: this.lie.k * k, x: this.lie.x * k, y: this.lie.y * k })
+  }
+  async enlarge(times: 2 | 4): Promise<void> {
+    const { data, width, height } = this.read(this.whole()), made = await this.task('Enlarging', (signal, step) => run({ do: 'enlarge', img: { width, height, data }, times }, { signal, onProgress: step }))
+    if (!made || this.closed) return
+    const [c, g] = sheet(made.width, made.height), m = fine(c)
+    g.putImageData(new ImageData(new Uint8ClampedArray(made.data), made.width, made.height), 0, 0)
+    this.reframe(`${times} times larger`, c, this.keep && resized(this.keep, m.w, m.h), { k: this.lie.k * times, x: this.lie.x * times, y: this.lie.y * times })
+  }
+  /** Adds room around the photo: empty, in one colour, or filled with pieces of the photo itself. */
+  async extend(room: Room, fill: 'photo' | 'clear' | { color: string }): Promise<void> {
+    const W = this.w + room.left + room.right, H = this.h + room.top + room.bottom, s = Math.min(1, LONGEST / Math.max(W, H), Math.sqrt(MOST / (W * H)))
+    if (this.busy || (W === this.w && H === this.h)) return
+    const [c, g] = sheet(W * s, H * s), x = Math.round(room.left * s), y = Math.round(room.top * s), w = Math.round(this.w * s), h = Math.round(this.h * s), m = fine(c), k = m.w / c.width
+    g.imageSmoothingQuality = 'high'
+    if (typeof fill === 'object') { g.fillStyle = fill.color; g.fillRect(0, 0, c.width, c.height) }
+    g.drawImage(this.work, x, y, w, h)
+    // What was cut away stays away, so the new room around a cut-out is empty as well.
+    const set = (inside: Mask, outside: number): Mask => { const out = blank(m.w, m.h, outside), ox = Math.round(x * k), oy = Math.round(y * k); for (let j = 0; j < inside.h; j++) { const to = j + oy; if (to < 0 || to >= m.h) continue; for (let i = 0; i < inside.w; i++) { const at = i + ox; if (at < m.w) out.d[to * m.w + at] = inside.d[j * inside.w + i] } } return out }
+    const iw = Math.max(1, Math.round(w * k)), ih = Math.max(1, Math.round(h * k)), cut = !!this.keep
+    this.reframe('Add room', c, this.keep && set(resized(this.keep, iw, ih), 0), { k: this.lie.k * s, x: this.lie.x * s + x, y: this.lie.y * s + y })
+    if (fill !== 'photo' || cut) return
+    const before = this.at
+    await this.mend(set(blank(iw, ih), 255), 'fill', 'Continuing the photo')
+    if (this.closed) return
+    // Filled and added are one step. When the filling was stopped, the empty room goes too.
+    if (this.at > before) { this.steps.pop(); this.at--; this.tell() } else { this.go(before - 1); this.steps.length = this.at; this.tell() }
+  }
+
   /** The photo in the size the masks have. */
   copy(): Pic { const { width, height, data } = this.mg.getImageData(0, 0, this.mw, this.mh); return { width, height, data } }
 
@@ -197,8 +269,9 @@ export class Lab {
   async task<T>(name: string, fn: (signal: AbortSignal, step: (share: number) => void) => Promise<T>): Promise<T | undefined> {
     if (this.busy) return
     const c = (this.stop = new AbortController())
+    const began = performance.now()
     this.busy = { name }; this.tell()
-    try { return await fn(c.signal, (x) => { this.busy = { name, share: x }; this.tell() }) } catch (e) { if (!c.signal.aborted && !stopped(e)) throw e } finally { this.busy = null; this.stop = null; if (!this.closed) this.tell() }
+    try { return await fn(c.signal, (x) => { const gone = (performance.now() - began) / 1000; this.busy = { name, share: x, left: gone > 4 && x > 0.02 ? (gone * (1 - x)) / x : undefined }; this.tell() }) } catch (e) { if (!c.signal.aborted && !stopped(e)) throw e } finally { this.busy = null; this.stop = null; if (!this.closed) this.tell() }
   }
   cancel(): void { this.stop?.abort() }
 
@@ -301,6 +374,8 @@ export class Lab {
 
   /** The finished photo in full size. */
   picture(): HTMLCanvasElement { return this.work }
+  /** Some of it is clear, so it cannot be kept as a JPG. */
+  seeThrough(): boolean { const { data } = this.mg.getImageData(0, 0, this.mw, this.mh); for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true; return false }
   /** A mask as a grey picture, for keeping. */
   grey(m: Mask): HTMLCanvasElement { const [c, g] = sheet(m.w, m.h), img = g.createImageData(m.w, m.h); for (let i = 0; i < m.d.length; i++) { img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = m.d[i]; img.data[i * 4 + 3] = 255 } g.putImageData(img, 0, 0); return c }
   /** The photo cut out and on its new background, as one picture. */
@@ -320,7 +395,7 @@ export class Lab {
     o.observe(c); size()
     return () => { o.disconnect(); if (this.host === c) this.host = null }
   }
-  fit(): void { const c = this.host; if (!c) return; const w = c.clientWidth, h = c.clientHeight, k = Math.min((w - 48) / this.w, (h - 48) / this.h, 4); this.view = { k, x: (w - this.w * k) / 2, y: (h - this.h * k) / 2 }; this.fitted = true; this.tell() }
+  fit(): void { const c = this.host; if (!c) return; const w = c.clientWidth, h = c.clientHeight, p = this.plan ?? NO_ROOM, W = this.w + p.left + p.right, H = this.h + p.top + p.bottom, k = Math.min((w - 48) / W, (h - 48) / H, 4); this.view = { k, x: (w - W * k) / 2 + p.left * k, y: (h - H * k) / 2 + p.top * k }; this.fitted = true; this.tell() }
   zoom(k: number, px?: number, py?: number): void {
     const c = this.host
     if (!c) return
@@ -338,8 +413,9 @@ export class Lab {
     if (!c || !g) return
     const d = devicePixelRatio || 1, v = this.view, x = v.x * d, y = v.y * d, w = this.w * v.k * d, h = this.h * v.k * d, k = v.k * d
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height)
+    if (this.plan) { const p = this.plan, px = x - p.left * k, py = y - p.top * k, pw = w + (p.left + p.right) * k, ph = h + (p.top + p.bottom) * k; g.fillStyle = 'rgba(113, 0, 214, 0.16)'; g.fillRect(px, py, pw, ph); g.setLineDash([6 * d, 5 * d]); g.strokeStyle = '#a000e8'; g.lineWidth = 1.5 * d; g.strokeRect(px, py, pw, ph); g.setLineDash([]) }
     const from = k <= (this.mw / this.w) * 1.05 ? this.mini : this.work
-    if (this.comparing) { g.drawImage(this.original, x, y, w, h); return }
+    if (this.comparing) { g.drawImage(this.original, x + this.lie.x * k, y + this.lie.y * k, this.original.naturalWidth * this.lie.k * k, this.original.naturalHeight * this.lie.k * k); return }
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip()
     g.translate(x, y); g.fillStyle = (this.squares ??= checks(g, 9 * d)); g.fillRect(0, 0, w, h); g.translate(-x, -y)
     this.paintBacking(g, x, y, w, h)

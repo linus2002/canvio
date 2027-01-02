@@ -1,3 +1,4 @@
+import { withoutCamera } from '@/editor/export/details'
 import { renderPage, renderPageSvg } from '@/editor/canvas/render'
 import { sizeOf } from '@/editor/pages/layout'
 import { getAsset } from '@/services/assets'
@@ -85,7 +86,7 @@ export async function makeFiles(kind: Kind, job: FilesJob, check: () => Promise<
       let file = clean
       for (let n = 2; taken.has(file.toLowerCase()); n++) file = `${stem} ${n}${end}`
       taken.add(file.toLowerCase())
-      files[`Pictures/${file}`] = new Uint8Array(await full.blob.arrayBuffer())
+      files[`Pictures/${file}`] = new Uint8Array(await (await withoutCamera(full.blob)).arrayBuffer())
     }
     const { print } = job, paper = paperOf(job.base, print), unit = print.unit === 'px' ? 'mm' : print.unit
     const about = [`Finished size: ${sizeText(paper.w, paper.h, unit)}`, `Bleed: ${print.bleed ? `${+print.bleed.toFixed(2)} mm on every side` : 'none'}`, `Safe margin: ${+print.safe.toFixed(2)} mm`, `Pages: ${job.pages.length}`, `Colours: ${print.color.mode === 'cmyk' ? `CMYK, ${profileName(print.color)}` : 'RGB'}`, ...(print.color.spots.length ? [`Spot colours: ${print.color.spots.map((s) => s.name).join(', ')}`] : []), ...(print.folds.length ? [`Folds: ${print.folds.map((l) => `${+l.at.toFixed(1)} mm from the ${l.axis === 'x' ? 'left' : 'top'}`).join(', ')}`] : []), ...(print.spine ? [`Spine: ${+print.spine.toFixed(2)} mm`] : []), `Fonts in the PDF: ${pdf!.fonts.join(', ') || 'none'}`]

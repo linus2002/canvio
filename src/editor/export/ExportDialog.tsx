@@ -17,7 +17,7 @@ import { pageLabel, pageName, sizeOf } from '@/editor/pages/layout'
 import { formatPages, parsePages } from './pageRange'
 
 const FORMATS: { id: ExportFormat; name: string; note: string }[] = [
-  { id: 'png', name: 'PNG', note: 'Sharp images, clear backgrounds' }, { id: 'jpg', name: 'JPG', note: 'Small files for photos and posts' }, { id: 'pdf', name: 'PDF', note: 'Printing and documents' }, { id: 'svg', name: 'SVG', note: 'Scales to any size' },
+  { id: 'png', name: 'PNG', note: 'Sharp images, clear backgrounds' }, { id: 'jpg', name: 'JPG', note: 'Small files for photos and posts' }, { id: 'webp', name: 'WebP', note: 'Smallest pictures for websites' }, { id: 'pdf', name: 'PDF', note: 'Printing and documents' }, { id: 'svg', name: 'SVG', note: 'Scales to any size' },
   { id: 'pptx', name: 'PPTX', note: 'PowerPoint, with editable elements' }, { id: 'gif', name: 'GIF', note: 'Short looping animation' }, { id: 'mp4', name: 'MP4', note: 'Video with transitions' }, { id: 'webm', name: 'WebM', note: 'Video for web pages' },
 ]
 
@@ -35,6 +35,7 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
   const [scale, setScale] = useState(Number(last?.scale) || 1)
   const [quality, setQuality] = useState(Number(last?.quality) || 0.92)
   const [transparent, setTransparent] = useState(last?.transparent === true)
+  const [dpi, setDpi] = useState(Number(last?.dpi) || 96), [author, setAuthor] = useState(String(last?.author ?? '')), [copyright, setCopyright] = useState(String(last?.copyright ?? '')), [named, setNamed] = useState(last?.named !== false)
   const [keep, setKeep] = useState(last?.keep === true)
   const [fps, setFps] = useState(Number(last?.fps) || 30)
   const [chosen, setChosen] = useState(() => { const shown = pages.filter((p) => !p.hidden); return new Set((shown.length ? shown : pages).map((p) => p.id)) })
@@ -43,7 +44,8 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
   const abort = useRef<AbortController | null>(null)
   useEffect(() => () => abort.current?.abort(), [])
 
-  const raster = format === 'png' || format === 'jpg' || format === 'pdf' || format === 'mp4' || format === 'webm' || format === 'gif'
+  const still = format === 'png' || format === 'jpg' || format === 'webp'
+  const raster = still || format === 'pdf' || format === 'mp4' || format === 'webm' || format === 'gif'
   const video = format === 'mp4' || format === 'webm'
   const cap = video ? 3840 / Math.max(width, height) : format === 'gif' ? 1000 / Math.max(width, height) : maxScale(width, height)
   const real = Math.min(scale, cap)
@@ -59,10 +61,10 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
       // A page nobody has named goes by its place in the design, also in file names.
       const list = pages.map((p, i) => ({ ...p, name: pageName(p, i) })).filter((p) => chosen.has(p.id))
       const shown = board ? await (await import('@/editor/canvas/render')).boardPage(list[0]) : null
-      const { blob, fileName } = await exportDesign({ title, categoryId: design?.categoryId ?? 'custom', width: shown?.width ?? width, height: shown?.height ?? height, pages: shown ? [shown.page] : list, format, scale: shown ? Math.min(scale * 2, 4) : scale, quality, transparent, print, fps, signal: ctrl.signal, onProgress: (f, label) => setProgress({ f, label }) })
+      const { blob, fileName } = await exportDesign({ title, categoryId: design?.categoryId ?? 'custom', width: shown?.width ?? width, height: shown?.height ?? height, pages: shown ? [shown.page] : list, format, scale: shown ? Math.min(scale * 2, 4) : scale, quality, transparent, print, fps, details: still ? { dpi, title: named ? title : '', author: author.trim(), copyright: copyright.trim() } : undefined, signal: ctrl.signal, onProgress: (f, label) => setProgress({ f, label }) })
       downloadBlob(blob, fileName)
       if (keep && designId) await keepExport(blob, fileName, designId)
-      if (designId) { void logActivity({ id: designId, title }, 'Downloaded'); void patchDesign(designId, { exportSettings: { format, scale, quality, transparent, fps, keep } }) }
+      if (designId) { void logActivity({ id: designId, title }, 'Downloaded'); void patchDesign(designId, { exportSettings: { format, scale, quality, transparent, fps, keep, dpi, author, copyright, named } }) }
       toast(`${fileName} downloaded, ${formatBytes(blob.size)}`, 'success')
       onClose()
     } catch (e) {
@@ -81,8 +83,16 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
         {board && <p className="rounded-lg bg-ground p-3 text-[13px] text-soft">Everything on the board is included, cropped to what is in use.</p>}
         {raster && !board && <div><Slider label="Size" min={0.5} max={4} step={0.25} value={scale} format={(v) => `${Math.round(v * 100) / 100}x`} onChange={setScale} />
           <div className="my-2 grid grid-cols-2 gap-3"><NumberField label="Width" suffix="px" value={out[0]} min={16} max={Math.floor(width * cap)} onCommit={(v) => setScale(v / width)} /><NumberField label="Height" suffix="px" value={out[1]} min={16} max={Math.floor(height * cap)} onCommit={(v) => setScale(v / height)} /></div>{real < scale && <p className="text-[13px] text-soft">This is the largest {format.toUpperCase()} size available.</p>}</div>}
-        {(format === 'jpg' || format === 'pdf') && <Slider label="Quality" min={0.4} max={1} step={0.02} value={quality} format={(v) => `${Math.round(v * 100)}%`} onChange={setQuality} />}
-        {(format === 'png' || format === 'svg') && !board && <Toggle label="Transparent background" hint="Leaves out the page background" checked={transparent} onChange={setTransparent} />}
+        {(format === 'jpg' || format === 'webp' || format === 'pdf') && <Slider label="Quality" min={0.4} max={1} step={0.02} value={quality} format={(v) => `${Math.round(v * 100)}%`} onChange={setQuality} />}
+        {(format === 'png' || format === 'webp' || format === 'svg') && !board && <Toggle label="Transparent background" hint="Leaves out the page background" checked={transparent} onChange={setTransparent} />}
+        {still && <details className="rounded-lg border border-line px-3 text-[13px]"><summary className="cursor-pointer py-2.5 font-medium">Print size and details in the file</summary>
+          <div className="space-y-3 pb-3">
+            <div className="grid grid-cols-2 items-end gap-3"><NumberField label="Resolution" suffix="dpi" digits={0} min={36} max={1200} value={dpi} onCommit={setDpi} /><p className="pb-2 text-xs text-soft">Prints at {((out[0] / dpi) * 2.54).toFixed(1)} × {((out[1] / dpi) * 2.54).toFixed(1)} cm{dpi < 200 ? '. Sharp prints need 200 to 300.' : ''}</p></div>
+            <div className="grid grid-cols-2 gap-3"><label className="block space-y-1"><span>Author</span><input className="field h-9 w-full" maxLength={120} value={author} onChange={(e) => setAuthor(e.target.value)} /></label><label className="block space-y-1"><span>Copyright</span><input className="field h-9 w-full" maxLength={200} value={copyright} onChange={(e) => setCopyright(e.target.value)} /></label></div>
+            <Toggle label="Name of the design as the title" checked={named} onChange={setNamed} />
+            <p className="text-xs text-soft">Anyone with the file can read these. The camera, date and place of your photos are never included.</p>
+          </div>
+        </details>}
         {plays && <div className="rounded-lg bg-brand-tint p-3 text-[13px]"><p>This file shows how the pages look. Buttons, popups, sounds and videos only work on a web page.</p><Button size="sm" className="mt-2" onClick={() => useEditor.setState({ dialog: 'play' })}>Preview and download the web page</Button></div>}
         {print && format === 'pdf' && <div className="rounded-lg bg-brand-tint p-3 text-[13px]"><p>This PDF is for looking at and sharing. For a print shop, use the print-ready PDF with bleed and {print.color.mode === 'cmyk' ? 'CMYK colours' : 'sharp text'}.</p><Button size="sm" className="mt-2" onClick={() => useEditor.setState({ dialog: 'print' })}>Print-ready PDF</Button></div>}
         {format === 'pptx' && <p className="rounded-lg bg-ground p-3 text-[13px] text-soft">Text, shapes, lines and charts stay editable in PowerPoint. Photos, gradients and text with effects become separate pictures. PowerPoint needs the same fonts installed.</p>}
@@ -96,8 +106,8 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
               <label className="flex items-center gap-2"><span>Pages</span><input aria-label="Pages to download" aria-invalid={badRange} className={cx('field h-8 w-28 py-1 text-[13px]', badRange && 'border-danger')} placeholder="1-3, 5" value={range ?? formatPages(pages.flatMap((p, i) => (chosen.has(p.id) ? [i] : [])))} onChange={(e) => { setRange(e.target.value); const hit = parsePages(e.target.value, pages.length); if (hit) setChosen(new Set(hit.map((i) => pages[i].id))) }} onBlur={() => setRange(null)} /></label></div>
             {badRange && <p role="alert" className="mb-2 text-[13px] text-danger">Write pages like 1-3, 5, up to {pages.length}.</p>}
             <div className="thin-scroll flex gap-2 overflow-x-auto p-0.5">{pages.map((p, i) => <Pick key={p.id} page={p} i={i} w={sizeOf(p, { width, height }).width} h={sizeOf(p, { width, height }).height} on={chosen.has(p.id)} toggle={() => { setRange(null); setChosen((s) => { const n = new Set(s); if (!n.delete(p.id)) n.add(p.id); return n }) }} />)}</div>
-            {mixed && <p className="mt-2 text-[13px] text-soft">{['png', 'jpg', 'svg', 'pdf'].includes(format) ? 'Pages with a size of their own keep it. The size above is for the others.' : 'Pages with a size of their own are fitted to the size of the design.'}</p>}
-            {(format === 'png' || format === 'jpg' || format === 'svg') && chosen.size > 1 && <p className="mt-2 text-[13px] text-soft">Several pages download as one zip file.</p>}
+            {mixed && <p className="mt-2 text-[13px] text-soft">{['png', 'jpg', 'webp', 'svg', 'pdf'].includes(format) ? 'Pages with a size of their own keep it. The size above is for the others.' : 'Pages with a size of their own are fitted to the size of the design.'}</p>}
+            {(still || format === 'svg') && chosen.size > 1 && <p className="mt-2 text-[13px] text-soft">Several pages download as one zip file.</p>}
           </div>
         )}
       </fieldset>

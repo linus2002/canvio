@@ -11,7 +11,7 @@ export type Job =
   | { do: 'refine'; img: Pic; mask: Mask; px: number }
   | { do: 'heal' | 'fill'; img: Pic; mask: Mask }
   | { do: 'backdrop'; img: Pic; mask: Mask; amount: number }
-  | { do: 'enlarge'; img: Pic }
+  | { do: 'enlarge'; img: Pic; times: 2 | 4 }
 export type Made<J extends Job> = J['do'] extends 'heal' | 'fill' ? Patch | null : J['do'] extends 'backdrop' | 'enlarge' ? Pic : Mask
 
 async function work(j: Job, step: (share: number) => void): Promise<Mask | Pic | Patch | null> {
@@ -23,7 +23,7 @@ async function work(j: Job, step: (share: number) => void): Promise<Mask | Pic |
     case 'heal': return heal(j.img, j.mask)
     case 'fill': return fill(j.img, j.mask, step)
     case 'backdrop': return softBackdrop(j.img, j.mask, j.amount)
-    case 'enlarge': return enlarge(j.img, step)
+    case 'enlarge': return enlarge(j.img, j.times, step)
   }
 }
 const scope = self as unknown as { onmessage: (e: MessageEvent<{ id: number; job: Job }>) => void; postMessage(m: unknown, move?: Transferable[]): void }
