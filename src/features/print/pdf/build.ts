@@ -2,6 +2,7 @@ import { Group, Path, Rect, StaticCanvas, Textbox, config, type FabricObject } f
 import { sizeOf, type Size } from '@/editor/pages/layout'
 import { backgroundObject, reviveObjects } from '@/editor/canvas/render'
 import { objectName, type CObject } from '@/editor/canvas/fabric'
+import { baseOf, blended } from '@/editor/canvas/clipDown'
 import { DesignImage } from '@/editor/images/DesignImage'
 import { assetUrl } from '@/services/assets'
 import { loadDesignFonts } from '@/services/fonts'
@@ -48,6 +49,7 @@ export interface PdfReport {
 
 const PT = 72 / MM_PER_INCH
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
+const pdfBlend = (m: string) => (m === 'source-over' ? 'Normal' : m.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(''))
 const WHY: Record<string, string> = { pattern: 'a colour blend on letters or a line', font: 'letters that cannot be put in the file as text', gradient: 'a see-through colour blend', clip: 'an unusual outline', pixels: 'an effect', path: 'an effect', blending: 'an effect' }
 const bytes = (s: string) => new TextEncoder().encode(s)
 const rest = () => new Promise((r) => setTimeout(r))
@@ -167,7 +169,7 @@ class Maker {
         shelf.spaces.set('RGB', this.srgb!)
         return `/RGB ${stroke ? 'CS' : 'cs'} ${rgb.map((v) => num(v / 255)).join(' ')} ${stroke ? 'SCN' : 'scn'}`
       },
-      alpha: (fill, stroke) => `/${name(shelf.states, 'G', `${Math.round(fill * 1000)}_${Math.round(stroke * 1000)}`, () => this.file.add(`<</Type/ExtGState/ca ${num(fill)}/CA ${num(stroke)}>>`))}`,
+      alpha: (fill, stroke, blend = '') => `/${name(shelf.states, 'G', `${Math.round(fill * 1000)}_${Math.round(stroke * 1000)}${blend}`, () => this.file.add(`<</Type/ExtGState/ca ${num(fill)}/CA ${num(stroke)}${blend && `/BM/${blend}`}>>`))}`,
       gradient: (g) => `/${name(shelf.shadings, 'H', String(++this.count), () => this.shading(g))}`,
       picture: (p) => { const id = this.file.reserve(); later.push({ id, p }); return `/${name(shelf.objects, 'I', String(++this.count), () => id)}` },
       letters: (style, text) => this.letters.write(style, text, shelf.fonts),
@@ -239,7 +241,9 @@ class Maker {
   private draw(rec: Recorder, o: FabricObject, at: { canvas: StaticCanvas; size: Size; number: number }): void {
     if (!o.visible || o.opacity <= 0 || o.excludeFromExport) return
     // The shadow is faded on its own, so it shows through a see-through element as it does on the screen.
-    const fade = (draw: () => void) => { if (o.opacity < 1) rec.faded(o.opacity, draw); else draw() }
+    // PDF knows the same ways of mixing as the screen, under slightly different names.
+    const mix = blended(o) ? pdfBlend(o.globalCompositeOperation) : undefined
+    const fade = (draw: () => void) => { if (o.opacity < 1 || mix) rec.faded(o.opacity, draw, mix); else draw() }
     if (o.shadow) fade(() => this.shadow(rec, o, at))
     fade(() => this.shape(rec, o, at))
   }
@@ -247,6 +251,7 @@ class Maker {
   private shape(rec: Recorder, o: FabricObject, at: { canvas: StaticCanvas; size: Size; number: number }): void {
     const mark = rec.mark(), { shadow } = o, clipPath = o.clipPath as FabricObject | undefined
     try {
+      if (baseOf(o)) throw new NotVector('clip')
       rec.save()
       rec.transform(...(o.calcOwnMatrix() as Matrix))
       if (o instanceof Group) {

@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, ClipboardPaste, Copy, CopyPlus, Crop, Eye, EyeOff, Files, Group, Layers, Lock, LockOpen, MessageSquare, PaintBucket, Pencil, Scaling, Settings2, Trash2, Ungroup } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, ClipboardPaste, Copy, CopyPlus, CornerLeftDown, Crop, Eye, EyeOff, Files, Group, Layers, Lock, LockOpen, MessageSquare, PaintBucket, Pencil, Scaling, Settings2, Trash2, Ungroup } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { MenuDivider, MenuItem } from '@/components/ui'
@@ -68,6 +68,7 @@ export function ContextMenu() {
         <MenuItem icon={ArrowDownToLine} hint="Ctrl [" onSelect={act(() => editor().arrange('back'))}>Send to back</MenuItem>
         {s.canGroup && <MenuItem icon={Group} hint="Ctrl G" onSelect={act(() => editor().group())}>Group</MenuItem>}
         {s.canUngroup && <MenuItem icon={Ungroup} hint="Ctrl Shift G" onSelect={act(() => editor().ungroup())}>Ungroup</MenuItem>}
+        <MenuItem icon={CornerLeftDown} disabled={s.locked} onSelect={act(() => editor().toggleClip())}>{s.clipped ? 'Release clipping' : 'Clip to the layer below'}</MenuItem>
         <MenuItem icon={s.locked ? LockOpen : Lock} hint="Ctrl L" onSelect={act(() => editor().toggleLock())}>{s.locked ? 'Unlock' : 'Lock'}</MenuItem>
         <MenuItem icon={MessageSquare} onSelect={act(() => useEditor.setState({ inspector: 'comments' }))}>Comment</MenuItem>
         {others.length > 0 && <><MenuDivider /><p className="px-2.5 py-1 text-xs text-soft">Copy to page</p>{others.length > 1 && <MenuItem onSelect={act(() => editor().copyToPage('all'))}>All other pages</MenuItem>}{others.slice(0, 12).map((p) => <MenuItem key={p.id} disabled={p.locked} onSelect={act(() => editor().copyToPage(p.id))}>{pageLabel(p, pages.indexOf(p))}</MenuItem>)}</>}

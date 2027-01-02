@@ -4,10 +4,14 @@ import type { ImageAdjustments } from '@/types'
 export const NEUTRAL: ImageAdjustments = {
   brightness: 0, contrast: 0, saturation: 0, exposure: 0, temperature: 0, tint: 0,
   highlights: 0, shadows: 0, grayscale: 0, sepia: 0, blur: 0, sharpness: 0,
+  vibrance: 0, hue: 0, gamma: 0, fade: 0, clarity: 0, glow: 0, gaussian: 0, motion: 0, motionAngle: 0,
+  duotone: 0, overlay: 0, gradient: 0, gradientAngle: 0, texture: 0, vignette: 0, grain: 0, noise: 0,
+  bulge: 0, swirl: 0, wave: 0, tiltX: 0, tiltY: 0, straighten: 0, outline: 0,
 }
 
-type ColorAdjustments = Omit<ImageAdjustments, 'blur' | 'sharpness'>
-const KEYS = Object.keys(NEUTRAL).filter((k) => k !== 'blur' && k !== 'sharpness') as (keyof ColorAdjustments)[]
+const KEYS = ['brightness', 'contrast', 'saturation', 'exposure', 'temperature', 'tint', 'highlights', 'shadows', 'grayscale', 'sepia', 'vibrance', 'hue', 'gamma', 'fade'] as const
+type ColorAdjustments = Pick<ImageAdjustments, (typeof KEYS)[number]>
+const colorsOf = (a: ImageAdjustments) => Object.fromEntries(KEYS.map((k) => [k, a[k]])) as unknown as ColorAdjustments
 const uniform = (k: string) => `u${k[0].toUpperCase()}${k.slice(1)}`
 
 const smooth = (a: number, b: number, x: number) => {
@@ -19,6 +23,7 @@ const smooth = (a: number, b: number, x: number) => {
 export function adjustPixels(data: Uint8ClampedArray, a: ColorAdjustments): void {
   const gain = 2 ** a.exposure
   const slope = a.contrast >= 0 ? 1 + a.contrast * 1.5 : 1 + a.contrast * 0.8
+  const bend = 2 ** -a.gamma, turn = a.hue * Math.PI, cos = Math.cos(turn), sin = Math.sin(turn) / Math.sqrt(3), rest = (1 - cos) / 3, unit = (v: number) => Math.min(1, Math.max(0, v))
   for (let i = 0; i < data.length; i += 4) {
     let r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255
     r = (r * gain + a.brightness * 0.5 - 0.5) * slope + 0.5 + a.temperature * 0.18 + a.tint * 0.08
@@ -29,10 +34,21 @@ export function adjustPixels(data: Uint8ClampedArray, a: ColorAdjustments): void
     r += lift; g += lift; b += lift; l += lift
     const sat = (1 + a.saturation) * (1 - a.grayscale)
     r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat
+    if (a.vibrance) {
+      // The dull colours move most, so skin and bright areas stay believable.
+      const v = 1 + a.vibrance * (1 - unit(Math.max(r, g, b) - Math.min(r, g, b)))
+      r = l + (r - l) * v; g = l + (g - l) * v; b = l + (b - l) * v
+    }
+    if (a.hue) {
+      const s = (r + g + b) * rest, hr = r * cos + s + (b - g) * sin, hg = g * cos + s + (r - b) * sin
+      b = b * cos + s + (g - r) * sin; r = hr; g = hg
+    }
     if (a.sepia) {
       const sr = r * 0.393 + g * 0.769 + b * 0.189, sg = r * 0.349 + g * 0.686 + b * 0.168, sb = r * 0.272 + g * 0.534 + b * 0.131
       r += (sr - r) * a.sepia; g += (sg - g) * a.sepia; b += (sb - b) * a.sepia
     }
+    if (a.gamma) { r = unit(r) ** bend; g = unit(g) ** bend; b = unit(b) ** bend }
+    if (a.fade) { const k = 1 - a.fade * 0.35, up = a.fade * 0.22; r = unit(r) * k + up; g = unit(g) * k + up; b = unit(b) * k + up }
     data[i] = r * 255; data[i + 1] = g * 255; data[i + 2] = b * 255
   }
 }
@@ -63,8 +79,12 @@ export class AdjustFilter extends filters.BaseFilter<'CanvioAdjust', ColorAdjust
         float lift = uHighlights * 0.35 * smoothstep(0.4, 1.0, l) + uShadows * 0.35 * (1.0 - smoothstep(0.0, 0.6, l));
         c += lift; l += lift;
         c = mix(vec3(l), c, (1.0 + uSaturation) * (1.0 - uGrayscale));
+        if (uVibrance != 0.0) c = mix(vec3(l), c, 1.0 + uVibrance * (1.0 - clamp(max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)), 0.0, 1.0)));
+        if (uHue != 0.0) { float t = uHue * 3.14159265; c = c * cos(t) + vec3((c.r + c.g + c.b) * (1.0 - cos(t)) / 3.0) + (c.brg - c.gbr) * sin(t) / sqrt(3.0); }
         vec3 s = vec3(dot(c, vec3(0.393, 0.769, 0.189)), dot(c, vec3(0.349, 0.686, 0.168)), dot(c, vec3(0.272, 0.534, 0.131)));
         c = mix(c, s, uSepia);
+        if (uGamma != 0.0) c = pow(clamp(c, 0.0, 1.0), vec3(pow(2.0, -uGamma)));
+        if (uFade != 0.0) c = clamp(c, 0.0, 1.0) * (1.0 - uFade * 0.35) + uFade * 0.22;
         gl_FragColor = vec4(clamp(c, 0.0, 1.0) * step(0.001, tex.a), tex.a);
       }`
   }
@@ -128,23 +148,6 @@ export class SharpenFilter extends filters.BaseFilter<'CanvioSharpen', { amount:
 }
 classRegistry.setClass(SharpenFilter)
 
-/** Colour first, then sharpening, then blur. Neutral steps are left out. */
-export function filtersFor({ blur, sharpness, ...color }: ImageAdjustments): filters.BaseFilter<string>[] {
-  const list: { isNeutralState(): boolean }[] = [new AdjustFilter(color), new SharpenFilter({ amount: sharpness })]
-  return [...list.filter((f) => !f.isNeutralState()), ...(blur > 0 ? [new filters.Blur({ blur: blur * 0.5 })] : [])] as filters.BaseFilter<string>[]
-}
-
-export const FILTER_PRESETS: { id: string; name: string; adjust: Partial<ImageAdjustments> }[] = [
-  { id: 'none', name: 'Original', adjust: {} },
-  { id: 'bright', name: 'Daylight', adjust: { exposure: 0.2, saturation: 0.15, shadows: 0.2, temperature: 0.08 } },
-  { id: 'warm', name: 'Amber', adjust: { temperature: 0.4, saturation: 0.1, contrast: 0.05, highlights: -0.15 } },
-  { id: 'cool', name: 'Harbor', adjust: { temperature: -0.35, contrast: 0.1, saturation: -0.05 } },
-  { id: 'vivid', name: 'Market', adjust: { saturation: 0.5, contrast: 0.18 } },
-  { id: 'faded', name: 'Linen', adjust: { contrast: -0.3, saturation: -0.3, shadows: 0.35, temperature: 0.1 } },
-  { id: 'dusk', name: 'Dusk', adjust: { tint: 0.4, temperature: -0.1, exposure: -0.12, contrast: 0.1 } },
-  { id: 'fern', name: 'Fern', adjust: { tint: -0.35, saturation: -0.1, contrast: 0.08 } },
-  { id: 'mono', name: 'Mono', adjust: { grayscale: 1, contrast: 0.1 } },
-  { id: 'noir', name: 'Ink', adjust: { grayscale: 1, contrast: 0.55, shadows: -0.2 } },
-  { id: 'sepia', name: 'Archive', adjust: { sepia: 0.75, contrast: -0.08 } },
-  { id: 'soft', name: 'Haze', adjust: { exposure: 0.12, contrast: -0.2, blur: 0.02, highlights: 0.2 } },
-]
+/** The colour step alone, for the small previews. */
+export const tint = (data: Uint8ClampedArray, a: ImageAdjustments): void => adjustPixels(data, colorsOf(a))
+export const colorFilter = (a: ImageAdjustments): AdjustFilter => new AdjustFilter(colorsOf(a))

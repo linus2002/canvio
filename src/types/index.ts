@@ -96,7 +96,45 @@ export interface ImageAdjustments {
   sepia: number
   blur: number
   sharpness: number
+  vibrance: number
+  hue: number
+  gamma: number
+  fade: number
+  clarity: number
+  glow: number
+  gaussian: number
+  motion: number
+  /** One is 90 degrees. */
+  motionAngle: number
+  duotone: number
+  overlay: number
+  gradient: number
+  /** One is 180 degrees. */
+  gradientAngle: number
+  texture: number
+  vignette: number
+  grain: number
+  noise: number
+  bulge: number
+  swirl: number
+  wave: number
+  tiltX: number
+  tiltY: number
+  /** One is 45 degrees. */
+  straighten: number
+  outline: number
+  /* What some of the effects above are made with. Each has a default of its own. */
+  duoDark?: string
+  duoLight?: string
+  overlayColor?: string
+  overlayMode?: TintMode
+  gradientFrom?: string
+  gradientTo?: string
+  gradientMode?: TintMode
+  textureId?: string
+  outlineColor?: string
 }
+export type TintMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'soft'
 
 export type ObjectKind =
   | 'text' | 'shape' | 'line' | 'image' | 'frame' | 'chart' | 'graphic' | 'drawing' | 'group' | 'block'
@@ -142,6 +180,10 @@ export interface CustomProps {
   assetId?: string
   adjust?: ImageAdjustments
   filterPreset?: string
+  /** How strong the filter is. Without it, `adjust` already has the filter's own values in it, as older projects do. */
+  filterAmount?: number
+  /** Drawn only where the element under it is. */
+  clipTo?: boolean
   maskShape?: string
   frameShape?: string
   chart?: ChartSpec

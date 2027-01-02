@@ -10,16 +10,15 @@ import { BackgroundPanel } from '@/editor/background/BackgroundPanel'
 import { editor } from '@/editor/canvas/EditorController'
 import { CHART_KINDS } from '@/editor/elements/charts'
 import { parseRows } from '@/editor/elements/chartData'
-import { FILTER_PRESETS, NEUTRAL } from '@/editor/images/AdjustFilter'
+import { PhotoPanel } from '@/editor/images/PhotoPanel'
 import { PageSettings, PageTiming } from '@/editor/pages/PageSettings'
 import { TEXT_EFFECTS } from '@/editor/text/textTools'
 import { EASINGS, EFFECTS, LOOPS } from '@/features/animation/engine'
 import { CommentsPanel } from '@/features/collaboration/CommentsPanel'
-import { useAssetUrl } from '@/hooks'
 import { currentPage, useEditor, type InspectorId, type SelectionInfo } from '@/stores/editor'
 import { useLibrary } from '@/stores/library'
 import { toast } from '@/stores/ui'
-import type { ChartSpec, Easing, ElementAnimation, ImageAdjustments, Keyframe, LoopAnimation, PageDoc } from '@/types'
+import type { ChartSpec, Easing, ElementAnimation, Keyframe, LoopAnimation, PageDoc } from '@/types'
 import { cx } from '@/utils'
 import { normalizeHex, parseColor, withAlpha } from '@/utils/color'
 import InteractInspector from '@/features/interactive/InteractInspector'
@@ -92,33 +91,6 @@ const Effects = ({ s }: { s: SelectionInfo }) => <div className="space-y-6">{s.t
 const PREVIEW: Record<string, React.CSSProperties> = {
   shadow: { textShadow: '2px 2px 2px rgba(22,33,29,.35)' }, lift: { textShadow: '0 4px 9px rgba(22,33,29,.5)' }, outline: { WebkitTextStroke: '1px #16211d', color: '#fff' }, hollow: { WebkitTextStroke: '1px #16211d', color: 'transparent' },
   neon: { color: '#7100d6', textShadow: '0 0 8px #d28bff' }, block: { textShadow: '3px 3px 0 rgba(22,33,29,.3)' }, highlight: { background: '#ffd84d' },
-}
-
-const SLIDERS: [keyof ImageAdjustments, string, number][] = [
-  ['brightness', 'Brightness', -1], ['contrast', 'Contrast', -1], ['saturation', 'Saturation', -1], ['exposure', 'Exposure', -1], ['temperature', 'Temperature', -1], ['tint', 'Tint', -1],
-  ['highlights', 'Highlights', -1], ['shadows', 'Shadows', -1], ['grayscale', 'Grayscale', 0], ['sepia', 'Sepia', 0], ['sharpness', 'Sharpness', 0], ['blur', 'Blur', 0],
-]
-
-/** A CSS estimate for the small preset previews. The canvas uses the real filter. */
-const cssFilter = (a: Partial<ImageAdjustments>) => `brightness(${1 + (a.exposure ?? 0) * 0.7 + (a.brightness ?? 0) * 0.5}) contrast(${1 + (a.contrast ?? 0)}) saturate(${1 + (a.saturation ?? 0)}) grayscale(${a.grayscale ?? 0}) sepia(${Math.max(a.sepia ?? 0, (a.temperature ?? 0) * 0.7, 0)}) hue-rotate(${(a.tint ?? 0) * 40 + Math.min(0, a.temperature ?? 0) * -30}deg)`
-
-function Adjust({ s }: { s: SelectionInfo }) {
-  const im = s.image!
-  const url = useAssetUrl(im.assetId ?? undefined)
-  const [tab, setTab] = useState<'filters' | 'adjust'>('filters')
-  return (
-    <div className="space-y-5">
-      <Segmented label="Photo tools" value={tab} onChange={setTab} options={[{ value: 'filters', label: 'Filters' }, { value: 'adjust', label: 'Adjust' }]} />
-      {tab === 'filters' ? (
-        <div className="grid grid-cols-3 gap-2">{FILTER_PRESETS.map((f) => <button key={f.id} type="button" aria-pressed={im.preset === f.id} onClick={() => editor().setAdjust({ ...NEUTRAL, ...f.adjust }, f.id)} className="text-center text-xs"><span className={cx('mb-1 block aspect-square overflow-hidden rounded-lg bg-ground', im.preset === f.id && 'outline-2 outline-offset-2 outline-brand')}>{url && <img src={url} alt="" className="size-full object-cover" style={{ filter: cssFilter(f.adjust) }} />}</span>{f.name}</button>)}</div>
-      ) : (
-        <div className="space-y-3">
-          {SLIDERS.map(([k, label, min]) => <Slider key={k} label={label} min={min * 100} max={100} value={Math.round(im.adjust[k] * 100)} resetTo={0} onChange={(v) => editor().setAdjust({ ...im.adjust, [k]: v / 100 })} />)}
-          <Button className="w-full" onClick={() => editor().setAdjust(NEUTRAL, 'none')}>Reset all</Button>
-        </div>
-      )}
-    </div>
-  )
 }
 
 const seconds = (v: number) => `${v.toFixed(1)} s`
@@ -248,7 +220,7 @@ export function Inspector() {
       case 'interact': return <InteractInspector />
       case 'position': return s ? <Position s={s} /> : <Hint>Select an element to place it precisely</Hint>
       case 'effects': return s ? <Effects s={s} /> : <Hint>Select an element to add an effect</Hint>
-      case 'adjust': return s?.image ? <Adjust s={s} /> : <Hint>Select a photo to edit it</Hint>
+      case 'adjust': return s?.image ? <PhotoPanel key={s.ids[0]} s={s} /> : <Hint>Select a photo to edit it</Hint>
       case 'animate': return <Animate s={s} />
       case 'chart': return s?.chart?.plot ? <Suspense><PlotEditor key={s.ids[0]} spec={s.chart} /></Suspense> : s?.chart ? <ChartEditor key={s.ids[0]} spec={s.chart} /> : <Hint>Select a chart to edit its data</Hint>
       case 'notes': return <Notes />

@@ -7,6 +7,8 @@ export interface ShowLayer {
   id: string; name: string; x: number; y: number; w: number; h: number
   /** The middle that it turns and grows around. */
   cx: number; cy: number
+  /** How its picture mixes with what is under it. */
+  blend?: string
   pic?: string; alt: string; hidden?: boolean; act?: Interaction[]; in?: ShowMove; out?: ShowMove; loop?: ShowMove
   block?: BlockSpec & { still?: string }
 }

@@ -2,6 +2,7 @@ import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, CaseSensitive, CopyPlus, Crop, FlipHorizontal2, FlipVertical2, Group, Italic, List, ListOrdered, Lock, LockOpen, Minus, Move,
   CornerDownRight, MousePointerClick, PaintBucket, PenLine, StickyNote, Type, Plus, Spline, Scissors, SlidersHorizontal, Sparkles, Strikethrough, Trash2, Underline, Ungroup, WandSparkles, Zap, Blend, ArrowRightFromLine, ArrowLeftFromLine, SquareRoundCorner, ChartColumn, Shapes, Replace, RotateCcw, RotateCw, Settings2,
 } from 'lucide-react'
+import { BlendPick } from '@/editor/images/BlendPick'
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Button, IconButton, Menu, MenuItem, NumberField, Popover, Segmented, Slider, type IconType } from '@/components/ui'
 import { PaintButton } from '@/components/ui/ColorPicker'
@@ -199,6 +200,7 @@ export function ContextBar() {
         <Divider />
         <Popover width={240} panelClass="p-4" trigger={({ open, toggle }) => <IconButton tip="none" icon={Blend} label="Transparency" aria-expanded={open} onClick={toggle} />}>
           <Slider label="Opacity" min={0} max={1} step={0.01} value={s.opacity} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => ed.setOpacity(v)} />
+          <BlendPick s={s} />
         </Popover>
         {s.kind !== 'text' && <Tool icon={WandSparkles} label="Shadow" onClick={() => toggleInspector('effects')} />}
         {!board && <Tool icon={Zap} label="Animate" onClick={() => toggleInspector('animate')} />}

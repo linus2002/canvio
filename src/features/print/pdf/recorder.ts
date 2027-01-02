@@ -25,7 +25,7 @@ export interface Glyphs { font: string; slant: boolean; bold: boolean; glyphs: {
 /** What the recorder needs from the file that is being made. Every answer is the name of something in it. */
 export interface Supplies {
   color: (rgb: [number, number, number], stroke: boolean, large: boolean) => string
-  alpha: (fill: number, stroke: number) => string
+  alpha: (fill: number, stroke: number, blend?: string) => string
   gradient: (g: PdfGradient) => string
   picture: (p: Picture) => string
   letters: (style: { family: string; weight: number; italic: boolean }, text: string) => Glyphs[] | null
@@ -229,12 +229,12 @@ export class Recorder {
   }
 
   /** Draws something on its own first and then puts it on the page faded, so overlapping parts do not show through each other. */
-  faded(alpha: number, draw: () => void): void {
+  faded(alpha: number, draw: () => void, blend?: string): void {
     const keep = this.out
     this.out = []
     let body: string
     try { draw(); body = this.out.join('\n') } finally { this.out = keep }
-    if (body) this.out.push(`q ${this.supplies.alpha(alpha, alpha)} gs ${this.supplies.form(body)} Do Q`)
+    if (body) this.out.push(`q ${this.supplies.alpha(alpha, alpha, blend)} gs ${this.supplies.form(body)} Do Q`)
   }
 }
 /** Matrices need more digits than places: a small error in a scale is multiplied by the size of the page. */

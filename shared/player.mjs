@@ -350,7 +350,7 @@ export function play(host, show, opts = {}) {
 
   function layer(n, l) {
     const acts = l.act ?? [], click = acts.filter((a) => a.on === 'click'), hover = acts.filter((a) => a.on === 'hover'), move = el('div', { class: 'move', style: { transformOrigin: `${px(l.cx)} ${px(l.cy)}` } }), loop = el('div', { class: 'move', style: { transformOrigin: `${px(l.cx)} ${px(l.cy)}` } })
-    const box = el('div', { class: 'layer', 'data-id': l.id, style: { left: px(l.x), top: px(l.y), width: px(l.w), height: px(l.h) } }, move)
+    const box = el('div', { class: 'layer', 'data-id': l.id, style: { left: px(l.x), top: px(l.y), width: px(l.w), height: px(l.h), ...(l.blend ? { mixBlendMode: l.blend } : {}) } }, move)
     const item = { l, n, box, move, loop, media: null, shown: !l.hidden, anims: [] }
     move.append(loop)
     const make = l.block && CONTROLS[l.block.kind]

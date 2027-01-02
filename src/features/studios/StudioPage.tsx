@@ -62,6 +62,8 @@ export default function StudioPage() {
   const mine = useMemo(() => designs.filter((d) => !d.trashedAt && studioOf(d).id === id), [designs, id])
   const templates = useMemo(() => (s ? searchTemplates(EMPTY_QUERY).filter((t) => s.categories.includes(t.categoryId)) : []), [s])
   if (!s) return <Navigate to="/" replace />
+  // Photos have a page of their own, with everything this one has.
+  if (s.id === 'photo') return <Navigate to="/photos" replace />
   const bring = async (list: FileList | File[]) => {
     if (busy || !list.length) return
     setBusy(true)
@@ -79,7 +81,7 @@ export default function StudioPage() {
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_300px]">
         <section>
-          <h2 className="mb-4 text-base font-semibold">{s.sizes.length ? 'Start blank' : s.id === 'photo' ? 'Start with a photo' : 'Choose a size'}</h2>
+          <h2 className="mb-4 text-base font-semibold">{s.sizes.length ? 'Start blank' : 'Choose a size'}</h2>
           {s.sizes.length > 0 && (
             <ul className="mb-6 flex flex-wrap items-end gap-x-6 gap-y-5">
               {s.sizes.map((z) => {
@@ -94,7 +96,6 @@ export default function StudioPage() {
             </ul>
           )}
           {s.customSize && <CustomSize s={s} />}
-          {s.id === 'photo' && <Button variant="primary" icon={FileUp} disabled={busy} onClick={() => file.current?.click()}>{busy ? 'Opening' : 'Choose a photo'}</Button>}
         </section>
         <section className={cx('self-start rounded-2xl border border-dashed p-5', over ? 'border-brand bg-brand-tint' : 'border-field')}>
           <h2 className="font-semibold">Import files</h2>

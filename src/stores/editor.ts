@@ -22,6 +22,9 @@ export interface SelectionInfo {
   height: number
   angle: number
   opacity: number
+  /** How it mixes with what is under it. */
+  blend: GlobalCompositeOperation
+  clipped: boolean
   flipX: boolean
   flipY: boolean
   fill: Paint
@@ -45,7 +48,7 @@ export interface SelectionInfo {
     align: string; spacing: number; lineHeight: number; textCase: string | null; list: string | null
     background: string | null; effect: string; paragraph: number; curve: number
   }
-  image?: { adjust: ImageAdjustments; preset: string; mask: string | null; assetId: string | null; view: { zoom: number; x: number; y: number } }
+  image?: { adjust: ImageAdjustments; preset: string; /** Strength of the filter. */ amount: number; mask: string | null; assetId: string | null; view: { zoom: number; x: number; y: number } }
   chart?: ChartSpec
   line?: LineSpec
   card?: CardSpec

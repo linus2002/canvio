@@ -245,7 +245,7 @@ export function Menu({ trigger, children, align, width = 216 }: {
 
 export const MenuDivider = () => <div className="my-1.5 h-px bg-line" />
 
-export function Slider({ label, value, min, max, step = 1, onChange, format, resetTo }: {
+export function Slider({ label, value, min, max, step = 1, onChange, format, resetTo, typed }: {
   label: string
   value: number
   min: number
@@ -254,6 +254,8 @@ export function Slider({ label, value, min, max, step = 1, onChange, format, res
   onChange: (v: number) => void
   format?: (v: number) => string
   resetTo?: number
+  /** The number can be typed too. */
+  typed?: boolean
 }) {
   const id = useId()
   return (
@@ -264,7 +266,7 @@ export function Slider({ label, value, min, max, step = 1, onChange, format, res
           {resetTo !== undefined && value !== resetTo && (
             <button type="button" className="text-xs text-brand-deep underline-offset-2 hover:underline" onClick={() => onChange(resetTo)}>Reset</button>
           )}
-          {format ? format(value) : Math.round(value * 100) / 100}
+          {typed ? <Typed label={label} value={value} min={min} max={max} onChange={onChange} /> : format ? format(value) : Math.round(value * 100) / 100}
         </span>
       </div>
       <input
@@ -274,6 +276,12 @@ export function Slider({ label, value, min, max, step = 1, onChange, format, res
       />
     </div>
   )
+}
+
+function Typed({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const done = () => { const n = parseFloat(draft ?? ''); if (!Number.isNaN(n)) onChange(clamp(Math.round(n), min, max)); setDraft(null) }
+  return <input inputMode="decimal" aria-label={`Type a number for ${label.toLowerCase()}`} className="h-6 w-11 rounded-md bg-ground px-1.5 text-right text-xs text-ink hover:bg-brand-soft" value={draft ?? String(Math.round(value))} onFocus={(e) => e.target.select()} onChange={(e) => setDraft(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setDraft(null); e.stopPropagation() } }} />
 }
 
 /** Free typing, committed on Enter or blur, so half-typed values never reach the canvas. */

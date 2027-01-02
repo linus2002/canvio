@@ -1,7 +1,8 @@
 import {
   FabricObject, Gradient, Group, InteractiveFabricObject, Path, Textbox, config, controlsUtils,
 } from 'fabric'
-import '@/editor/images/AdjustFilter'
+import '@/editor/images/filters'
+import './clipDown'
 import '@/editor/images/DesignImage'
 import { prepareWire } from '@/editor/board/route'
 // Loaded for its effect as well: it registers the text class. A plain named import used only as a type would be dropped.
@@ -33,7 +34,7 @@ config.textureSize = 4096
 export type CObject = FabricObject & Partial<CustomProps>
 
 export const CUSTOM_PROPS: (keyof CustomProps)[] = [
-  'id', 'name', 'kind', 'locked', 'assetId', 'adjust', 'filterPreset', 'maskShape', 'frameShape', 'chart',
+  'id', 'name', 'kind', 'locked', 'assetId', 'adjust', 'filterPreset', 'filterAmount', 'clipTo', 'maskShape', 'frameShape', 'chart',
   'list', 'textCase', 'plainText', 'textEffect', 'animation', 'line', 'paragraphSpacing', 'curve',
   'exit', 'loop', 'keys', 'card', 'connector', 'cell', 'source', 'act', 'startHidden', 'block',
 ]

@@ -1,5 +1,5 @@
 import {
-  ChartColumn, ChevronRight, CopyPlus, Eye, EyeOff, Frame, Group as GroupIcon, Image as ImageIcon, Lock, LockOpen, Minus, Pencil, PenLine, Shapes, Sticker, Trash2, Type, Ungroup,
+  ChartColumn, ChevronRight, CopyPlus, CornerLeftDown, Eye, EyeOff, Frame, Group as GroupIcon, Image as ImageIcon, Lock, LockOpen, Minus, Pencil, PenLine, Shapes, Sticker, Trash2, Type, Ungroup,
   MousePointerClick,
 } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
@@ -43,7 +43,7 @@ const Row = memo(function Row({ layer: l, depth, selected, open, zone, renaming,
           onBlur={(e) => { const name = e.target.value.trim(); act.rename(null); if (name && name !== l.name) editor().patchLayer(l.id, { name }) }}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = l.name; e.currentTarget.blur() } }} />
       ) : (
-        <button type="button" aria-pressed={selected} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg py-2 pl-1 text-left text-[13px]" onClick={(e) => act.pick(l, e)} onDoubleClick={() => act.rename(l.id)}><Icon size={15} className="shrink-0 text-soft" /><span className="truncate">{l.name}</span></button>
+        <button type="button" aria-pressed={selected} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg py-2 pl-1 text-left text-[13px]" onClick={(e) => act.pick(l, e)} onDoubleClick={() => act.rename(l.id)}>{l.clipped && <CornerLeftDown size={12} aria-label="Clipped to the layer below" className="shrink-0 text-brand-deep" />}<Icon size={15} className="shrink-0 text-soft" /><span className="truncate">{l.name}</span></button>
       )}
       <IconButton icon={Pencil} size={13} tip="none" label={`Rename ${l.name}`} className={cx('size-7', quiet)} onClick={() => act.rename(l.id)} />
       <IconButton icon={l.locked ? Lock : LockOpen} size={14} tip="none" label={`${l.locked ? 'Unlock' : 'Lock'} ${l.name}`} className={cx('size-7', !l.locked && quiet)} onClick={() => editor().patchLayer(l.id, { locked: !l.locked })} />
@@ -51,7 +51,7 @@ const Row = memo(function Row({ layer: l, depth, selected, open, zone, renaming,
     </li>
   )
 }, (a, b) => a.depth === b.depth && a.selected === b.selected && a.open === b.open && a.zone === b.zone && a.renaming === b.renaming && a.act === b.act
-  && a.layer.id === b.layer.id && a.layer.name === b.layer.name && a.layer.kind === b.layer.kind && a.layer.locked === b.layer.locked && a.layer.visible === b.layer.visible && a.layer.parent === b.layer.parent && !a.layer.children === !b.layer.children)
+  && a.layer.id === b.layer.id && a.layer.name === b.layer.name && a.layer.kind === b.layer.kind && a.layer.locked === b.layer.locked && a.layer.visible === b.layer.visible && a.layer.clipped === b.layer.clipped && a.layer.parent === b.layer.parent && !a.layer.children === !b.layer.children)
 
 export function LayersPanel() {
   const selection = useEditor((s) => s.selection)

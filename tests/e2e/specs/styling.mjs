@@ -56,7 +56,7 @@ export default async function ({ page }, step) {
     await until(async () => (await sel())?.image, 'photo selected')
     await bar.getByRole('button', { name: 'Edit photo' }).click()
     await side('Edit photo').getByRole('radio', { name: 'Adjust' }).click()
-    await range(side('Edit photo').getByLabel('Sharpness'), 60)
+    await range(side('Edit photo').getByLabel('Sharpness', { exact: true }), 60)
     await until(async () => (await sel()).image.adjust.sharpness === 0.6, 'sharpness')
     await page.evaluate(() => window.__editor.commit())
     await page.getByRole('button', { name: 'Undo' }).click()

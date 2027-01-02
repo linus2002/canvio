@@ -8,6 +8,7 @@ import { assetUrl } from '@/services/assets'
 import { blobToDataUrl } from '@/utils'
 import { collectFonts, embeddedFontCss, ensureFonts } from '@/services/fonts'
 import type { Background, BlockSpec, ChartSpec, PageDoc, SerializedObject } from '@/types'
+import { prepareSvg } from './clipDown'
 import { CUSTOM_PROPS, makeGradient } from './fabric'
 
 const MISSING = (w: number, h: number) =>
@@ -221,6 +222,7 @@ export async function renderPageSvg(page: PageDoc, w: number, h: number, transpa
   // The place of the bleed is said by the view box, so the scene itself is not moved.
   scene.canvas.setViewportTransform([1, 0, 0, 1, 0, 0])
   const css = await embeddedFontCss(collectFonts(page.objects))
+  prepareSvg(scene.canvas.getObjects())
   let svg = scene.canvas.toSVG({ width: mm ? `${+(fw * mm[0]).toFixed(4)}mm` : String(fw), height: mm ? `${+(fh * mm[1]).toFixed(4)}mm` : String(fh), viewBox: { x: -b, y: -b, width: fw, height: fh } })
   if (mm) svg = svg.replace('<svg ', '<svg preserveAspectRatio="none" ')
   scene.dispose()

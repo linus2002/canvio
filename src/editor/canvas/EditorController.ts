@@ -11,7 +11,10 @@ import { relinkObjects } from '@/features/interactive/links'
 import { SHAPES, linePath, shapePath } from '@/editor/elements/shapes'
 import { DesignImage } from '@/editor/images/DesignImage'
 import { dragCrop } from '@/editor/background/place'
-import { NEUTRAL, filtersFor } from '@/editor/images/AdjustFilter'
+import { baseOf } from './clipDown'
+import { framed } from '@/editor/images/effects'
+import { filtersFor } from '@/editor/images/filters'
+import { combined, photoState } from '@/editor/images/looks'
 import { applyList, applyTextEffect, nextListMark, setTextCase } from '@/editor/text/textTools'
 import { assetUrl, getAsset } from '@/services/assets'
 import { clearDraft, readDraft, writeDraft } from '@/services/draft'
@@ -57,7 +60,7 @@ export interface TextProps {
   align?: 'left' | 'center' | 'right' | 'justify'; spacing?: number; lineHeight?: number; paragraph?: number; curve?: number
 }
 
-export interface Layer { id: string; name: string; kind: ObjectKind; locked: boolean; visible: boolean; parent: string | null; children?: Layer[] }
+export interface Layer { id: string; name: string; kind: ObjectKind; locked: boolean; visible: boolean; clipped?: boolean; parent: string | null; children?: Layer[] }
 
 /** What the canvas held for an object at the last commit, so unchanged objects can be recognised and shared. */
 interface Shown { ref: SerializedObject; json: string }
@@ -948,7 +951,7 @@ export class EditorController {
   listObjects(): Layer[] {
     const list = (objects: FabricObject[], parent: string | null): Layer[] => (objects as CObject[]).map((o) => {
       const kind = kindOf(o)
-      return { id: (o as CObject).id!, name: objectName(o), kind, locked: !!o.locked, visible: o.visible, parent, ...(o instanceof Group && kind === 'group' ? { children: list(o.getObjects(), (o as CObject).id!) } : {}) }
+      return { id: (o as CObject).id!, name: objectName(o), kind, locked: !!o.locked, visible: o.visible, clipped: !!(o as CObject).clipTo, parent, ...(o instanceof Group && kind === 'group' ? { children: list(o.getObjects(), (o as CObject).id!) } : {}) }
     }).reverse()
     return list(this.canvas.getObjects().filter((o) => !o.excludeFromExport), null)
   }
@@ -1383,15 +1386,30 @@ export class EditorController {
     this.touch()
   }
 
-  setAdjust(adjust: ImageAdjustments, preset?: string): void {
+  /** The person's own settings, and the filter on top of them with its strength from 0 to 1. What is left out stays as it was. */
+  setAdjust(adjust: ImageAdjustments, preset?: string, amount?: number): void {
     for (const o of this.targets()) {
       if (!(o instanceof FabricImage)) continue
-      const img = o as ImageC
-      img.adjust = adjust
-      img.filterPreset = preset ?? img.filterPreset
-      img.filters = filtersFor(adjust)
-      img.applyFilters()
+      const img = o as ImageC, was = photoState(img)
+      Object.assign(img, { adjust, filterPreset: preset ?? was.look, filterAmount: amount ?? (preset && preset !== was.look ? 1 : was.amount) })
+      applyLook(img)
     }
+    this.touch()
+  }
+
+  /** Shows the selected photos without their edits for as long as somebody is looking. Nothing is changed or saved. */
+  compare(on: boolean): void {
+    for (const o of this.targets()) {
+      if (!(o instanceof FabricImage)) continue
+      if (on) { const { filters } = o; o.filters = []; o.applyFilters(); o.filters = filters } else o.applyFilters()
+      o.set('dirty', true)
+      for (let g = o.group; g; g = g.group) g.set('dirty', true)
+    }
+    this.canvas.requestRenderAll()
+  }
+
+  setBlend(mode: GlobalCompositeOperation): void {
+    this.targets().forEach((o) => o.set({ globalCompositeOperation: mode }))
     this.touch()
   }
 
@@ -1585,6 +1603,15 @@ export class EditorController {
     this.canvas.discardActiveObject()
     walk(this.canvas.getObjects(), (o) => { fn(o); o.set('dirty', true); if (o instanceof Textbox) o.initDimensions(); o.setCoords() })
     this.canvas.requestRenderAll()
+    this.commit()
+  }
+
+  /** Shows the selected elements only where the element under them is, or whole again. */
+  toggleClip(): void {
+    const list = this.targets(), on = !list.every((o) => o.clipTo)
+    list.forEach((o) => o.set({ clipTo: on || undefined } as Partial<CObject>))
+    if (on && !list.some((o) => baseOf(o))) { list.forEach((o) => o.set({ clipTo: undefined } as Partial<CObject>)); return toast('There is no element under this one to clip it to') }
+    this.touch()
     this.commit()
   }
 
@@ -2238,7 +2265,16 @@ const roundedClip = (width: number, height: number, r: number) => new Rect({ ori
 
 const invert = (m: number[]): [number, number, number, number, number, number] => [1 / m[0], 0, 0, 1 / m[3], -m[4] / m[0], -m[5] / m[3]]
 
+/** Draws a photo again with its settings, its filter and the part of it that can be seen. */
+function applyLook(img: ImageC): void {
+  const s = photoState(img), size = img.getOriginalSize()
+  img.filters = filtersFor(combined(s.adjust, s.look, s.amount), size, { x: img.cropX / size.width, y: img.cropY / size.height, w: img.width / size.width, h: img.height / size.height })
+  img.applyFilters()
+}
+
 function updateMask(img: ImageC): void {
+  // Dark corners and colour blends follow the part that can be seen, so a new crop needs them drawn again.
+  if (img.adjust) { const s = photoState(img); if (framed(combined(s.adjust, s.look, s.amount))) applyLook(img) }
   // Rounded corners are a clip without a mask name; they are cut again for the new size.
   const round = img.clipPath instanceof Rect ? img.clipPath.rx : 0
   img.clipPath = img.maskShape ? maskPath(shapePath(img.maskShape), img.width, img.height) : round ? roundedClip(img.width, img.height, round) : undefined
@@ -2297,7 +2333,7 @@ function describe(active: FabricObject, list: FabricObject[]): SelectionInfo {
     ids: list.map((x) => (x as CObject).id!), kind, name: multi ? `${list.length} elements` : objectName(o), locked: list.every((x) => (x as CObject).locked),
     left: box.left, top: box.top, width: active.getScaledWidth() * outer.x, height: active.getScaledHeight() * outer.y, angle: active.angle, opacity: first.opacity,
     flipX: active.flipX, flipY: active.flipY, fill, stroke: typeof first.stroke === 'string' && isVisible(first.stroke) ? (normalizeHex(first.stroke) ?? null) : null, strokeWidth: first.stroke ? first.strokeWidth : 0, dash,
-    radius: first instanceof Rect ? first.rx : first instanceof FabricImage ? (first.clipPath instanceof Rect ? first.clipPath.rx * first.scaleX : 0) : null,
+    blend: first.globalCompositeOperation, clipped: !!(first as CObject).clipTo, radius: first instanceof Rect ? first.rx : first instanceof FabricImage ? (first.clipPath instanceof Rect ? first.clipPath.rx * first.scaleX : 0) : null,
     shadow: first.shadow ? { color: first.shadow.color, blur: first.shadow.blur, x: first.shadow.offsetX, y: first.shadow.offsetY } : null,
     colors: [...colors].slice(0, 8), canGroup: multi, canUngroup: !multi && active instanceof Group && kindOf(o) !== 'chart' && kindOf(o) !== 'frame' && kindOf(o) !== 'block',
     nested: !!active.parent, animation: animation ?? null, exit: exit ?? null, loop: loop ?? null, keys: keys ?? [], card, connector, inCell: !!cell, act: act ?? [], startHidden: !!startHidden, block,
@@ -2316,8 +2352,8 @@ function describe(active: FabricObject, list: FabricObject[]): SelectionInfo {
     }
   }
   if (first instanceof FabricImage && kind === 'image') {
-    const img = first as ImageC
-    info.image = { adjust: { ...NEUTRAL, ...img.adjust }, preset: img.filterPreset ?? 'none', mask: img.maskShape ?? null, assetId: img.assetId ?? null, view: photoView(img) }
+    const img = first as ImageC, { adjust, look, amount } = photoState(img)
+    info.image = { adjust, preset: look, amount, mask: img.maskShape ?? null, assetId: img.assetId ?? null, view: photoView(img) }
   }
   if (kind === 'chart') info.chart = chart
   if (kind === 'line') info.line = line

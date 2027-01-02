@@ -29,6 +29,13 @@ export async function startFromFiles(go: NavigateFunction, s: Studio, files: Fil
   } catch (e) { toast(errorMessage(e), 'error') }
 }
 
+/** Photos to work on, one on each page, at the size of the first. */
+export async function photoProject(pictures: Asset[]): Promise<DesignMeta | undefined> {
+  const size = sizeFor(pictures[0]), pages = pictures.map((a, i) => ({ ...centred(a, size.width, size.height, 1, i + 1), name: nameOf(a).slice(0, 60) }))
+  const face = await (await import('@/features/transfer/transfer')).thumbnail(pages[0], size, false).catch(() => undefined)
+  return createDesign({ title: nameOf(pictures[0]), categoryId: 'photo', kind: 'design', ...size, pages, ...(face ? { extra: { thumbnail: face } } : {}) })
+}
+
 async function build(s: Studio, files: File[]): Promise<DesignMeta | undefined> {
   if (s.kind === 'document') return (await import('@/features/documents/importDocument')).documentFromFiles(files)
   if (s.kind === 'sheet') return (await import('@/features/sheets/files/open')).spreadsheetFromFile(files[0])
@@ -57,10 +64,7 @@ async function build(s: Studio, files: File[]): Promise<DesignMeta | undefined> 
     return createDesign({ ...base, width: Math.round(p.width * k), height: Math.round(p.height * k), pages: p.pages })
   }
   switch (s.id) {
-    case 'photo': {
-      const size = sizeFor(pictures[0])
-      return createDesign({ ...base, ...size, pages: pictures.map((a, i) => ({ ...centred(a, size.width, size.height, 1, i + 1), name: nameOf(a).slice(0, 60) })) })
-    }
+    case 'photo': return photoProject(pictures)
     case 'collage': return createDesign({ ...base, pages: [(await import('@/features/collage/layouts')).collagePage(pictures, width, height)] })
     case 'whiteboard': {
       const across = Math.ceil(Math.sqrt(pictures.length))

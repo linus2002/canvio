@@ -3,12 +3,13 @@ import type { Show, ShowLayer, ShowMove, ShowPage } from '@shared/player.mjs'
 import { PLAY_DEFAULTS } from '@shared/play.mjs'
 import { objectText } from './words'
 import type { CObject } from '@/editor/canvas/fabric'
+import { baseOf, blended } from '@/editor/canvas/clipDown'
 import { PageScene, materialize } from '@/editor/canvas/render'
 import { TRANSITION_SECONDS, exitPose, isAnimated, keysAt, loopPose, poseAt } from '@/features/animation/engine'
 import { assetUrl, getAsset } from '@/services/assets'
 import { pageTitle } from '@/editor/pages/layout'
 import type { Interaction, PageDoc, PlaySpec, SerializedObject } from '@/types'
-import { canvasToBlob } from '@/utils'
+import { canvasToBlob, uid } from '@/utils'
 
 /* Turns a design into something the player can show: each page becomes one picture of everything that stays put, with
    the elements that do something, move or start out of sight on top of it as pictures of their own. */
@@ -60,7 +61,8 @@ function inked(c: HTMLCanvasElement): { x: number; y: number; w: number; h: numb
 const cut = (c: CanvasImageSource, x: number, y: number, w: number, h: number): HTMLCanvasElement => { const o = Object.assign(document.createElement('canvas'), { width: w, height: h }); o.getContext('2d')!.drawImage(c, x, y, w, h, 0, 0, w, h); return o }
 
 export async function compilePage(page: PageDoc, w: number, h: number, keep: (key: string, blob: Blob) => void): Promise<ShowPage> {
-  const objects = await materialize(page.objects), aimed = aimedAt(objects), k = Math.min(2, 2700 / Math.max(w, h)), edge = Math.round(Math.max(w, h) * 0.1)
+  // Every element needs a name of its own here; those of a template have none until it is opened.
+  const objects = (await materialize(page.objects)).map((o) => (o.id ? o : { ...o, id: uid() })), aimed = aimedAt(objects), k = Math.min(2, 2700 / Math.max(w, h)), edge = Math.round(Math.max(w, h) * 0.1)
   const full = { ...page, objects }, scene = await PageScene.create(full, w, h, k, true, { bleed: edge, keep: true }), layers: ShowLayer[] = []
   const out: ShowPage = { id: page.id, name: pageTitle(page) || page.name, w, h, color: page.background.type === 'color' ? page.background.color : '#ffffff', alt: '', transition: page.transition, seconds: page.transitionDuration ?? TRANSITION_SECONDS, stay: page.duration, ...(page.hidden ? { hidden: true } : {}), ...(page.section ? { section: page.section } : {}), ...(page.popup ? { popup: page.popup } : {}), layers }
   try {
@@ -68,12 +70,16 @@ export async function compilePage(page: PageDoc, w: number, h: number, keep: (ke
     const list = (scene.canvas.getObjects() as CObject[]).filter((o) => o.visible && !o.excludeFromExport)
     const picture = (some: FabricObject[]): HTMLCanvasElement => { for (const o of list) o.set('visible', some.includes(o)); scene.canvas.renderAll(); return scene.canvas.lowerCanvasEl }
     const runs: CObject[][] = []
-    for (const o of list) { const last = runs.at(-1); if (!own(o, aimed) && last && !own(last[0], aimed)) last.push(o); else runs.push([o]) }
+    for (const o of list) {
+      const last = runs.at(-1)
+      // What is clipped stays with the element that shapes it, and what mixes with the page needs a picture that can.
+      if (last && (baseOf(o) ? last.includes(baseOf(o)!) : !own(o, aimed) && !own(last[0], aimed) && (runs.length === 1 || (!blended(o) && !blended(last[0]))))) last.push(o); else runs.push([o])
+    }
     const ground = runs.length && !own(runs[0][0], aimed) ? runs.shift()! : []
     // The lowest picture holds the background too. A plain colour with nothing on it needs none.
     if (ground.length || page.background.type !== 'color' || (page.background.opacity ?? 1) < 1) {
-      const base = await PageScene.create({ ...full, objects: [] }, w, h, k), c = cut(base.draw(), 0, 0, Math.round(w * k), Math.round(h * k))
-      if (ground.length) c.getContext('2d')!.drawImage(picture(ground), Math.round(edge * k), Math.round(edge * k), c.width, c.height, 0, 0, c.width, c.height)
+      // Drawn together with the background, so elements that mix with it do.
+      const shown = new Set(ground.map((o) => o.id)), base = await PageScene.create({ ...full, objects: objects.filter((o) => shown.has(o.id as string)) }, w, h, k), c = cut(base.draw(), 0, 0, Math.round(w * k), Math.round(h * k))
       base.dispose()
       out.back = `${page.id}-back`
       out.alt = ground.map(objectText).filter(Boolean).join('. ')
@@ -84,6 +90,7 @@ export async function compilePage(page: PageDoc, w: number, h: number, keep: (ke
       if (!r) continue
       const x = r.x / k - edge, y = r.y / k - edge, id = alone ? o.id! : `${page.id}-rest-${i}`, pic = `${page.id}-${id}`
       const layer: ShowLayer = { id, name: o.name ?? '', x: round(x), y: round(y), w: round(r.w / k), h: round(r.h / k), cx: round(middle.x - x), cy: round(middle.y - y), pic, alt: run.map(objectText).filter(Boolean).join('. ') || (alone ? o.name ?? '' : '') }
+      if (blended(o)) layer.blend = o.globalCompositeOperation
       if (alone) Object.assign(layer, o.startHidden ? { hidden: true } : {}, o.act?.length ? { act: structuredClone(o.act) } : {}, movesOf(o, h))
       if (o.block) {
         // A turned block keeps its drawing's box; the control itself is put in straight.
