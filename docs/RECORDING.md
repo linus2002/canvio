@@ -78,7 +78,9 @@ After a crash or a closed tab the pieces are listed under **Unfinished recording
 | Safari on a Mac | Should work | No | Should work |
 | Phones and tablets | No | No | Yes |
 
-Chrome and Firefox were tested. Safari has the same functions, but could not be tested on Windows.
+Chrome, Edge and Firefox were tested: record, save, publish and watch. Safari has the same functions, but could not be tested on Windows. Its engine for Windows cannot record, and CANVIO says so there.
+
+The longest recording that was tested took 12 minutes, in Chrome. Memory did not grow, nothing was missing, and sound and picture were never more than 50 ms apart.
 
 Recording needs an address that starts with `https`, or `localhost`.
 

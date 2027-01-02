@@ -68,7 +68,7 @@ export default function RecordingsPage() {
           <label className="relative w-full sm:w-52"><span className="sr-only">Search recordings</span><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-soft" /><input className="field pl-9" placeholder="Search recordings" value={q} onChange={(e) => setQ(e.target.value)} /></label></div>
         {shown.length ? <DesignGrid designs={shown} /> : <EmptyState icon={Video} title={mine.length ? 'No recordings here' : 'Nothing recorded yet'} body={mine.length ? 'Try part of the name, or another folder.' : 'Pick a layout above. Your browser asks before anything is recorded.'} />}
       </section>
-      <p className="mt-9 rounded-xl bg-ground p-4 text-[13px] text-soft">Recordings stay in this browser until you share them or move them to a team. Each one opens in Video Studio, where you can cut it, add text, music and subtitles, and download it.</p>
+      <p className="mt-9 rounded-xl bg-ground p-4 text-[13px] text-soft">Recordings stay in this browser until you share or publish them, or move them to a team. Each one opens in Video Studio, where you can cut it, add text, music and subtitles, and download it.</p>
     </div>
   )
 }

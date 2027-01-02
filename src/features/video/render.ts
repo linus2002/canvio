@@ -1,5 +1,5 @@
 import type { Input, WrappedCanvas } from 'mediabunny'
-import { ExportCancelled, breathe, encodeMp4, remaining, type Progress, type Quality } from '@/editor/export/movie'
+import { ExportCancelled, breathe, encodeMp4, remaining, withFallback, type Progress, type Quality } from '@/editor/export/movie'
 import type { VideoDoc } from '@/types'
 import { Compositor, context, surface, type FrameSource, type Picture, type Stills } from './compositor'
 import { openMix } from './mixer'
@@ -28,7 +28,9 @@ export interface FrameReader { at: (time: number) => Promise<Picture | null>; cl
 /** The picture needs the page's own video player, which a worker does not have. */
 export class NeedsPage extends Error {}
 
-export async function renderMovie(job: RenderJob, onProgress: Progress, signal: AbortSignal, viaPage?: (file: Blob, name: string) => Promise<FrameReader>): Promise<Blob> {
+export const renderMovie = (job: RenderJob, onProgress: Progress, signal: AbortSignal, viaPage?: (file: Blob, name: string) => Promise<FrameReader>): Promise<Blob> => withFallback((software) => render(job, onProgress, signal, viaPage, software))
+
+async function render(job: RenderJob, onProgress: Progress, signal: AbortSignal, viaPage: ((file: Blob, name: string) => Promise<FrameReader>) | undefined, software: boolean): Promise<Blob> {
   const { doc, fps } = job
   const width = Math.max(2, Math.round(job.width / 2) * 2), height = Math.max(2, Math.round(job.height / 2) * 2)
   const seconds = duration(doc), placed = placeClips(doc.clips)
@@ -99,7 +101,7 @@ export async function renderMovie(job: RenderJob, onProgress: Progress, signal: 
   }
   try {
     if (job.format === 'gif') return await encodeGif(width, height, times, fps, job.quality, draw, onProgress, signal)
-    return await encodeMp4({ width, height, fps, duration: seconds, container: job.format, quality: job.quality, bitrate: job.bitrate, sound: mix, draw, onProgress, signal })
+    return await encodeMp4({ software, width, height, fps, duration: seconds, container: job.format, quality: job.quality, bitrate: job.bitrate, sound: mix, draw, onProgress, signal })
   } finally {
     await Promise.all([...readers.values()].map((r) => r.close()))
     await mix?.close()

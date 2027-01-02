@@ -28,8 +28,18 @@ export interface MovieOptions {
   quality?: Quality
   /** Bits per second for the picture, when the file has to stay under a size. */
   bitrate?: number
+  /** Only encodes with the processor, and leaves the graphics card out of it. */
+  software?: boolean
   onProgress: Progress
   signal: AbortSignal
+}
+
+/** The encoder of a graphics card sometimes refuses a picture halfway. Trouble with reading a video is something else. */
+export const refusedByEncoder = (e: unknown): boolean => e instanceof Error && !(e instanceof ExportCancelled) && ['EncodingError', 'OperationError'].includes(e.name) && !/decod/i.test(e.message)
+/** Starts over once without the graphics card when its encoder gives up. */
+export async function withFallback<T>(make: (software: boolean) => Promise<T>): Promise<T> {
+  try { return await make(false) } catch (e) { if (!refusedByEncoder(e)) throw e }
+  return make(true)
 }
 
 /** Encodes frame by frame, so the result does not depend on how fast this computer draws. */
@@ -39,13 +49,14 @@ export async function encodeMp4(o: MovieOptions): Promise<Blob> {
   const width = Math.max(2, Math.round(o.width / 2) * 2), height = Math.max(2, Math.round(o.height / 2) * 2)
   if (typeof VideoEncoder === 'undefined') throw new Error('This browser cannot create video files. Try the latest Chrome, Edge or Safari.')
   const bitrate = o.bitrate ?? { small: mb.QUALITY_LOW, good: mb.QUALITY_HIGH, best: mb.QUALITY_VERY_HIGH }[o.quality ?? 'good']
-  const codec = await mb.getFirstEncodableVideoCodec(webm ? ['vp9', 'vp8', 'av1'] : ['avc', 'hevc', 'av1', 'vp9'], { width, height, bitrate })
+  const how = o.software ? { hardwareAcceleration: 'prefer-software' as const } : {}
+  const codec = await mb.getFirstEncodableVideoCodec(webm ? ['vp9', 'vp8', 'av1'] : ['avc', 'hevc', 'av1', 'vp9'], { width, height, bitrate, ...how })
   if (!codec) throw new Error('This browser has no video encoder for this size. Try a smaller resolution, or export a GIF.')
   const canvas = typeof document === 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height })
   const ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D
   const target = new mb.BufferTarget()
   const output = new mb.Output({ format: webm ? new mb.WebMOutputFormat() : new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target })
-  const video = new mb.CanvasSource(canvas, { codec, bitrate, keyFrameInterval: 2 })
+  const video = new mb.CanvasSource(canvas, { codec, bitrate, keyFrameInterval: 2, ...how })
   output.addVideoTrack(video, { frameRate: o.fps })
 
   let whole: EncodedAudio | null = null, parts: AudioSampleSource | null = null

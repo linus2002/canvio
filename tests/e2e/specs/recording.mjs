@@ -110,4 +110,22 @@ export default async function ({ page, ctx }, step) {
     check(like(out.camera, [204, 51, 119]) || like(out.camera, white), `the camera on top: ${out.camera}`)
     equal(like(out.screen, white), like(out.camera, white), 'both flash together')
   })
+
+  await step('a graphics card that refuses a picture does not stop a video', async () => {
+    const r = await page.evaluate(async () => {
+      const { withFallback, encodeMp4 } = await __mod('/src/editor/export/movie.ts'), Real = window.VideoEncoder, asked = []
+      window.VideoEncoder = class extends Real {
+        constructor(o) { super(o); this.say = o.error; this.n = 0 }
+        configure(c) { asked.push(c.hardwareAcceleration ?? 'any'); this.soft = c.hardwareAcceleration === 'prefer-software'; super.configure(c) }
+        encode(f, o) { if (!this.soft && ++this.n === 5) { this.close(); this.say(new DOMException('Encoding error. (Unexpected frame format.)', 'EncodingError')); return } super.encode(f, o) }
+      }
+      try {
+        const b = await withFallback((software) => encodeMp4({ software, width: 320, height: 180, fps: 15, duration: 2, signal: new AbortController().signal, onProgress: () => {}, draw: (g, t) => { g.fillStyle = `hsl(${t * 100} 80% 45%)`; g.fillRect(0, 0, 320, 180) } }))
+        const v = document.createElement('video'); v.src = URL.createObjectURL(b); await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('does not play')) })
+        return { asked, seconds: v.duration }
+      } finally { window.VideoEncoder = Real }
+    })
+    equal(r.asked, ['any', 'prefer-software'], 'started over once, without the graphics card')
+    check(Math.abs(r.seconds - 2) < 0.1, `the whole video is there: ${r.seconds} s`)
+  })
 }

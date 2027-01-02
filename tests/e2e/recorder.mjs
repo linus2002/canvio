@@ -6,9 +6,16 @@ import { BASE } from './helpers.mjs'
 /** Muted tabs record silence. Without an output the tab can still be heard by the recorder, and not by you. */
 export const options = { args: ['--auto-select-tab-capture-source-by-title=Clapperboard', '--disable-audio-output'], without: ['--mute-audio'] }
 
+/* Every beep is set just before its second, because the clock of the sound and the clock of the computer slowly part. */
 const BEAT = `(hue, ctx, out, paint) => {
-  const shift = Date.now() / 1000 - ctx.currentTime, first = Math.ceil(Date.now() / 1000) - shift
-  for (let i = 0; i < 400; i++) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = 0.4; o.connect(g).connect(out); o.start(first + i); o.stop(first + i + 0.2) }
+  const part = () => Date.now() / 1000 - ctx.currentTime
+  let next = Math.ceil(Date.now() / 1000) + 1, began = 0
+  setTimeout(() => { began = part() }, 1000)
+  const plan = () => {
+    for (; next < Date.now() / 1000 + 2.5; next++) { const o = ctx.createOscillator(), g = ctx.createGain(), at = next - part(); if (at <= ctx.currentTime) continue; o.frequency.value = 880; g.gain.value = 0.4; o.connect(g).connect(out); o.start(at); o.stop(at + 0.2) }
+    window.__parted = Math.round((part() - began) * 1000)
+  }
+  plan(); setInterval(plan, 500)
   setInterval(() => paint(Date.now() % 1000 < 200 ? '#ffffff' : hue), 10)
 }`
 const CLAPPER = `<title>Clapperboard</title><body style="margin:0;height:100vh;background:#3377cc"><script>

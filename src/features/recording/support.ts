@@ -9,7 +9,9 @@ export function support(): Support {
 /** VP9 keeps small letters sharp and copes with a window that changes size. Safari only writes MP4. */
 const VIDEO = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4']
 const AUDIO = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
-export const pickMime = (kind: 'video' | 'audio', can: (t: string) => boolean = (t) => MediaRecorder.isTypeSupported(t)): string | undefined => (kind === 'video' ? VIDEO : AUDIO).find(can)
+/** Without sound the type must not promise any: Firefox then waits for it, writes nothing and never stops. */
+const SILENT = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4;codecs=avc1.42E01F', 'video/mp4']
+export const pickMime = (kind: 'video' | 'audio' | 'silent', can: (t: string) => boolean = (t) => MediaRecorder.isTypeSupported(t)): string | undefined => ({ video: VIDEO, audio: AUDIO, silent: SILENT })[kind].find(can)
 
 export type QualityId = 'light' | 'good' | 'sharp'
 export const QUALITIES: { id: QualityId; name: string; hint: string; edge: number; fps: number; /** Megabits per second for a full HD picture. */ rate: number }[] = [

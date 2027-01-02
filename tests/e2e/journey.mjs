@@ -24,6 +24,17 @@ let log = ''
 server.stderr.on('data', (d) => { log += d })
 await new Promise((ok, no) => { server.stdout.on('data', (d) => { log += d; if (String(d).includes('started')) ok() }); server.once('exit', () => no(new Error(log))) })
 
+let recorded = ''
+const CAMERA = `(() => {
+  window.__camera = []
+  if (!navigator.mediaDevices) return
+  navigator.mediaDevices.getUserMedia = async (o) => {
+    const c = Object.assign(document.createElement('canvas'), { width: 640, height: 480 }), g = c.getContext('2d'), s = new MediaStream(), a = new AudioContext(), to = a.createMediaStreamDestination(), tone = a.createOscillator()
+    let n = 0; setInterval(() => { g.fillStyle = 'hsl(' + (n++ * 3) + ' 70% 45%)'; g.fillRect(0, 0, 640, 480) }, 33); tone.connect(to); tone.start()
+    if (o.video) s.addTrack(c.captureStream(30).getVideoTracks()[0]); if (o.audio) s.addTrack(to.stream.getAudioTracks()[0])
+    window.__camera.push(...s.getTracks()); return s
+  }
+})()`
 const browser = await launch(), problems = []
 const until = async (fn, what, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) { const v = await fn(); if (v) return v } throw new Error(`Timed out: ${what}`) }
 const visitor = async (who) => {
@@ -125,6 +136,32 @@ const steps = {
     await q.getByText('No, not this time').click(); await next(); await guest.getByRole('button', { name: 'Send', exact: true }).click(); await guest.getByText(/Your reference is/).filter({ visible: true }).first().waitFor()
     await guest.context().close(); await ana.goto(`${BASE}/interactive`); await ana.getByRole('region', { name: 'Results' }).getByText('1 answer').waitFor()
     await ana.goto(url)
+  },
+  // A made-up camera, so no real one is opened. A browser that cannot record has to say so.
+  'record the camera': async () => {
+    // Leaving while the editor is still being fetched counts as an error in Firefox.
+    await ana.getByRole('navigation', { name: 'Tools' }).waitFor(); await ana.addInitScript(CAMERA); await ana.goto(`${BASE}/record?layout=camera`)
+    const on = ana.getByRole('region', { name: 'Camera' }).getByRole('button', { name: 'Turn camera on' }), no = ana.getByText(/cannot record|does not let a website record/i).first()
+    await on.or(no).first().waitFor()
+    if (!(await ana.evaluate(() => typeof MediaRecorder !== 'undefined')) || !(await on.count())) { await no.waitFor(); recorded = ''; console.log(`      ${name} cannot record, and CANVIO says so`); return }
+    await on.click(); await ana.getByRole('switch', { name: 'Mirror' }).waitFor()
+    await ana.getByLabel('Name', { exact: true }).fill('Hello from Ana'); await ana.getByRole('button', { name: 'Start recording' }).click(); await ana.getByRole('button', { name: 'Pause' }).waitFor(); await ana.waitForTimeout(3500)
+    await ana.getByRole('button', { name: 'Pause' }).click(); await ana.getByRole('button', { name: 'Resume' }).click(); await ana.waitForTimeout(1500)
+    await ana.getByRole('button', { name: 'Stop', exact: true }).click(); await ana.getByRole('button', { name: 'Edit in Video Studio' }).waitFor({ timeout: 60000 })
+    if (await ana.evaluate(() => window.__camera.some((t) => t.readyState === 'live'))) throw new Error('the camera is still on')
+    recorded = 'Hello from Ana'
+  },
+  'publish the recording and watch it': async () => {
+    if (!recorded) return void (await ana.goto(url))
+    await ana.getByRole('button', { name: 'Publish', exact: true }).click(); const d = ana.getByRole('dialog', { name: 'Publish' }); await d.getByText('Anyone with the link').waitFor({ timeout: 30000 })
+    await d.getByLabel('Description').fill('A short hello'); await d.getByRole('button', { name: 'Publish', exact: true }).click()
+    const there = d.getByText('Your page is online'), bad = d.getByText(/This browser (cannot|has no)/).first(); await there.or(bad).first().waitFor({ timeout: 90000 })
+    if (await bad.count()) { console.log(`      ${name}: ${await bad.textContent()}`); return void (await ana.goto(url)) }
+    const guest = await visitor('Viewer'); await guest.goto(await d.getByLabel('Address of the page').inputValue()); await guest.getByRole('heading', { name: recorded }).waitFor()
+    const v = await guest.evaluate(async () => { const v = document.querySelector('video'); v.muted = true; await v.play(); await new Promise((ok) => setTimeout(ok, 1500)); return [v.videoWidth, v.currentTime, v.duration, v.error?.message] })
+    if (!v[0] || v[1] < 0.5 || v[2] < 3.5 || v[3]) throw new Error(`the video does not play: ${v}`)
+    console.log(`      ${name}: recorded, published and played, ${v[2].toFixed(1)} s`)
+    await guest.context().close(); await ana.goto(url)
   },
   'use AI': async () => {
     await tool(ana, 'Apps'); await ana.getByRole('button', { name: /^AI assistant/ }).click(); await ana.getByLabel('What do you need?').fill('A headline'); await ana.getByRole('button', { name: 'Write text' }).click()

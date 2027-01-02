@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet: Recordings
+## 0.15.0: Recordings
 
 ### Added
 - Recordings (`/recordings`, `/record`): a browser tab, a window or a whole screen, with your camera, your microphone and the sound of the computer where the browser allows it. Seven layouts, four shapes and any size.
@@ -18,6 +18,11 @@
 - The browser tab says Canvio.
 - A published project can be replaced by one of the same size. Before, the old files took up the room of the new ones.
 - The server allows the camera, the microphone and screen sharing for CANVIO itself. Published pages still cannot use them.
+
+### Fixed
+- Firefox never finished saving a camera that was recorded without the microphone. A recorder that does not answer no longer holds up the saving.
+- A video download or a published video no longer stops when the encoder of the graphics card refuses a picture. CANVIO starts over once without it, which is slower.
+- Saving a long recording spent most of its time redrawing the progress bar.
 
 ## 0.14.0: Interactive
 

@@ -74,7 +74,7 @@ Protection is about who may change cells, not who may see them. Everyone who can
 | Ordering twice | An order is taken before it is sent. An uncertain one is never sent again | `print-shop.test.ts` |
 | Addresses | Encrypted, bound to the order, never sent to a browser, deleted 30 days after the end | `print-shop.test.ts` |
 
-## Interactive pages
+## Published pages
 
 | Protection | How | Checked by |
 | --- | --- | --- |
@@ -85,6 +85,8 @@ Protection is about who may change cells, not who may see them. Everyone who can
 | Marks | Made on the server | `play-server.test.ts` |
 | Answers | Encrypted, bound to their row, deleted after the chosen time | `play-server.test.ts` |
 | Files from visitors | Known kinds only, checked by content, limited in size and number, seen only by people who may edit | `play-server.test.ts` |
+| Videos | The page has one more script, for the player. The video has to be one by its contents. Downloading it as a file works only when the maker allows it, which does not stop somebody from recording what they watch | `film-server.test.ts`, `recording-publish` |
+| Camera, microphone, screen | Allowed for CANVIO itself, closed for published pages. Opened only after a button is pressed, and let go at the end | `production.test.ts`, `recording`, `recording-safe` |
 | Other sites | Showing the page inside another site is off until the maker allows it | `play-server.test.ts`, `publish` |
 
 ## Attacks

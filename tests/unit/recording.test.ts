@@ -72,6 +72,10 @@ describe('what the browser can do', () => {
   it('takes the best kind of file there is', () => {
     expect(pickMime('video', () => true)).toContain('vp9'); expect(pickMime('video', (t) => t.includes('mp4'))).toContain('mp4'); expect(pickMime('audio', () => false)).toBeUndefined()
   })
+  it('promises no sound in a file that has none', () => {
+    for (const can of [() => true, (t: string) => !t.includes('vp9'), (t: string) => t.includes('mp4')]) expect(pickMime('silent', can)).not.toMatch(/opus|mp4a/)
+    expect(pickMime('silent', (t) => !t.includes('vp9'))).toBe('video/webm;codecs=vp8')
+  })
   it('explains a refusal, but not a window that was simply closed', () => {
     const no = (n: string, m = '') => new DOMException(m, n)
     expect(whyNot(no('NotAllowedError'), 'screen')).toBeNull()

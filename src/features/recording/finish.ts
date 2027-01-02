@@ -36,7 +36,9 @@ export async function tidyFile(raw: Blob, type: string, onShare: (share: number)
     const output = new mb.Output({ format: mp4 ? new mb.Mp4OutputFormat({ fastStart: false }) : new mb.WebMOutputFormat(), target })
     const c = await mb.Conversion.init({ input, output })
     if (!c.isValid) throw new Error('The recording could not be read')
-    c.onProgress = onShare
+    // It reports after every picture and every bit of sound. Drawing each of those took longer than the work itself.
+    let told = 0
+    c.onProgress = (share) => { if (share - told >= 0.01) { told = share; onShare(share) } }
     await c.execute()
     const mime = `${video ? 'video' : 'audio'}/${mp4 ? 'mp4' : 'webm'}`, blob = parts.done(mime)
     const out = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(blob) })

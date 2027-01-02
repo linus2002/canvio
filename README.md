@@ -8,7 +8,8 @@ A creative suite that runs in the browser. Projects and files are saved in the b
 | Presentation | `/design/:id` | The same, with editable text, shapes and charts in PPTX |
 | Animation | `/animation/:id` | The same. GIF, MP4 and WebM keep the movement |
 | Whiteboard | `/whiteboard/:id` | PNG, JPG, SVG, PDF |
-| Video | `/video/:id` | MP4, WebM, GIF |
+| Video | `/video/:id` | MP4, WebM, GIF, sound only (M4A, WAV), subtitles (SRT, VTT), and a page with its own address |
+| Recording | `/record`, all of them at `/recordings` | The formats of a video, and a page with its own address |
 | Document | `/document/:id` | PDF, DOCX, HTML |
 | Spreadsheet | `/sheet/:id`, all of them at `/sheets` | XLSX, CSV, PDF, PNG, web table |
 | Email | `/email/:id`, all of them at `/emails` | HTML, ZIP with pictures, test message (EML), pictures |
@@ -174,6 +175,7 @@ Earlier releases kept an address and key in the browser. They are removed from t
 src/editor/                  canvas, toolbar, side panels, layers, photo tools, export
 src/features/studios/        the studios, their start pages and file import
 src/features/video/          Video Studio
+src/features/recording/      Recordings: screen, camera, voice and slides
 src/features/documents/      Document Studio
 src/features/sheets/         Sheets: engine, grid, charts, files, templates
 src/features/email/          Email Studio: blocks, templates, checks, downloads

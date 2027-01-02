@@ -30,8 +30,9 @@ The journey runs in `chrome`, `edge`, `firefox` and `webkit`. The last two need 
 | `email*.test.ts` | The HTML of emails, fields for each service, checks, templates, unsafe text, downloads, sending services, link check, review and rights |
 | `print*.test.ts` | Sizes, units, colours, the PDF writer, the check, templates, and orders at a stand-in for a print company |
 | `interactive.test.ts`, `play*.test.ts` | Actions, questions and points, templates, what a published page may hold, answers, privacy, counts and rights |
-| `tests/e2e/specs` | 53 files that use the app like a person. They export real files and check what is in them |
-| `tests/e2e/journey.mjs` | The built app on the real server: register, create, edit, upload, refresh, reopen, export, team, invite, edit together, comment, publish a form and get an answer, AI, sign out |
+| `recording.test.ts`, `ripple.test.ts`, `video-ends.test.ts`, `publish-video.test.ts`, `film-server.test.ts` | Layouts, pieces, cutting, intros, subtitles and sizes, and videos on a page of their own |
+| `tests/e2e/specs` | 54 files that use the app like a person. They export real files and check what is in them |
+| `tests/e2e/journey.mjs` | The built app on the real server: register, create, edit, upload, refresh, reopen, export, team, invite, edit together, comment, publish a form and get an answer, record a made-up camera, publish it and watch it, AI, sign out |
 
 The Sanity, AI, sign-in, picture, social and email services are stand-ins that run on your computer. No test uses the internet.
 
@@ -52,6 +53,7 @@ Checked by `exports`, `fidelity`, `animation`, `document`, `email`, `infographic
 | Print PDF | Boxes, marks, inks, spot plates, fonts, page order, and how it looks in two other PDF readers | Not certified as PDF/X, see [PRINT.md](PRINT.md#limits) |
 | HTML, ZIP of interactive projects | Opened without CANVIO: pages, actions, pictures, and that no other script runs | Answers are only collected on a published page |
 | GIF | Size, frames, movement | 256 colours, no sound |
+| M4A, WAV, SRT, VTT | Length, sound, channels, times and words | |
 | MP4, WebM | Size, length, movement, sound at the right moment | Not in browsers without WebCodecs video. CANVIO says so |
 
 ## Not covered
@@ -63,7 +65,8 @@ Checked by `exports`, `fidelity`, `animation`, `document`, `email`, `infographic
 - Real social platforms. `tests/platforms.mjs` stands in for them, written from their documentation
 - Real accounts at Mailchimp, Brevo and SendGrid, which `tests/platforms.mjs` stands in for too, and emails in real mailboxes
 - Print files on a real press, in Adobe Acrobat, or in a PDF/X validator, and any real print company
-- Published interactive pages on a public address, inside another website, or with many visitors at once
+- Recording a real screen, camera and microphone. A real browser tab is recorded, next to a made-up camera and microphone, because a test must not film anybody
+- Published pages on a public address, inside another website, or with many visitors at once
 - Real services for AI, email, Google sign-in, Sanity and monitoring
 - Single React components on their own. They are tested through the app.
 - An outside security review

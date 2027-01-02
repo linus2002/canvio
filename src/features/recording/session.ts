@@ -212,9 +212,9 @@ export function start(): void {
 
 async function begin(): Promise<void> {
   const s = get(), q = qualityOf(s.quality), id = uid()
-  const video = pickMime('video'), audio = pickMime('audio')
+  const video = pickMime('video'), audio = pickMime('audio'), silent = pickMime('silent')
   try {
-    if (!video || !audio) throw new Error('This browser cannot record. Use a current Chrome, Edge, Firefox or Safari.')
+    if (!video || !audio || !silent) throw new Error('This browser cannot record. Use a current Chrome, Edge, Firefox or Safari.')
     const draft: Draft = { id, at: Date.now(), title: s.title.trim() || defaultTitle(), look: s.look, tracks: [], seconds: 0, bytes: 0, ...(s.deck ? { deck: { id: s.deck.id, marks: [] } } : {}), ...(s.into ? { into: s.into } : {}) }
     const letGo = (await holdDraft(id)) ?? (() => undefined)
     void navigator.storage?.persist?.().catch(() => false)
@@ -229,8 +229,9 @@ async function begin(): Promise<void> {
     ]
     w.running = plan.map(({ key, tracks, sound }): Running => {
       const size = tracks.find((t) => t.kind === 'video')?.getSettings(), area = ((size?.width ?? 1280) * (size?.height ?? 720)) / (1920 * 1080)
-      const rec = new MediaRecorder(new MediaStream(tracks), { mimeType: key === 'mic' ? audio : video, ...(key === 'mic' ? {} : { videoBitsPerSecond: Math.round(q.rate * 1e6 * Math.min(1.6, Math.max(0.35, area ** 0.75))) }), audioBitsPerSecond: 160_000 })
-      const track: PieceTrack = { key, mime: rec.mimeType || (key === 'mic' ? audio : video), start: 0, sound }
+      const type = key === 'mic' ? audio : tracks.some((t) => t.kind === 'audio') ? video : silent
+      const rec = new MediaRecorder(new MediaStream(tracks), { mimeType: type, ...(key === 'mic' ? {} : { videoBitsPerSecond: Math.round(q.rate * 1e6 * Math.min(1.6, Math.max(0.35, area ** 0.75))) }), audioBitsPerSecond: 160_000 })
+      const track: PieceTrack = { key, mime: rec.mimeType || type, start: 0, sound }
       const ended = new Promise<void>((ok) => { rec.onstop = () => ok() })
       const r: Running = { rec, track, n: 0, ended }
       rec.ondataavailable = (e) => { if (e.data.size) keep(w, r, e.data) }
@@ -301,10 +302,15 @@ function tearDown(): void {
   set({ deck: null, screen: null, camera: null, mic: null, blur: null })
 }
 
+/** A browser's recorder can fail to say that it stopped. After this long, what is stored is saved without waiting for more. */
+const STOP_MS = 20000
 async function close(w: Work): Promise<void> {
   const ends = w.running.filter((r) => r.rec.state !== 'inactive')
   for (const r of ends) r.rec.stop()
-  await Promise.all(ends.map((r) => r.ended))
+  let timer = 0
+  const late = new Promise<true>((ok) => { timer = window.setTimeout(() => ok(true), STOP_MS) })
+  if (await Promise.race([Promise.all(ends.map((r) => r.ended)), late]) === true) { report('recording', new Error('A recorder did not stop')); for (const r of ends) r.rec.ondataavailable = null }
+  clearTimeout(timer)
   await w.writes
 }
 

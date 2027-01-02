@@ -5,7 +5,7 @@ import { TRANSITION_SECONDS, drawTransition } from '@/features/animation/engine'
 import { paperOf } from '@/features/print/products'
 import type { PageDoc, PrintSpec } from '@/types'
 import { canvasToBlob, safeFileName } from '@/utils'
-import { ExportCancelled, breathe, encodeMp4, type Progress } from './movie'
+import { ExportCancelled, breathe, encodeMp4, withFallback, type Progress } from './movie'
 
 export type ExportFormat = 'png' | 'jpg' | 'svg' | 'pdf' | 'pptx' | 'gif' | 'mp4' | 'webm'
 
@@ -159,7 +159,7 @@ async function movie(job: ExportJob): Out {
   const scale = Math.min(job.scale, 3840 / Math.max(job.width, job.height))
   const p = await player(job, scale)
   try {
-    const blob = await encodeMp4({ width: job.width * scale, height: job.height * scale, fps: job.fps ?? 30, container, duration: p.line.total, draw: p.draw, onProgress: job.onProgress, signal: job.signal })
+    const blob = await withFallback((software) => encodeMp4({ software, width: job.width * scale, height: job.height * scale, fps: job.fps ?? 30, container, duration: p.line.total, draw: p.draw, onProgress: job.onProgress, signal: job.signal }))
     return { blob, ext: container }
   } finally { p.dispose() }
 }
