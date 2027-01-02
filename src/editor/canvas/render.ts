@@ -80,7 +80,7 @@ async function materializeOne(o: SerializedObject): Promise<SerializedObject> {
   } else {
     out = await svgToObject(artSvg(String(o.art), o.colors as string[] | undefined), Number(o.width), { kind: 'graphic' })
   }
-  out.set({ id: o.id, left: Number(o.left), top: Number(o.top), opacity: Number(o.opacity ?? 1), flipX: !!o.flipX, animation: o.animation, exit: o.exit, loop: o.loop, keys: o.keys, cell: o.cell, act: o.act, startHidden: o.startHidden, ...(o.name ? { name: o.name } : {}) } as object)
+  out.set({ id: o.id, left: Number(o.left), top: Number(o.top), opacity: Number(o.opacity ?? 1), flipX: !!o.flipX, animation: o.animation, exit: o.exit, loop: o.loop, keys: o.keys, cell: o.cell, act: o.act, startHidden: o.startHidden, ...(o.type === 'Slot' ? { adjust: o.adjust, filterPreset: o.filterPreset, filterAmount: o.filterAmount } : {}), ...(o.name ? { name: o.name } : {}) } as object)
   if (o.angle) out.rotate(Number(o.angle))
   return out.toObject(CUSTOM_PROPS) as SerializedObject
 }

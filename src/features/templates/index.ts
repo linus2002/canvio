@@ -2,6 +2,7 @@ import { toHsl } from '@/utils/color'
 import { DECKS } from './library/decks'
 import { FEEDS } from './library/feeds'
 import { PAGES } from './library/pages'
+import { PHOTO } from './library/photo'
 import { PRESENTATIONS } from './library/presentations'
 import { PRINT } from './library/print'
 import { PRINT_SHOP } from './library/printShop'
@@ -17,7 +18,7 @@ const RECENT = ['ig-launch', 'li-milestone', 'pin-recipe', 'reel-steps', 'tok-qu
 
 const at = (list: string[], id: string, fallback: number) => (list.includes(id) ? list.indexOf(id) : fallback)
 
-export const TEMPLATES: Template[] = [...PRESENTATIONS, ...SOCIAL, ...PRINT, ...PAGES, ...DECKS, ...STUDIO_TEMPLATES, ...FEEDS, ...PRINT_SHOP].map((t, i) => ({
+export const TEMPLATES: Template[] = [...PRESENTATIONS, ...SOCIAL, ...PRINT, ...PAGES, ...DECKS, ...STUDIO_TEMPLATES, ...FEEDS, ...PRINT_SHOP, ...PHOTO].map((t, i) => ({
   ...t, rank: at(PICKS, t.id, 100 + i), added: 1000 - at(RECENT, t.id, 100 + i),
 }))
 

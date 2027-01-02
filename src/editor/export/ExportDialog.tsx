@@ -2,6 +2,7 @@ import { report } from '@/services/problems'
 import { Download } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { Strip } from '@/components/Strip'
 import { Button, Modal, NumberField, Segmented, Slider, Toggle } from '@/components/ui'
 import { KeepToggle, keepExport } from '@/features/assets/keep'
 import { Credits } from '@/features/discover/Credits'
@@ -105,7 +106,7 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
             <div className="mb-2 flex items-center gap-3 text-[13px]"><span className="mr-auto font-medium">{chosen.size} of {pages.length} pages</span><button type="button" className="rounded text-brand-deep hover:underline" onClick={() => { setRange(null); setChosen(new Set(pages.map((p) => p.id))) }}>All</button><button type="button" className="rounded text-brand-deep hover:underline" onClick={() => { setRange(null); setChosen(new Set([pageId])) }}>Current</button>
               <label className="flex items-center gap-2"><span>Pages</span><input aria-label="Pages to download" aria-invalid={badRange} className={cx('field h-8 w-28 py-1 text-[13px]', badRange && 'border-danger')} placeholder="1-3, 5" value={range ?? formatPages(pages.flatMap((p, i) => (chosen.has(p.id) ? [i] : [])))} onChange={(e) => { setRange(e.target.value); const hit = parsePages(e.target.value, pages.length); if (hit) setChosen(new Set(hit.map((i) => pages[i].id))) }} onBlur={() => setRange(null)} /></label></div>
             {badRange && <p role="alert" className="mb-2 text-[13px] text-danger">Write pages like 1-3, 5, up to {pages.length}.</p>}
-            <div className="thin-scroll flex gap-2 overflow-x-auto p-0.5">{pages.map((p, i) => <Pick key={p.id} page={p} i={i} w={sizeOf(p, { width, height }).width} h={sizeOf(p, { width, height }).height} on={chosen.has(p.id)} toggle={() => { setRange(null); setChosen((s) => { const n = new Set(s); if (!n.delete(p.id)) n.add(p.id); return n }) }} />)}</div>
+            <Strip className="flex gap-2 p-0.5">{pages.map((p, i) => <Pick key={p.id} page={p} i={i} w={sizeOf(p, { width, height }).width} h={sizeOf(p, { width, height }).height} on={chosen.has(p.id)} toggle={() => { setRange(null); setChosen((s) => { const n = new Set(s); if (!n.delete(p.id)) n.add(p.id); return n }) }} />)}</Strip>
             {mixed && <p className="mt-2 text-[13px] text-soft">{['png', 'jpg', 'webp', 'svg', 'pdf'].includes(format) ? 'Pages with a size of their own keep it. The size above is for the others.' : 'Pages with a size of their own are fitted to the size of the design.'}</p>}
             {(still || format === 'svg') && chosen.size > 1 && <p className="mt-2 text-[13px] text-soft">Several pages download as one zip file.</p>}
           </div>

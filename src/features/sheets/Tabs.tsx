@@ -1,5 +1,6 @@
 import { ChevronDown, Copy, Eye, EyeOff, List, Minus, MoveLeft, MoveRight, Palette, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Strip } from '@/components/Strip'
 import { IconButton, Menu, MenuDivider, MenuItem } from '@/components/ui'
 import { askConfirm } from '@/stores/ui'
 import { clamp, cx } from '@/utils'
@@ -30,7 +31,7 @@ export function Tabs({ peers = [] }: { peers?: Peer[] }) {
         {shown.map((v) => <MenuItem key={v.id} onSelect={() => open(v.id)}>{v.name}</MenuItem>)}
         {hidden.length > 0 && !s.readOnly && <><MenuDivider /><p className="px-2.5 py-1 text-xs text-soft">Hidden</p>{hidden.map((id) => <MenuItem key={id} icon={Eye} onSelect={() => { s.run(() => setSheet(m, id, { hidden: false })); s.open(id) }}>{m.views.get(id)!.name}</MenuItem>)}</>}
       </Menu>
-      <div ref={bar} role="group" aria-label="Sheets" className="thin-scroll flex h-full min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]" onWheel={(e) => { if (e.deltaY && !e.deltaX) e.currentTarget.scrollLeft += e.deltaY }}>
+      <Strip ref={bar} role="group" aria-label="Sheets" className="flex h-full min-w-0 flex-1 items-stretch" onWheel={(e) => { if (e.deltaY && !e.deltaX) e.currentTarget.scrollLeft += e.deltaY }}>
         {shown.map((v, i) => {
           const on = v.id === sheet, here = peers.filter((p) => p.sheet === v.id)
           return (
@@ -58,7 +59,7 @@ export function Tabs({ peers = [] }: { peers?: Peer[] }) {
             </div>
           )
         })}
-      </div>
+      </Strip>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { Bandage, ChevronDown, Eye, Scaling, Scissors, Sparkles, SquareDashed } from 'lucide-react'
+import { Bandage, ChevronDown, Eye, ImageDown, Scaling, Scissors, SendToBack, Sparkles, SquareDashed } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, Segmented, Slider } from '@/components/ui'
 import { PaintButton } from '@/components/ui/ColorPicker'
@@ -8,7 +8,7 @@ import { loadImageElement } from '@/services/assets'
 import { useEditor, type SelectionInfo } from '@/stores/editor'
 import { toast } from '@/stores/ui'
 import type { ImageAdjustments, TintMode } from '@/types'
-import { cx } from '@/utils'
+import { cx, errorMessage } from '@/utils'
 import { NEUTRAL } from './AdjustFilter'
 import { autoAdjust } from './auto'
 import { BlendPick } from './BlendPick'
@@ -83,7 +83,7 @@ function Filters({ s, url }: { s: SelectionInfo; url: string | undefined }) {
 }
 
 export function PhotoPanel({ s }: { s: SelectionInfo }) {
-  const im = s.image!, a = im.adjust, url = useAssetUrl(im.assetId ?? undefined), tab = useEditor((e) => e.photoTab), [peek, setPeek] = useState(false)
+  const im = s.image!, a = im.adjust, url = useAssetUrl(im.assetId ?? undefined), tab = useEditor((e) => e.photoTab), [peek, setPeek] = useState(false), [saving, setSaving] = useState(false)
   const put = (patch: Partial<ImageAdjustments>) => editor().setAdjust({ ...a, ...patch }), edited = im.preset !== 'none' || Object.values(a).some((v) => typeof v === 'number' && v)
   const rows = (list: Row[]) => list.map(([k, label, min, full = 100]) => <Slider typed key={k} label={label} min={min * full} max={full} value={Math.round(a[k] * full)} resetTo={0} onChange={(v) => put({ [k]: v / full })} />)
   const color = (k: 'duoDark' | 'duoLight' | 'overlayColor' | 'gradientFrom' | 'gradientTo' | 'outlineColor', label: string, fallback: string) => <PaintButton solidOnly label={label} value={{ type: 'color', color: a[k] ?? fallback }} onChange={(p) => p?.type === 'color' && put({ [k]: p.color })} />
@@ -91,6 +91,10 @@ export function PhotoPanel({ s }: { s: SelectionInfo }) {
   const look = (on: boolean) => { setPeek(on); editorOrNull()?.compare(on) }
   // Letting go outside the button, or closing the panel, ends the comparison too.
   useEffect(() => { if (!peek) return; const end = () => look(false); addEventListener('pointerup', end); addEventListener('pointercancel', end); addEventListener('blur', end); return () => { removeEventListener('pointerup', end); removeEventListener('pointercancel', end); removeEventListener('blur', end) } }, [peek])
+  const save = async () => {
+    setSaving(true)
+    try { const made = await (await import('./save')).savePhoto(); if (made) toast(`${made.name} is in your library. The original is still there too.`, 'success') } catch (e) { toast(errorMessage(e), 'error') } finally { setSaving(false) }
+  }
   const auto = async () => {
     if (!url) return
     const img = await loadImageElement(url), c = document.createElement('canvas'), k = Math.min(1, 320 / Math.max(img.naturalWidth, img.naturalHeight)), g = c.getContext('2d', { willReadFrequently: true })!
@@ -132,6 +136,10 @@ export function PhotoPanel({ s }: { s: SelectionInfo }) {
         <Group title="Distort" open={SHAPE.some(([k]) => a[k])}>{rows(SHAPE)}</Group>
         <Group title="Outline" open={a.outline > 0}>{rows([['outline', 'Outline', 0]])}{a.outline > 0 && <div className="flex items-center gap-1 text-[13px] text-soft">Colour{color('outlineColor', 'Colour of the outline', '#ffffff')}</div>}<p className="text-xs text-soft">Follows the edge of a cut-out photo. Use Border for a whole photo.</p></Group>
       </div>}
+      <div className="space-y-2 border-t border-line pt-4">
+        <Button size="sm" className="w-full" icon={ImageDown} disabled={saving} onClick={() => void save()}>{saving ? 'Saving' : 'Save a copy to your library'}</Button>
+        <Button size="sm" className="w-full" icon={SendToBack} onClick={() => useEditor.setState({ dialog: 'transfer' })}>Use in another project</Button>
+      </div>
     </div>
   )
 }

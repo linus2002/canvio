@@ -1,6 +1,7 @@
 import { ChevronDown, ClipboardPaste, Copy, CopyPlus, Diamond, Pause, Play, Repeat, SkipBack, Trash2 } from 'lucide-react'
 import { useEffect, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { Strip } from '@/components/Strip'
 import { IconButton, NumberField } from '@/components/ui'
 import { editor } from '@/editor/canvas/EditorController'
 import type { MotionRow } from '@/editor/canvas/motion'
@@ -134,7 +135,7 @@ export function Timeline() {
   const act = (fn: () => void) => () => { fn(); changed() }
   return (
     <section aria-label="Animation timeline" className="flex max-h-[38dvh] shrink-0 flex-col border-t border-line bg-card">
-      <div className="thin-scroll flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto px-2">
+      <Strip className="flex h-11 shrink-0 items-center gap-0.5 px-2">
         <Tool icon={SkipBack} label="Back to the start" on={() => m().seek(0)} />
         <button type="button" aria-label={playing ? 'Pause animation' : 'Play animation'} title="Play or pause (P)" onClick={() => m().toggle()} className="brand-action grid size-8 shrink-0 place-items-center rounded-full text-white">{playing ? <Pause size={15} /> : <Play size={15} className="translate-x-px" />}</button>
         <Tool icon={Repeat} label={replay ? 'Repeat is on' : 'Repeat is off'} active={replay} on={() => useEditor.setState({ replay: !replay })} />
@@ -151,7 +152,7 @@ export function Timeline() {
           <NumberField hideLabel label="Animation length" suffix="s" className="w-20" value={length} min={1} max={60} onCommit={(duration) => editor().patchPage(page.id, { duration })} />
           <Tool icon={ChevronDown} label="Hide timeline" on={() => { m().reset(); useEditor.setState({ timeline: false }) }} />
         </div>
-      </div>
+      </Strip>
       <div ref={box} className="thin-scroll relative min-h-24 flex-1 overflow-auto border-t border-line">
         <div role="group" aria-label="Elements over time" className="relative" style={{ width: NAMES + EDGE * 2 + length * perSecond }}>
           <div className="sticky top-0 z-20 flex h-6 border-b border-line bg-ground">

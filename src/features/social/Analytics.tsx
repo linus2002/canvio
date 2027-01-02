@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, ChartNoAxesColumn, Download, ExternalLink, FileText
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { METRICS, METRIC_NAMES, PLATFORMS, formatOf, gives, whyNot, type Metric } from '../../../shared/social.mjs'
+import { Strip } from '@/components/Strip'
 import { Button, EmptyState, IconButton, Modal, Spinner } from '@/components/ui'
 import { Notice, useAct, useOnline } from '@/features/online/parts'
 import { api } from '@/services/workspace/api'
@@ -35,7 +36,7 @@ export function PostTable({ posts, chosen, onChoose }: { posts: PostNumbers[]; c
   const head = (k: typeof by, label: string) => <th key={k} scope="col" aria-sort={by === k ? (up ? 'ascending' : 'descending') : undefined} className={cx('whitespace-nowrap px-2 py-2 font-medium', k !== 'publishedAt' && 'text-right')}><button type="button" className="inline-flex items-center gap-1 rounded hover:underline" onClick={() => { if (by === k) setUp(!up); else { setBy(k); setUp(false) } }}>{label}{by === k && (up ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}</button></th>
   return (
     <Card title="Posts" note={onChoose ? 'Choose up to 4 to compare them.' : undefined}>
-      <div className="thin-scroll relative -mx-5 overflow-x-auto px-5" tabIndex={0} role="region" aria-label="Numbers of each post">
+      <Strip className="flex relative -mx-5 px-5" tabIndex={0} role="region" aria-label="Numbers of each post">
         <table className="w-full min-w-[980px] text-[13px]"><thead><tr className="border-b border-line text-left text-xs text-soft">{onChoose && <th className="w-8"><span className="sr-only">Compare</span></th>}<th scope="col" className="px-2 py-2 font-medium">Post</th>{head('publishedAt', 'Published')}{COLUMNS.map((m) => head(m, METRIC_NAMES[m]))}<th className="w-20"><span className="sr-only">More</span></th></tr></thead>
           <tbody>{list.slice(0, n).map((p) => { const on = chosen?.includes(p.id), to = p.design && designs.some((d) => d.id === p.design!.id) ? `/${p.design.kind}/${p.design.id}` : null; return (
             <tr key={p.id} data-numbers={p.id} className="border-b border-line last:border-0">
@@ -46,7 +47,7 @@ export function PostTable({ posts, chosen, onChoose }: { posts: PostNumbers[]; c
               <td className="whitespace-nowrap text-right"><IconButton icon={ChartNoAxesColumn} size={15} className="size-7" tip="none" label={`History of ${p.title}`} onClick={() => setOpen(p)} />{to && <Link to={to} aria-label={`Open the design of ${p.title}`} title="Open the design" className="inline-grid size-7 place-items-center rounded-lg align-top hover:bg-ground"><FileText size={15} /></Link>}</td>
             </tr>
           ) })}</tbody></table>
-      </div>
+      </Strip>
       {list.length > n && <Button size="sm" className="mt-3" onClick={() => setN(n + 50)}>Show more ({list.length - n})</Button>}
       {open && <History p={open} onClose={() => setOpen(null)} />}
     </Card>

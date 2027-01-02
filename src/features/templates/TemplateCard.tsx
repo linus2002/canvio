@@ -1,6 +1,7 @@
 import { Heart } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { Strip } from '@/components/Strip'
 import { Button, IconButton, Modal } from '@/components/ui'
 import { startFromTemplate } from '@/features/projects/actions'
 import { useTemplatePreview } from '@/hooks'
@@ -36,13 +37,13 @@ export function TemplateDetails({ template: t, onClose }: { template: Template; 
             <Preview template={t} page={page} className={c.height > c.width ? 'h-[min(56dvh,520px)]' : 'w-full'} />
           </div>
           {pages.length > 1 && (
-            <div className="thin-scroll mt-3 flex gap-2 overflow-x-auto p-1">
+            <Strip className="mt-3 flex gap-2 p-1">
               {pages.map((p, i) => (
                 <button key={p.id} type="button" aria-label={`Page ${i + 1}, ${p.name}`} aria-current={i === page} onClick={() => setPage(i)} className={cx('w-24 shrink-0 rounded-lg', i === page && 'outline-2 outline-offset-2 outline-brand')}>
                   <Preview template={t} page={i} />
                 </button>
               ))}
-            </div>
+            </Strip>
           )}
         </div>
         <div className="space-y-5 text-sm">

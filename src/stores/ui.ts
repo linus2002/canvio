@@ -42,10 +42,11 @@ export const useUi = create<UiState>((set) => ({
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }))
 
-export function toast(text: string, tone: Toast['tone'] = 'info', action?: Toast['action']): void {
+/** With `stay` it waits for an answer: for what somebody would be sorry to miss. */
+export function toast(text: string, tone: Toast['tone'] = 'info', action?: Toast['action'], stay = false): void {
   const id = uid()
   useUi.setState((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone, action }] }))
-  setTimeout(() => useUi.getState().dismiss(id), tone === 'error' || action ? 7000 : 3500)
+  if (!stay) setTimeout(() => useUi.getState().dismiss(id), tone === 'error' || action ? 7000 : 3500)
 }
 
 export const askConfirm = (o: Omit<ConfirmRequest, 'resolve'>): Promise<boolean> =>

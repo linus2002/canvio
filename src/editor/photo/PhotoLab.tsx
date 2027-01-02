@@ -18,6 +18,7 @@ import { release } from './jobs'
 import { Lab, NAMES, isBrush, type ToolId } from './lab'
 import { blank, share, type How, type Mask } from './masks'
 import { SizeTab } from './SizeTab'
+import { earlier, keepWork } from './kept'
 import { versionsOf } from './versions'
 
 export type LabTab = 'select' | 'background' | 'retouch' | 'size' | 'history'
@@ -193,9 +194,14 @@ function Bench({ lab, tab }: { lab: Lab; tab: LabTab }) {
 }
 
 interface Opened { id: string; asset: AssetFile; lab: Lab; cut?: string; edited: boolean; cell: boolean }
-function Work({ o, start, onClose }: { o: Opened; start: LabTab; onClose: () => void }) {
+function Work({ o, start, onClose: closed }: { o: Opened; start: LabTab; onClose: () => void }) {
   const { lab, asset } = o, [tab, setTab] = useState(start), [saving, setSaving] = useState(false), root = useRef<HTMLDivElement>(null), versions = versionsOf(asset.id, o.cut)
   useSyncExternalStore(lab.subscribe, lab.snapshot)
+  // What is not in the design yet is kept apart, in case this tab is closed by accident.
+  const kept = useRef<((over: boolean) => void) | null>(null), onTab = useRef<LabTab>(start)
+  useEffect(() => { onTab.current = tab }, [tab])
+  useEffect(() => { const end = keepWork(lab, { design: useEditor.getState().designId!, object: o.id, asset: asset.id, cut: o.cut, name: asset.name }, () => onTab.current); kept.current = end; return () => end(false) }, [lab, o, asset])
+  const onClose = () => { kept.current?.(true); closed() }
   const open = (t: LabTab) => { setTab(t); lab.setting({ tool: FIRST[t], strength: 100 }) }
   const leave = async () => { if (saving) return; if (lab.changed && !(await askConfirm({ title: 'Leave without these changes?', body: 'The photo in your design stays as it was before you opened it here.', confirmLabel: 'Leave', danger: true }))) return; onClose() }
   const done = async (adjust = false) => {
@@ -310,6 +316,9 @@ export default function PhotoLab({ start, onClose }: { start: LabTab; onClose: (
       if (!live) return
       lab = new Lab(img, keep)
       lab.setting({ tool: FIRST[start] })
+      const before = await earlier(useEditor.getState().designId!, id!, asset.id, cut).catch(() => undefined)
+      if (!live) return lab.close()
+      if (before) { lab.carryOn(before); toast('Your unfinished work on this photo is back. Undo takes it away.') }
       const a = obj.adjust
       setO({ id: id!, asset, lab, cut, cell: !!obj.cell, edited: (!!obj.filterPreset && obj.filterPreset !== 'none') || (!!a && Object.values(a).some((v) => typeof v === 'number' && v !== 0)) })
     })().catch((e) => { if (live) { toast(errorMessage(e), 'error'); close.current() } })

@@ -15,6 +15,7 @@ import { baseOf } from './clipDown'
 import { framed } from '@/editor/images/effects'
 import { hasCut, loadCut } from '@/editor/images/cut'
 import { filtersFor } from '@/editor/images/filters'
+import { NEUTRAL } from '@/editor/images/AdjustFilter'
 import { combined, photoState } from '@/editor/images/looks'
 import { applyList, applyTextEffect, nextListMark, setTextCase } from '@/editor/text/textTools'
 import { assetUrl, getAsset, loadImageElement } from '@/services/assets'
@@ -28,6 +29,7 @@ import { toast } from '@/stores/ui'
 import type {
   Asset, Background, CardSpec, ChartSpec, CollageSpec, ConnectorSpec, DesignMeta, ElementAnimation, ImageAdjustments, LineSpec, ObjectKind, PageDoc, PrintSpec, SerializedObject,
 } from '@/types'
+import type { SourceInfo } from '@/features/discover/types'
 import type { BlockSpec, CustomProps, PlaySpec } from '@/types'
 import { canvasToBlob, clamp, debounce, uid } from '@/utils'
 import { normalizeHex, toHex, parseColor, withAlpha } from '@/utils/color'
@@ -152,7 +154,19 @@ export class EditorController {
     if (draft) this.changed()
     else if (!meta.thumbnail) this.thumbSoon()
     void this.relink()
+    void this.offerPhotoWork()
     return true
+  }
+
+  /** Work on a photo that stopped before it was put into the design can be taken up again. */
+  private async offerPhotoWork(): Promise<void> {
+    const k = await (await import('@/editor/photo/kept')).unfinished(this.designId)
+    if (!k || this.disposed || this.heldFast()) return
+    const has = (list: SerializedObject[]): boolean => list.some((o) => (o.id === k.object && o.assetId === k.asset) || (Array.isArray(o.objects) && has(o.objects as SerializedObject[])))
+    const page = store.getState().pages.find((p) => has(p.objects))
+    if (!page) return
+    const dialog = k.tab === 'background' ? 'cutout' : k.tab === 'retouch' || k.tab === 'size' ? k.tab : 'select'
+    toast(`Your work on ${k.name} was interrupted`, 'info', { label: 'Carry on', run: () => void (async () => { if (this.disposed) return; await this.goToPage(page.id); this.select([k.object]); store.setState({ dialog }) })() }, true)
   }
 
   /** A photo project opens ready for adjusting. */
@@ -1182,7 +1196,10 @@ export class EditorController {
       kind: 'image', assetId: asset.id, id: slot.id, name: asset.name.replace(/\.[^.]+$/, ''), cropX: (img.width - cw) / 2, cropY: (img.height - ch) / 2,
       width: cw, height: ch, scaleX: s, scaleY: s, angle: slot.angle, opacity: slot.opacity, animation: slot.animation, exit: slot.exit, loop: slot.loop, act: slot.act, startHidden: slot.startHidden, keys: slot.keys, cell: slot.cell,
       maskShape: slot.frameShape ?? slot.maskShape, frameShape: slot.frameShape, ...(asset.origin ? { source: asset.origin } : {}),
+      // A frame of a template can bring the edit for the photo that goes into it.
+      ...(slot.kind === 'frame' && (slot.filterPreset || slot.adjust) ? { adjust: { ...NEUTRAL, ...slot.adjust }, filterPreset: slot.filterPreset, filterAmount: slot.filterAmount } : {}),
     } as Partial<ImageC>)
+    if (img.adjust) applyLook(img)
     img.setPositionByOrigin(center, 'center', 'center')
     if (round) img.clipPath = roundedClip(img.width, img.height, round / s)
     updateMask(img)
@@ -1258,6 +1275,17 @@ export class EditorController {
     await this.drawing
     return made
   }
+  /** The selected photo with what lies behind it, straight and by itself, in the pixels it has. */
+  photoAlone(): { objects: SerializedObject[]; width: number; height: number; name: string; source?: SourceInfo } | null {
+    const img = this.targets().find((o) => o instanceof FabricImage) as ImageC | undefined
+    if (!img) return null
+    const back = this.stack(img).getObjects().find((o) => (o as CObject).backing === img.id) as CObject | undefined, k = img.scaleX
+    // What belongs to its place in the design stays there: the frame around it, the shadow, how it mixes and how it moves.
+    const plain = { left: 0, top: 0, angle: 0, opacity: 1, stroke: null, strokeWidth: 0, shadow: null, globalCompositeOperation: 'source-over', clipTo: undefined, cell: undefined, animation: undefined, exit: undefined, loop: undefined, keys: undefined, act: undefined, startHidden: undefined, visible: true }
+    const one = (o: CObject): SerializedObject => ({ ...this.motion.poser.atRest(() => this.serializeList([o]))[0], ...plain, scaleX: o.scaleX / k, scaleY: o.scaleY / k })
+    return { objects: [...(back ? [one(back)] : []), one(img)], width: img.width, height: (img.height * img.scaleY) / k, name: objectName(img), source: img.source }
+  }
+
   /** Whether a photo is the whole of a design with one page. */
   private fills(o: FabricObject): boolean {
     const { pages, base } = store.getState(), c = o.getRelativeCenterPoint()

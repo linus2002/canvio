@@ -1,6 +1,7 @@
 import { AlignCenter, AlignLeft, AlignRight, Bold, Check, ChevronDown, Highlighter, Italic, Link2, List, ListOrdered, Monitor, RemoveFormatting, Smartphone, Strikethrough, Underline } from 'lucide-react'
 import type { Editor } from '@tiptap/core'
 import { useState, useSyncExternalStore } from 'react'
+import { Strip } from '@/components/Strip'
 import { Button, IconButton, Menu, MenuItem, NumberField, Popover, Segmented } from '@/components/ui'
 import { PaintButton } from '@/components/ui/ColorPicker'
 import { toast } from '@/stores/ui'
@@ -78,12 +79,12 @@ function Typing({ e, b }: { e: Editor; b: Extract<EmailBlock, { type: 'heading' 
 export function MailBar({ errors, warnings }: { errors: number; warnings: number }) {
   const e = useTyping((s) => s.editor), typing = useMail((s) => s.typing), b = useSelected(), device = useMail((s) => s.device), total = errors + warnings
   return (
-    <div role="toolbar" aria-label={e ? 'Text' : 'View'} className="thin-scroll flex h-12 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line bg-card px-3">
+    <Strip role="toolbar" aria-label={e ? 'Text' : 'View'} className="flex h-12 shrink-0 items-center gap-0.5 border-b border-line bg-card px-3">
       {e && b && b.id === typing && (b.type === 'heading' || b.type === 'text') ? <Typing key={b.id} e={e} b={b} /> : <>
         <div className="w-44 shrink-0 [&_button]:h-7"><Segmented label="Screen" value={device} options={[{ value: 'computer', label: 'Computer', icon: Monitor }, { value: 'phone', label: 'Phone', icon: Smartphone }]} onChange={(d) => useMail.setState({ device: d })} /></div>
         <span className="ml-2 truncate text-xs text-soft max-sm:hidden">{b ? 'Settings of this block are on the right' : 'Click anything in the email to change it'}</span>
         <button type="button" onClick={() => useMail.setState({ panel: 'check' })} className={cx('ml-auto h-8 shrink-0 rounded-full px-3 text-[13px] font-medium', errors ? 'bg-danger/10 text-danger' : total ? 'bg-amber-100 text-amber-900' : 'bg-emerald-50 text-emerald-800')}>{total ? `${total} ${total === 1 ? 'thing' : 'things'} to check` : 'Ready to go'}</button>
       </>}
-    </div>
+    </Strip>
   )
 }

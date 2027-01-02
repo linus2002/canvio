@@ -1,3 +1,4 @@
+import { Strip } from '@/components/Strip'
 import { useWork } from '@/stores/work'
 import { useTeam } from '@/stores/workspace'
 import { Heart, Search, SearchX, X } from 'lucide-react'
@@ -58,16 +59,16 @@ export default function Templates() {
         <input className="field h-9 pl-9" placeholder="Try coffee, birthday or chart" value={get('q')} onChange={(e) => put('q', e.target.value)} />
       </label>
 
-      <nav aria-label="Template categories" className="thin-scroll -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-2 sm:-mx-8 sm:px-8">
+      <Strip as="nav" aria-label="Template categories" className="-mx-4 mt-5 flex gap-2 px-4 pb-2 sm:-mx-8 sm:px-8">
         {[{ id: '', name: 'All' }, ...CATEGORIES.filter((c) => c.id !== 'custom' && c.id !== 'tiktok'), ...STUDIO_CATEGORIES.filter((c) => c.id === 'animation' || c.id === 'whiteboard')].map((c) => (
           <button key={c.id} type="button" aria-pressed={!group && cat === c.id} onClick={() => pick('category', c.id)} className={cx('h-8 shrink-0 rounded-full border px-3 text-xs', !group && cat === c.id ? 'border-brand bg-brand-tint font-medium text-brand-deep' : 'border-line hover:bg-ground')}>{c.name}</button>
         ))}
         <button type="button" aria-pressed={!!group} onClick={() => pick('social', 'all')} className={cx('order-first h-8 shrink-0 rounded-full border px-3 text-xs', group ? 'border-brand bg-brand-tint font-medium text-brand-deep' : 'border-line hover:bg-ground')}>For social media</button>
-      </nav>
+      </Strip>
       {group && (
-        <nav aria-label="Social media templates" className="thin-scroll -mx-4 mt-2 flex gap-1 overflow-x-auto px-4 pb-2 sm:-mx-8 sm:px-8">
+        <Strip as="nav" aria-label="Social media templates" className="-mx-4 mt-2 flex gap-1 px-4 pb-2 sm:-mx-8 sm:px-8">
           {SOCIAL_COLLECTIONS.map((c) => <button key={c.id} type="button" aria-pressed={group.id === c.id} onClick={() => pick('social', c.id)} className={cx('h-8 shrink-0 rounded-lg px-3 text-[13px]', group.id === c.id ? 'bg-brand-tint font-medium text-brand-deep' : 'text-soft hover:bg-ground')}>{c.name}</button>)}
-        </nav>
+        </Strip>
       )}
 
       <div className="mb-6 mt-3 flex flex-wrap items-center gap-2">

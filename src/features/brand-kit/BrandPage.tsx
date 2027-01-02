@@ -1,3 +1,4 @@
+import { Strip } from '@/components/Strip'
 import { useRight, useWork } from '@/stores/work'
 import { useWorkspace } from '@/stores/workspace'
 import { copyText } from '@/features/online/parts'
@@ -138,7 +139,7 @@ export default function BrandPage() {
     <>
       <div className="flex flex-wrap items-center gap-2"><h1 className="mr-auto text-xl font-semibold">Brand kit</h1>{givable.map((t) => <Button key={t.id} icon={Users} onClick={() => { toast('Copying the kit and its files'); void shareKit(kit, t.id).then(() => toast(`Copied to ${t.name}`, 'success'), (e: Error) => toast(e.message, 'error')) }}>Copy to {t.name}</Button>)}{may && <Button icon={Plus} onClick={() => void add()}>New kit</Button>}</div>
       {!may && <p className="mt-2 text-[13px] text-soft">You can use this kit in your work. Editors and admins of the team can change it.</p>}
-      <div role="tablist" aria-label="Brand kits" className="mt-5 flex gap-1 overflow-x-auto border-b border-line">{brandKits.map((k) => <button key={k.id} role="tab" type="button" aria-selected={k.id === kit.id} onClick={() => setActiveBrandKit(k.id)} className={cx('-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm', k.id === kit.id ? 'border-brand font-medium text-brand-deep' : 'border-transparent text-soft hover:text-ink')}>{k.name}</button>)}</div>
+      <Strip role="tablist" aria-label="Brand kits" className="mt-5 flex gap-1 border-b border-line">{brandKits.map((k) => <button key={k.id} role="tab" type="button" aria-selected={k.id === kit.id} onClick={() => setActiveBrandKit(k.id)} className={cx('-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm', k.id === kit.id ? 'border-brand font-medium text-brand-deep' : 'border-transparent text-soft hover:text-ink')}>{k.name}</button>)}</Strip>
       <fieldset disabled={!may} className="contents">
       <section className="mt-8">
         <h2 className="mb-4 text-lg font-semibold">Identity</h2>

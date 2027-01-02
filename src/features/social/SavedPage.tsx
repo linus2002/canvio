@@ -2,6 +2,7 @@ import { Copy, Library, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PLATFORMS, formatOf } from '../../../shared/social.mjs'
+import { Strip } from '@/components/Strip'
 import { Button, EmptyState, IconButton, Modal, Segmented } from '@/components/ui'
 import { copyText, useAct } from '@/features/online/parts'
 import { askConfirm } from '@/stores/ui'
@@ -45,7 +46,7 @@ export default function SavedPage() {
   return (
     <div>
       <PageHead title="Saved items" note={t.note}>{may('create') && <Button variant="primary" icon={Plus} onClick={() => setEdit('new')}>New {t.one}</Button>}</PageHead>
-      <div className="thin-scroll mb-5 overflow-x-auto"><div className="min-w-[520px] max-w-2xl"><Segmented label="Kind" value={type} onChange={(v) => setQ({ type: v }, { replace: true })} options={(Object.keys(TYPES) as SavedType[]).map((k) => ({ value: k, label: TYPES[k].tab }))} /></div></div>
+      <Strip className="mb-5 flex"><div className="min-w-[520px] max-w-2xl grow"><Segmented label="Kind" value={type} onChange={(v) => setQ({ type: v }, { replace: true })} options={(Object.keys(TYPES) as SavedType[]).map((k) => ({ value: k, label: TYPES[k].tab }))} /></div></Strip>
       {list.length ? groups.map((g) => (
         <section key={g} className="mb-6">{groups.length > 1 && <h2 className="mb-2 text-sm font-semibold">{g || 'Not in a collection'}</h2>}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{list.filter((s) => type !== 'hashtags' || (s.data.group ?? '') === g).map((s) => (

@@ -10,7 +10,7 @@ interface Ort { env: { wasm: { wasmPaths: string; numThreads: number }; logLevel
 let ort: Promise<{ o: Ort; gpu: boolean }> | null = null
 const open = new Map<string, Promise<Session>>()
 /** The graphics card is many times quicker. It needs a browser that lets such a program wait for the card, which Chrome and Edge do. */
-const hasCard = async (): Promise<boolean> => 'Suspending' in WebAssembly && !!(await (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu?.requestAdapter().catch(() => null))
+const hasCard = async (): Promise<boolean> => 'Suspending' in WebAssembly && !!(await within((navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu?.requestAdapter() ?? Promise.resolve(null), 5000).catch(() => null))
 // The address is put together here so the build leaves these files as they are.
 const base = (): string => `${self.location.origin}/ai/`
 const fetchOrt = async (gpu: boolean): Promise<{ o: Ort; gpu: boolean }> => {
@@ -19,21 +19,29 @@ const fetchOrt = async (gpu: boolean): Promise<{ o: Ort; gpu: boolean }> => {
   return { o, gpu }
 }
 async function load(name: 'subject' | 'enlarge'): Promise<{ o: Ort; s: Session; gpu: boolean }> {
-  const { o, gpu } = await (ort ??= hasCard().then(fetchOrt).catch((e) => { ort = null; throw e }))
+  const { o, gpu } = await ort!
   if (!open.has(name)) open.set(name, o.InferenceSession.create(`${base()}${name}.onnx`, { executionProviders: gpu ? ['webgpu', 'wasm'] : ['wasm'] }).catch((e) => { open.delete(name); throw e }))
   return { o, s: await open.get(name)!, gpu }
 }
-/** Runs a model, and once more without the graphics card when that gives up. */
+/* A graphics card can stop without a word, for one after the computer slept. Then the answer never comes. The first
+   answer includes preparing the card, so it gets longer. */
+const FIRST = 25_000, NEXT = 15_000
+const answered = new Set<string>()
+const within = <T>(job: Promise<T>, ms: number): Promise<T> => { let t: ReturnType<typeof setTimeout>; return Promise.race([job, new Promise<never>((_, no) => { t = setTimeout(() => no(new Error('The graphics card does not answer')), ms) })]).finally(() => clearTimeout(t)) }
+let onLost: () => void = () => undefined
+/** Without the card from now on, or a call for when it is lost. */
+export const setCard = (o: { off?: boolean; lost?: () => void }): void => { if (o.off) ort ??= fetchOrt(false); if (o.lost) onLost = o.lost }
+
+/** Runs a model, and once more without the graphics card when that gives up or stays silent. */
 async function ask(name: 'subject' | 'enlarge', input: Float32Array, side: number): Promise<Float32Array> {
   const go = async () => { const { o, s } = await load(name); return (await s.run({ [s.inputNames[0]]: new o.Tensor('float32', input, [1, 3, side, side]) }))[s.outputNames[0]].data }
-  try { return await go() } catch (e) {
-    if (!ort || !(await ort.catch(() => null))?.gpu) throw e
-    open.clear(); ort = fetchOrt(false)
+  const card = !!(await (ort ??= hasCard().then(fetchOrt).catch((e) => { ort = null; throw e }))).gpu
+  if (!card) return go()
+  try { const out = await within(go(), answered.has(name) ? NEXT : FIRST); answered.add(name); return out } catch {
+    open.clear(); ort = fetchOrt(false); onLost()
     return go()
   }
 }
-/** Whether enlarging will be quick here. */
-export const quick = async (): Promise<boolean> => hasCard()
 
 const SIDE = 320, MEAN = [0.485, 0.456, 0.406], SPREAD = [0.229, 0.224, 0.225]
 /** Where the main subject is, as a small square mask over the whole photo. */

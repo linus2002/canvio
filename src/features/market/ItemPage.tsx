@@ -2,6 +2,7 @@ import { ArrowLeft, Download, FolderPlus, LibraryBig, Link2, PencilLine, Shoppin
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { priceOf } from '@shared/market.mjs'
+import { Strip } from '@/components/Strip'
 import { Button, EmptyState, Spinner } from '@/components/ui'
 import { Notice, copyText, useAct, useOnline } from '@/features/online/parts'
 import { useTitle } from '@/hooks'
@@ -52,7 +53,7 @@ function Gallery({ item: i }: { item: Detail }) {
   return (
     <div>
       <div className="h-[min(46dvh,540px)] sm:h-[min(62dvh,540px)] overflow-hidden rounded-2xl border border-line bg-ground"><Picture pic={pic} name={`${i.name}, picture ${at + 1}`} className="!p-4" /></div>
-      {i.pics.length > 1 && <ul className="thin-scroll mt-3 flex gap-2 overflow-x-auto p-0.5">{i.pics.map((p, k) => <li key={p.id}><button type="button" aria-label={`Picture ${k + 1}`} aria-current={k === at} onClick={() => setAt(k)} className={cx('block h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-line bg-ground', k === at && 'outline-2 outline-brand')}><Picture pic={p} name="" fill /></button></li>)}</ul>}
+      {i.pics.length > 1 && <Strip as="ul" className="mt-3 flex gap-2 p-0.5">{i.pics.map((p, k) => <li key={p.id}><button type="button" aria-label={`Picture ${k + 1}`} aria-current={k === at} onClick={() => setAt(k)} className={cx('block h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-line bg-ground', k === at && 'outline-2 outline-brand')}><Picture pic={p} name="" fill /></button></li>)}</Strip>}
     </div>
   )
 }

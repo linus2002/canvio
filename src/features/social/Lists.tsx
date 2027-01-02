@@ -1,6 +1,7 @@
 import { FileText, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router'
+import { Strip } from '@/components/Strip'
 import { Button, EmptyState, Spinner } from '@/components/ui'
 import { cx } from '@/utils'
 import { Card, Pick, Stale } from './parts'
@@ -27,7 +28,7 @@ export default function Lists({ list }: { list: ListName }) {
     <div>
       <h1 className="sr-only">Posts</h1>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <nav aria-label="Kinds of posts" className="thin-scroll flex max-w-full gap-1 overflow-x-auto rounded-lg bg-card p-1">{(Object.keys(LISTS) as ListName[]).map((k) => <NavLink key={k} to={`/social/${k}`} className={({ isActive }) => cx('flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-[13px]', isActive ? 'bg-brand-tint font-medium text-brand-deep' : 'text-soft hover:bg-ground')}>{LISTS[k].label}{!!n[k] && <span className="tabular-nums">{n[k]}</span>}</NavLink>)}</nav>
+        <Strip as="nav" aria-label="Kinds of posts" className="flex max-w-full gap-1 rounded-lg bg-card p-1">{(Object.keys(LISTS) as ListName[]).map((k) => <NavLink key={k} to={`/social/${k}`} className={({ isActive }) => cx('flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-[13px]', isActive ? 'bg-brand-tint font-medium text-brand-deep' : 'text-soft hover:bg-ground')}>{LISTS[k].label}{!!n[k] && <span className="tabular-nums">{n[k]}</span>}</NavLink>)}</Strip>
         <label className="relative ml-auto min-w-44 flex-1 sm:max-w-64"><span className="sr-only">Search posts</span><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-soft" /><input type="search" className="field h-9 pl-9" placeholder="Search posts" value={typed} onChange={(e) => { setTyped(e.target.value); later(e.target.value.trim()) }} /></label>
         <Pick label="Campaign" value={campaign} onChange={setCampaign} options={[['', 'Every campaign'], ...campaigns.map((c): [string, string] => [c.id, c.name])]} />
       </div>

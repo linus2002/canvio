@@ -1,6 +1,7 @@
 import {
   Album, ArrowDownUp, AudioLines, Check, Clapperboard, Copy, Ellipsis, FileText, FolderInput, FolderPlus, Frame, GalleryThumbnails, Heart, History, Image, LayoutGrid, List,
   Plus, RotateCcw, Search, SearchX, Share2, Shapes, SlidersHorizontal, Star, Tag, Trash2, Type, Upload, X, Users } from 'lucide-react'
+import { Strip } from '@/components/Strip'
 import { useRight, useWork } from '@/stores/work'
 import { useWorkspace } from '@/stores/workspace'
 import { shareAssets } from '@/features/online/teamLibrary'
@@ -138,12 +139,12 @@ export function Browser({ picking, accepts = () => true, multiple = true, onPick
   const list = found.slice(0, shown)
   return (
     <DropZone extra={target} className={cx('flex min-h-0 flex-col gap-5 md:flex-row', picking ? 'h-full p-4' : 'min-h-[70dvh]')}>
-      <nav aria-label="Library sections" className={cx('thin-scroll flex shrink-0 gap-1 overflow-x-auto md:w-48 md:flex-col md:gap-0.5 md:overflow-y-auto', picking && 'md:pr-1')}>
+      <Strip as="nav" aria-label="Library sections" className={cx('flex shrink-0 gap-1 md:w-48 md:flex-col md:gap-0.5 md:overflow-y-auto', picking && 'md:pr-1')}>
         {SECTIONS.filter((s) => !picking || s.id !== 'trash').map((s) => <span key={s.id} className="md:w-full"><Side icon={s.icon} on={!collection && q.section === s.id} onClick={() => go({ section: s.id, sort: s.id === 'recent' ? 'used' : q.sort === 'used' ? 'date' : q.sort })} count={s.id === 'trash' ? assets.filter((a) => a.trashedAt).length : s.id === 'all' ? live.length : undefined}>{s.name}</Side></span>)}
         <div className="hidden items-center justify-between pb-1 pl-2.5 pt-4 md:flex"><h2 className="text-xs font-medium text-soft">Collections</h2>{may && <IconButton icon={Plus} size={15} tip="none" label="New collection" className="size-7" onClick={() => void addCollection()} />}</div>
         {collections.map((c) => <span key={c.id} className="md:w-full"><Side icon={Album} on={collection?.id === c.id} onClick={() => go({ section: 'all', collectionId: c.id })} count={c.assetIds.filter((id) => live.some((a) => a.id === id)).length}>{c.name}</Side></span>)}
         {!collections.length && !picking && may && <div className="hidden px-2.5 text-xs text-soft md:block"><p className="mb-1.5">Gather files for a purpose. A file can be in several.</p>{COLLECTION_IDEAS.slice(0, 3).map((n) => <button key={n} type="button" className="block rounded py-1 text-left text-brand-deep underline-offset-2 hover:underline" onClick={() => void createCollection(n).then((c) => c && go({ section: 'all', collectionId: c.id }))}>+ {n}</button>)}</div>}
-      </nav>
+      </Strip>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-2">
@@ -194,7 +195,7 @@ export function Browser({ picking, accepts = () => true, multiple = true, onPick
                 </li>
               ) })}</ul>
             ) : (
-              <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-[13px]">
+              <Strip className="flex"><table className="w-full min-w-[560px] text-left text-[13px]">
                 <thead><tr className="border-b border-line text-xs text-soft"><th className="w-9 py-2"><span className="sr-only">Selected</span></th><th className="py-2 font-medium">Name</th><th className="font-medium">Type</th><th className="font-medium">Size</th><th className="font-medium">Added</th><th className="font-medium">Tags</th><th className="w-9"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>{list.map((a) => { const on = chosen.includes(a.id); return (
                   <tr key={a.id} data-asset={a.id} className={cx('border-b border-line', on ? 'bg-brand-tint' : 'hover:bg-ground')} {...assetDrag(on ? chosen : [a.id])}>
@@ -203,7 +204,7 @@ export function Browser({ picking, accepts = () => true, multiple = true, onPick
                     <td className="pr-3">{formatOf(a)}</td><td className="pr-3 tabular-nums">{formatBytes(a.size)}</td><td className="whitespace-nowrap pr-3">{timeAgo(a.createdAt)}</td><td className="max-w-40 truncate pr-2 text-soft">{a.tags?.join(', ')}</td><td>{more_(a)}</td>
                   </tr>
                 ) })}</tbody>
-              </table></div>
+              </table></Strip>
             )}
           {found.length > shown && <div className="mt-5 text-center"><Button onClick={() => setShown(shown + 120)}>Show more</Button></div>}
         </div>

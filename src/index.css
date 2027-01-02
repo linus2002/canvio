@@ -57,6 +57,12 @@
   h1, h2, h3 { letter-spacing: -0.012em; text-wrap: balance; }
 }
 
+/* A row that scrolls sideways without showing a bar. */
+@utility no-bar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
 @layer components {
   /* The colours of the logo. White text only goes on the action version, which stops before the pink. */
   .brand-gradient { background: linear-gradient(135deg, #4b00a8 0%, #7100d6 30%, #a000e8 50%, #d000d9 70%, #ff4fcb 100%); }
@@ -138,3 +144,8 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* One arrow for every dropdown, with the same room on its right as the words have on their left. Outside the layers, so no padding of its own on a dropdown moves the words under the arrow. */
+:root, [data-theme='dark'] .paper { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%235f5570' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 5.25 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E"); }
+[data-theme='dark'] { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23b6aac6' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 5.25 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E"); }
+select:not([multiple], [size]) { appearance: none; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 10px center; background-size: 14px; padding-right: 32px; text-overflow: ellipsis; }

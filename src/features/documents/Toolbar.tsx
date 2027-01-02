@@ -6,6 +6,7 @@ import { RefreshCw, Unlink } from 'lucide-react'
 import type { Editor } from '@tiptap/core'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
+import { Strip } from '@/components/Strip'
 import { Button, IconButton, Menu, MenuDivider, MenuItem, NumberField, Popover, Toggle } from '@/components/ui'
 import { PaintButton } from '@/components/ui/ColorPicker'
 import { FontPicker } from '@/editor/text/FontPicker'
@@ -180,7 +181,7 @@ function Tools({ e }: { e: Editor }) {
   const extra = e.isActive('picture') ? <PictureTools e={e} /> : e.isActive('table') ? <TableTools e={e} /> : null
   return (
     <div className="relative z-10 shrink-0 border-b border-line bg-card" onMouseDown={hold}>
-      <div role="toolbar" aria-label="Formatting" className="thin-scroll flex h-13 items-center gap-0.5 overflow-x-auto px-3">
+      <Strip role="toolbar" aria-label="Formatting" className="flex h-13 items-center gap-0.5 px-3">
         <Popover width={236} panelClass="p-1.5" trigger={({ open, toggle }) => <button type="button" aria-label={`Text style: ${STYLES.find((s) => s.id === style)?.name}`} aria-expanded={open} onClick={toggle} className="flex h-9 w-32 shrink-0 items-center justify-between gap-2 rounded-lg border border-field px-3 text-[13px] hover:bg-ground"><span className="truncate">{STYLES.find((s) => s.id === style)?.name}</span><ChevronDown size={14} className="shrink-0" /></button>}>
           {(close) => STYLES.map((s) => <button key={s.id} type="button" aria-pressed={s.id === style} onMouseDown={(ev) => ev.preventDefault()} onClick={() => { applyStyle(e, s.id); close() }} className={cx('block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-ground', s.id === style && 'bg-brand-tint', s.id === 'quote' && 'border-l-2 border-brand')} style={{ fontSize: s.size, fontWeight: s.weight }}>{s.name}</button>)}
         </Popover>
@@ -217,8 +218,8 @@ function Tools({ e }: { e: Editor }) {
         <Tool icon={SeparatorHorizontal} label="Page break (Ctrl Enter)" onClick={() => chain().insertPageBreak().run()} />
         <Tool icon={Minus} label="Divider line" onClick={() => chain().setHorizontalRule().run()} />
         <Tool icon={RemoveFormatting} label="Clear formatting" onClick={() => chain().unsetAllMarks().setBlock({ lineHeight: null, spaceAfter: null }).unsetTextAlign().run()} />
-      </div>
-      {extra && <div className="thin-scroll flex h-12 items-center gap-1 overflow-x-auto border-t border-line px-3">{extra}<Tool icon={X} label="Done" className="ml-auto" onClick={() => { const at = e.state.selection.$to.after(1); e.chain().focus().setTextSelection(Math.min(at + 1, e.state.doc.content.size)).run() }} /></div>}
+      </Strip>
+      {extra && <Strip className="flex h-12 items-center gap-1 border-t border-line px-3">{extra}<Tool icon={X} label="Done" className="ml-auto" onClick={() => { const at = e.state.selection.$to.after(1); e.chain().focus().setTextSelection(Math.min(at + 1, e.state.doc.content.size)).run() }} /></Strip>}
     </div>
   )
 }

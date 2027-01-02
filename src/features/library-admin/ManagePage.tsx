@@ -1,6 +1,7 @@
 import { Check, Eye, EyeOff, Library, MoreHorizontal, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { Strip } from '@/components/Strip'
 import { Button, EmptyState, IconButton, Menu, MenuItem, Spinner, Toggle } from '@/components/ui'
 import { categoryOf } from '@/features/discover/categories'
 import { askAgain } from '@/features/discover/providers/server'
@@ -87,7 +88,7 @@ export default function ManagePage() {
     <>
       <h1 className="text-xl font-semibold">Shared collection</h1>
       <p className="mt-1 text-soft">What everyone who uses this CANVIO finds under Elements.</p>
-      <div role="tablist" aria-label="Shared collection" className="mb-6 mt-5 flex gap-1 overflow-x-auto border-b border-line">{TABS.map(([id, name]) => <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setParams(id === 'items' ? {} : { view: id })} className={cx('-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[13px]', tab === id ? 'border-brand font-medium text-brand-deep' : 'border-transparent text-soft hover:text-ink')}>{name}</button>)}</div>
+      <Strip role="tablist" aria-label="Shared collection" className="mb-6 mt-5 flex gap-1 border-b border-line">{TABS.map(([id, name]) => <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setParams(id === 'items' ? {} : { view: id })} className={cx('-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[13px]', tab === id ? 'border-brand font-medium text-brand-deep' : 'border-transparent text-soft hover:text-ink')}>{name}</button>)}</Strip>
       {tab === 'items' ? <Elements /> : tab === 'sources' ? <Libraries /> : <Failures />}
     </>
   )

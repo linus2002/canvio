@@ -1,4 +1,5 @@
 import { ChartNoAxesGantt, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CopyPlus, Ellipsis, Expand, EyeOff, LayoutGrid, Lock, Maximize, Minus, NotebookPen, Pencil, Plus, Settings2, Shrink, Trash2 } from 'lucide-react'
+import { Strip } from '@/components/Strip'
 import { memo, useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { IconButton, Menu, MenuDivider, MenuItem } from '@/components/ui'
@@ -84,9 +85,9 @@ export function PageStrip() {
   return (
     <footer className="shrink-0 border-t border-line bg-card">
       {open && !rail && !board && (
-        <ol aria-label="Pages" className="thin-scroll flex items-start gap-3 overflow-x-auto px-3 pb-1 pt-2.5">
+        <Strip as="ol" aria-label="Pages" className="flex items-start gap-3 px-3 pb-1 pt-2.5">
           <Tiles />
-        </ol>
+        </Strip>
       )}
       <div className="flex h-10 items-center gap-1 px-2 text-[13px]">
         {!board && <>

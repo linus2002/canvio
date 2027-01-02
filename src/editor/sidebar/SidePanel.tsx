@@ -1,3 +1,4 @@
+import { Strip } from '@/components/Strip'
 import { Guard } from '@/components/ui/Guard'
 import { Blocks, ChartPie, ChevronLeft, ChevronRight, FolderOpen, LayoutGrid, StickyNote, LayoutTemplate, MousePointerClick, Palette, PenLine, Shapes, Type, Upload, X } from 'lucide-react'
 import { Suspense, lazy, useRef } from 'react'
@@ -60,11 +61,11 @@ export function SidePanel() {
   }
   return (
     <div className="relative z-10 flex shrink-0 flex-col-reverse bg-card md:flex-row md:border-r md:border-line">
-      <nav aria-label="Tools" className="thin-scroll flex shrink-0 overflow-x-auto border-t border-line p-1 md:w-[68px] md:flex-col md:gap-0.5 md:overflow-y-auto md:border-r md:border-t-0 md:p-1">
+      <Strip as="nav" aria-label="Tools" className="flex shrink-0 border-t border-line p-1 md:w-[68px] md:flex-col md:gap-0.5 md:overflow-y-auto md:border-r md:border-t-0 md:p-1">
         {shown.map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" aria-pressed={panel === id} onClick={() => pick(id)} className={cx('flex min-w-[58px] flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] md:flex-none', panel === id ? 'bg-brand-tint font-medium text-brand-deep' : 'text-soft hover:bg-ground hover:text-ink')}><Icon size={17} />{label}</button>
         ))}
-      </nav>
+      </Strip>
       {current && (
         <section aria-label={current.label} className={cx('absolute inset-x-0 bottom-full z-10 flex max-h-[52dvh] flex-col border-t border-line bg-card shadow-pop md:relative md:inset-auto md:max-h-none md:w-[min(var(--panel),42vw)] md:border-t-0 md:shadow-none', covered && 'max-md:hidden')} style={{ '--panel': `${width}px` } as React.CSSProperties}>
           <Edge />

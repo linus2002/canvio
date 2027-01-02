@@ -1,5 +1,5 @@
 import { byColour, feather, grow, refine, resized, smoothEdge, type Mask, type Pic } from './masks'
-import { enlarge, findSubject } from './models'
+import { enlarge, findSubject, setCard } from './models'
 import { fill, heal, softBackdrop, type Patch } from './retouch'
 
 /* The slow work, away from the page so that stays quick. */
@@ -26,8 +26,10 @@ async function work(j: Job, step: (share: number) => void): Promise<Mask | Pic |
     case 'enlarge': return enlarge(j.img, j.times, step)
   }
 }
-const scope = self as unknown as { onmessage: (e: MessageEvent<{ id: number; job: Job }>) => void; postMessage(m: unknown, move?: Transferable[]): void }
-scope.onmessage = async ({ data: { id, job } }) => {
+const scope = self as unknown as { onmessage: (e: MessageEvent<{ id: number; job: Job; noCard: boolean }>) => void; postMessage(m: unknown, move?: Transferable[]): void }
+setCard({ lost: () => scope.postMessage({ lost: true }) })
+scope.onmessage = async ({ data: { id, job, noCard } }) => {
+  if (noCard) setCard({ off: true })
   try {
     let last = 0
     const made = await work(job, (share) => { if (share - last > 0.01 || share >= 1) { last = share; scope.postMessage({ id, share }) } })

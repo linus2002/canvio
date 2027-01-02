@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, CircleAlert, Info, Images, Loader2, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Strip } from '@/components/Strip'
 import { Button, Modal } from '@/components/ui'
 import { editor } from '@/editor/canvas/EditorController'
 import { pickAssets } from '@/features/assets/workspace'
@@ -78,8 +79,8 @@ export function Check({ state, pages, onShow }: { state: ReturnType<typeof useRe
             </li>))}</ul>
         </section>) })}
       {photos.length > 0 && <details className="rounded-xl border border-line p-3 text-[13px]"><summary className="rounded font-medium">Every picture and its sharpness</summary>
-        <div className="mt-2 overflow-x-auto"><table className="w-full text-left text-xs"><thead className="text-soft"><tr>{['Picture', 'Page', 'Pixels used', 'Size on paper', 'Sharpness'].map((h) => <th key={h} className="py-1 pr-3 font-medium">{h}</th>)}</tr></thead>
-          <tbody>{photos.slice(0, 200).map((x, i) => <tr key={i} className="border-t border-line"><td className="max-w-40 truncate py-1.5 pr-3">{x.name}</td><td className="pr-3">{x.page + 1}</td><td className="pr-3">{x.photo.missing ? 'Missing' : x.photo.drawing ? 'Drawing' : `${x.photo.used[0]} × ${x.photo.used[1]}`}</td><td className="pr-3">{sizeText(x.photo.size[0], x.photo.size[1], 'mm')}</td><td className={cx(!x.photo.drawing && x.photo.dpi < dpi * 0.5 && 'font-medium text-danger', !x.photo.drawing && x.photo.dpi >= dpi * 0.5 && x.photo.dpi < dpi * 0.8 && 'font-medium text-warn')}>{x.photo.missing ? '' : x.photo.drawing ? 'Any size' : `${Math.round(x.photo.dpi)} dpi`}</td></tr>)}</tbody></table></div></details>}
+        <Strip className="flex mt-2"><table className="w-full text-left text-xs"><thead className="text-soft"><tr>{['Picture', 'Page', 'Pixels used', 'Size on paper', 'Sharpness'].map((h) => <th key={h} className="py-1 pr-3 font-medium">{h}</th>)}</tr></thead>
+          <tbody>{photos.slice(0, 200).map((x, i) => <tr key={i} className="border-t border-line"><td className="max-w-40 truncate py-1.5 pr-3">{x.name}</td><td className="pr-3">{x.page + 1}</td><td className="pr-3">{x.photo.missing ? 'Missing' : x.photo.drawing ? 'Drawing' : `${x.photo.used[0]} × ${x.photo.used[1]}`}</td><td className="pr-3">{sizeText(x.photo.size[0], x.photo.size[1], 'mm')}</td><td className={cx(!x.photo.drawing && x.photo.dpi < dpi * 0.5 && 'font-medium text-danger', !x.photo.drawing && x.photo.dpi >= dpi * 0.5 && x.photo.dpi < dpi * 0.8 && 'font-medium text-warn')}>{x.photo.missing ? '' : x.photo.drawing ? 'Any size' : `${Math.round(x.photo.dpi)} dpi`}</td></tr>)}</tbody></table></Strip></details>}
       <p className="text-xs text-soft">These are CANVIO's own checks. Your print shop may ask for more, so send them a proof first when the order is large.</p>
       {picture && <Sharper item={picture.item} photo={picture.photo} dpi={dpi} onClose={() => setPicture(null)} />}
     </div>

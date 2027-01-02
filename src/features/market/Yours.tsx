@@ -1,6 +1,7 @@
 import { Heart, Package, ReceiptText, Users } from 'lucide-react'
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router'
 import { LICENCES } from '@shared/market.mjs'
+import { Strip } from '@/components/Strip'
 import { Button, EmptyState, Spinner } from '@/components/ui'
 import { Notice, useOnline } from '@/features/online/parts'
 import { PageHead } from '@/features/social/parts'
@@ -11,7 +12,7 @@ import { addToLibrary, openAsProject } from './take'
 import { toast } from '@/stores/ui'
 import { isGone, type Creator, type Gone, type Got, type ItemCard, type Order } from './types'
 
-export const SubTabs = ({ name, tabs }: { name: string; tabs: [string, string][] }) => <nav aria-label={name} className="mb-5 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{tabs.map(([to, l]) => <NavLink key={to} to={to} end className={({ isActive }) => cx('h-8 shrink-0 rounded-full border px-3 text-[13px] leading-[30px]', isActive ? 'border-brand bg-brand-tint font-medium text-brand-deep' : 'border-line hover:bg-ground')}>{l}</NavLink>)}</nav>
+export const SubTabs = ({ name, tabs }: { name: string; tabs: [string, string][] }) => <Strip as="nav" aria-label={name} className="mb-5 flex gap-1.5">{tabs.map(([to, l]) => <NavLink key={to} to={to} end className={({ isActive }) => cx('h-8 shrink-0 rounded-full border px-3 text-[13px] leading-[30px]', isActive ? 'border-brand bg-brand-tint font-medium text-brand-deep' : 'border-line hover:bg-ground')}>{l}</NavLink>)}</Strip>
 
 const Loading = ({ error }: { error?: Error }) => (error ? <Notice tone="error">{error.message}</Notice> : <Spinner />)
 function Saved() {

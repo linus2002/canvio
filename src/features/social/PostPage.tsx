@@ -2,6 +2,7 @@ import { ArrowLeft, CalendarClock, CalendarX, Copy, Ellipsis, ExternalLink, File
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { PLATFORMS, formatOf, problems, weigh, wordsFor } from '../../../shared/social.mjs'
+import { Strip } from '@/components/Strip'
 import { Button, EmptyState, IconButton, Menu, MenuDivider, MenuItem, Segmented, Spinner, Toggle } from '@/components/ui'
 import { Notice, fullTime, useAct } from '@/features/online/parts'
 import { useTitle } from '@/hooks'
@@ -89,7 +90,7 @@ function Composer({ id, onMade }: { id: string; onMade: (id: string) => void }) 
           </Card>
           {target && (
             <Card title="For each account" note="What only one platform asks for, and its own words if you like.">
-              {draft.targets.length > 1 && <div role="tablist" aria-label="Accounts of this post" className="thin-scroll -mt-1 mb-4 flex gap-1.5 overflow-x-auto pb-1">{checks.map(({ target: t, list }) => { const on = sameTarget(t, target), f = formatOf(t.platform, t.format), bad = list.some((x) => x.level === 'stop'); return <button key={`${t.accountId}${t.format}`} type="button" role="tab" aria-selected={on} onClick={() => setPicked(t)} className={cx('flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[13px]', on ? 'border-brand bg-brand-tint font-medium text-brand-deep' : 'border-line hover:bg-ground')}><PlatformMark platform={t.platform} size={20} named={PLATFORMS[t.platform].formats.length > 1} />{PLATFORMS[t.platform].formats.length > 1 ? f.name : PLATFORMS[t.platform].name}{bad && <span className="size-2 rounded-full bg-danger" title="Something has to be fixed"><span className="sr-only">Something has to be fixed</span></span>}</button> })}</div>}
+              {draft.targets.length > 1 && <Strip role="tablist" aria-label="Accounts of this post" className="-mt-1 mb-4 flex gap-1.5 pb-1">{checks.map(({ target: t, list }) => { const on = sameTarget(t, target), f = formatOf(t.platform, t.format), bad = list.some((x) => x.level === 'stop'); return <button key={`${t.accountId}${t.format}`} type="button" role="tab" aria-selected={on} onClick={() => setPicked(t)} className={cx('flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[13px]', on ? 'border-brand bg-brand-tint font-medium text-brand-deep' : 'border-line hover:bg-ground')}><PlatformMark platform={t.platform} size={20} named={PLATFORMS[t.platform].formats.length > 1} />{PLATFORMS[t.platform].formats.length > 1 ? f.name : PLATFORMS[t.platform].name}{bad && <span className="size-2 rounded-full bg-danger" title="Something has to be fixed"><span className="sr-only">Something has to be fixed</span></span>}</button> })}</Strip>}
               <TargetEditor key={`${target.accountId}${target.format}`} draft={draft} target={target} change={change} onSelect={setPicked} disabled={!edit} />
             </Card>
           )}

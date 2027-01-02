@@ -2,6 +2,7 @@ import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, CaseSensitive, CopyPlus, Crop, FlipHorizontal2, FlipVertical2, Group, Italic, List, ListOrdered, Lock, LockOpen, Minus, Move,
   CornerDownRight, MousePointerClick, PaintBucket, PenLine, StickyNote, Type, Plus, Spline, Scissors, SlidersHorizontal, Sparkles, Strikethrough, Trash2, Underline, Ungroup, WandSparkles, Zap, Blend, ArrowRightFromLine, ArrowLeftFromLine, SquareRoundCorner, ChartColumn, Shapes, Replace, RotateCcw, RotateCw, Settings2,
 } from 'lucide-react'
+import { Strip } from '@/components/Strip'
 import { BlendPick } from '@/editor/images/BlendPick'
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Button, IconButton, Menu, MenuItem, NumberField, Popover, Segmented, Slider, type IconType } from '@/components/ui'
@@ -175,7 +176,7 @@ function BoardTools() {
 }
 
 const Tools = ({ children, roomy }: { children: ReactNode; roomy?: boolean }) => (
-  <div role="toolbar" aria-label="Editing options" data-roomy={roomy || undefined} onWheel={(e) => { if (!e.shiftKey) e.currentTarget.scrollLeft += e.deltaY }} className="group/bar @container/bar thin-scroll flex h-12 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line bg-card px-3">{children}</div>
+  <Strip role="toolbar" aria-label="Editing options" data-roomy={roomy || undefined} onWheel={(e) => { if (!e.shiftKey) e.currentTarget.scrollLeft += e.deltaY }} className="group/bar @container/bar flex h-12 shrink-0 items-center gap-0.5 border-b border-line bg-card px-3">{children}</Strip>
 )
 
 export function ContextBar() {

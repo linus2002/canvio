@@ -1,6 +1,7 @@
 import { CalendarDays, ChartNoAxesColumn, FileText, FolderKanban, Images, LayoutDashboard, Library, PencilLine, PlugZap, Settings2, type LucideIcon } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router'
+import { Strip } from '@/components/Strip'
 import { Button, EmptyState, Spinner } from '@/components/ui'
 import { useTitle } from '@/hooks'
 import { useWorkspace } from '@/stores/workspace'
@@ -31,12 +32,12 @@ function Tabs() {
   useEffect(() => { const n = row.current, t = n?.querySelector<HTMLElement>('[aria-current="page"]'); if (n && t) n.scrollLeft = t.offsetLeft - (n.clientWidth - t.offsetWidth) / 2 }, [pathname])
   return (
     <div className="mb-6 flex items-end gap-3 border-b border-line">
-      <nav ref={row} aria-label="Social media" className="thin-scroll relative flex min-w-0 flex-1 gap-1 overflow-x-auto">
+      <Strip as="nav" ref={row} aria-label="Social media" className="relative flex min-w-0 flex-1 gap-1">
         {TABS.map(({ to, label, icon: Icon, on }) => {
           const now = on?.some((x) => pathname.startsWith(x))
           return <NavLink key={to} to={to} end={to === '/social'} aria-current={now ? 'page' : undefined} className={({ isActive }) => cx('flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-[13px]', isActive || now ? 'border-brand font-medium text-brand-deep' : 'border-transparent text-soft hover:text-ink')}><Icon size={16} />{label}</NavLink>
         })}
-      </nav>
+      </Strip>
       {may('create') && !pathname.startsWith('/social/post/') && <Link to="/social/new" className="brand-action mb-2 inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-white"><PencilLine size={16} />Create post</Link>}
     </div>
   )

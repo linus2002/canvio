@@ -77,6 +77,9 @@ export class Lab {
   set: Settings = { tool: 'rect', how: 'new', size: 40, strength: 100, soft: 40, tolerance: 12, joined: true }
   steps: Step[] = []
   at = 0
+  /** Counts every change, and those that touched the picture itself. */
+  edits = 0
+  paints = 0
   busy: { name: string; share?: number; /** Seconds to go, as far as can be told. */ left?: number } | null = null
   /** Where the clone stamp copies from. */
   source: Spot | null = null
@@ -133,7 +136,7 @@ export class Lab {
   get repainted(): boolean { return this.lost.blocks || this.done.some((s) => s.blocks || s.frame) }
   /** The photo got another size, or room around it. */
   get reframed(): boolean { return this.lost.frame || this.done.some((s) => s.frame) }
-  get recut(): boolean { return this.lost.keep || this.done.some((s) => s.keep) }
+  get recut(): boolean { return this.lost.keep || this.done.some((s) => s.keep || s.frame?.some((f) => f.keep)) }
   get rebacked(): boolean { return this.lost.backing || this.done.some((s) => s.backing) }
   get layers(): Mask[] { return [...this.lost.layers, ...this.done.flatMap((s) => (s.layer ? [s.layer] : []))] }
   get changed(): boolean { return this.repainted || this.recut || this.rebacked || this.layers.length > 0 }
@@ -144,12 +147,13 @@ export class Lab {
   private push(s: Step): void {
     const last = this.steps[this.at - 1]
     this.steps.length = this.at
+    this.edits++; if (s.blocks || s.frame) this.paints++
     // A slider that is still moving makes one step, not fifty.
     if (s.tag && last?.tag === s.tag) this.steps[this.at - 1] = { ...last, ...(s.keep ? { keep: [last.keep![0], s.keep[1]] } : {}), ...(s.sel ? { sel: [last.sel![0], s.sel[1]] } : {}), ...(s.backing ? { backing: [last.backing![0], s.backing[1]] } : {}) }
     else this.steps.push(s)
     // The oldest steps are let go when they take too much memory. What they did stays; only taking them back does not.
     let sum = this.steps.reduce((n, x) => n + this.weight(x), 0)
-    while (sum > ROOM && this.steps.length > 1) { const old = this.steps[0]; sum -= this.weight(old); this.lost = { blocks: this.lost.blocks || !!old.blocks, keep: this.lost.keep || !!old.keep, backing: this.lost.backing || !!old.backing, frame: this.lost.frame || !!old.frame, layers: [...this.lost.layers, ...(old.layer ? [old.layer] : [])] }; this.steps.shift() }
+    while (sum > ROOM && this.steps.length > 1) { const old = this.steps[0]; sum -= this.weight(old); this.lost = { blocks: this.lost.blocks || !!old.blocks, keep: this.lost.keep || !!old.keep || !!old.frame?.some((f) => f.keep), backing: this.lost.backing || !!old.backing, frame: this.lost.frame || !!old.frame, layers: [...this.lost.layers, ...(old.layer ? [old.layer] : [])] }; this.steps.shift() }
     this.at = this.steps.length
     this.tell()
   }
@@ -166,9 +170,19 @@ export class Lab {
   go(n: number): void {
     if (this.busy) return
     this.drop()
+    this.edits++; this.paints++
     while (this.at > n) this.apply(this.steps[--this.at], 0)
     while (this.at < n && this.at < this.steps.length) this.apply(this.steps[this.at++], 1)
     this.tell()
+  }
+  /** Puts back work that was interrupted, as a step that can be taken back. */
+  carryOn(p: { picture?: HTMLCanvasElement; lie: Lie; keep?: Mask | null; backing?: Backing; layers: Mask[] }): void {
+    const name = 'Earlier work', was: Frame = { c: this.work, keep: this.keep, sel: this.sel, lie: this.lie }, step: Step = { name }, keep = p.keep === undefined ? this.keep : p.keep
+    if (p.picture) { const now: Frame = { c: p.picture, keep, sel: null, lie: p.lie }; step.frame = [was, now]; this.lay(now) }
+    if (p.keep !== undefined) { step.keep = [was.keep, keep]; this.showKeep(keep) }
+    if (p.backing) { step.backing = [this.backing, p.backing]; this.showBacking(p.backing) }
+    if (step.frame || step.keep || step.backing) this.push(step)
+    for (const layer of p.layers) this.push({ name: 'Part on a layer', layer })
   }
   undo(): void { if (this.trail.length) { this.trail.pop(); return this.tell() } if (this.canUndo) this.go(this.at - 1) }
   redo(): void { if (this.canRedo) this.go(this.at + 1) }

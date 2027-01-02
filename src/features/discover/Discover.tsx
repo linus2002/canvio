@@ -1,5 +1,6 @@
 import { ArrowLeft, ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Strip } from '@/components/Strip'
 import { Segmented } from '@/components/ui'
 import { useNear } from '@/hooks'
 import { cx } from '@/utils'
@@ -72,7 +73,7 @@ function Shelf({ c, onInfo }: { c: Category; onInfo: Info }) {
   )
 }
 const Topics = ({ c, topic }: { c: Category; topic: Topic | null }) => (
-  <div role="group" aria-label={`${c.title} topics`} className="thin-scroll -mx-4 mb-2.5 flex gap-1.5 overflow-x-auto px-4 pb-1.5">{c.topics.map((t) => <button key={t.id} type="button" aria-pressed={topic?.id === t.id} onClick={() => browse(c.type, t)} className={chip(topic?.id === t.id)}>{t.label}</button>)}</div>
+  <Strip role="group" aria-label={`${c.title} topics`} className="-mx-4 mb-2.5 flex gap-1.5 px-4 pb-1.5">{c.topics.map((t) => <button key={t.id} type="button" aria-pressed={topic?.id === t.id} onClick={() => browse(c.type, t)} className={chip(topic?.id === t.id)}>{t.label}</button>)}</Strip>
 )
 /* Collections, for a season or a style */
 
@@ -85,7 +86,7 @@ function Feature({ f }: { f: Feature }) {
     </button>
   )
 }
-const Featured = () => <section aria-label="Collections" className="pb-3"><h3 className="mb-2 text-[13px] font-medium">Collections</h3><div className="thin-scroll -mx-4 flex gap-2 overflow-x-auto px-4 pb-1.5">{features().map((f) => <Feature key={f.id} f={f} />)}</div></section>
+const Featured = () => <section aria-label="Collections" className="pb-3"><h3 className="mb-2 text-[13px] font-medium">Collections</h3><Strip className="-mx-4 flex gap-2 px-4 pb-1.5">{features().map((f) => <Feature key={f.id} f={f} />)}</Strip></section>
 
 function useServer(): boolean { const [ok, set] = useState(false); useEffect(() => { let live = true; void sources().then(() => live && set(true)); return () => { live = false } }, []); return ok }
 /** Pieces by their ids, once they are known. */
@@ -199,10 +200,10 @@ function Search({ q, type, onInfo }: { q: string; type: FoundType | null; onInfo
   return (
     <>
       {read && <HowRead read={read} />}
-      <div ref={strip} role="tablist" aria-label="Kinds of results" onKeyDown={arrows} className="thin-scroll -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1.5">
+      <Strip ref={strip} role="tablist" aria-label="Kinds of results" onKeyDown={arrows} className="-mx-4 mb-3 flex gap-1.5 px-4 pb-1.5">
         <button type="button" role="tab" aria-selected={!type} tabIndex={type ? -1 : 0} onClick={() => useDiscover.setState({ type: null })} className={chip(!type)}>All</button>
         {tabs.map(({ type: t, feed }) => <button key={t} type="button" role="tab" aria-selected={type === t} tabIndex={type === t ? 0 : -1} onClick={() => useDiscover.setState({ type: t })} className={chip(type === t)}>{categoryOf(t).title}{(feed.state.done || feed.state.items.length > 0) && <span className="ml-1.5 text-xs font-normal text-soft">{many(feed.state)}</span>}</button>)}
-      </div>
+      </Strip>
       <p role="status" className="sr-only">{waiting ? 'Searching' : `${total} results for ${q}`}</p>
       <div role="tabpanel" aria-label={type ? categoryOf(type).title : 'All results'}>
         {current ? <><SortMenu type={current.type} feed={current.feed.state} /><Endless key={type} feed={current.feed} type={current.type} onInfo={onInfo} />{current.feed.state.done && !current.feed.state.items.length && <Nothing q={q} type={current.type} />}</> : <>

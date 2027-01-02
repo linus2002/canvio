@@ -1,6 +1,7 @@
 import { ExternalLink, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { Strip } from '@/components/Strip'
 import { Button, IconButton, Toggle } from '@/components/ui'
 import { PaintButton } from '@/components/ui/ColorPicker'
 import { editor } from '@/editor/canvas/EditorController'
@@ -34,8 +35,8 @@ export default function PlotEditor({ spec }: { spec: ChartSpec }) {
       <section><Head>Type</Head><div className="grid grid-cols-3 gap-2">{CHARTS.map((c) => <button key={c.id} type="button" aria-pressed={plot.kind === c.id} onClick={() => put({ kind: c.id })} className={cx('rounded-lg border py-2 text-[13px]', plot.kind === c.id ? 'border-brand bg-brand-tint font-medium' : 'border-line hover:border-field')}>{c.name}</button>)}</div></section>
       {!link && (
         <section><Head>Numbers</Head>
-          <div className="thin-scroll overflow-x-auto pb-1"><table className="text-xs"><thead><tr><th><span className="sr-only">Name</span></th>{plot.series.map((s, j) => <th key={j} className="p-0.5"><input aria-label={`Name of series ${j + 1}`} className="field h-8 w-24 px-2 text-xs" value={s.name} onChange={(e) => put({ series: plot.series.map((x, k) => (k === j ? { ...x, name: e.target.value } : x)) })} /></th>)}<th /></tr></thead>
-            <tbody>{plot.labels.slice(0, 60).map((l, i) => <Row key={`${i}/${plot.labels.length}`} label={l} n={i + 1} values={plot.series.map((s) => s.values[i])} onSave={(a, b) => line(i, a, b)} onDrop={plot.labels.length > 1 ? () => put({ labels: plot.labels.filter((_, k) => k !== i), xs: plot.xs?.filter((_, k) => k !== i), series: plot.series.map((s) => ({ ...s, values: s.values.filter((_, k) => k !== i) })) }) : undefined} />)}</tbody></table></div>
+          <Strip className="flex pb-1"><table className="text-xs"><thead><tr><th><span className="sr-only">Name</span></th>{plot.series.map((s, j) => <th key={j} className="p-0.5"><input aria-label={`Name of series ${j + 1}`} className="field h-8 w-24 px-2 text-xs" value={s.name} onChange={(e) => put({ series: plot.series.map((x, k) => (k === j ? { ...x, name: e.target.value } : x)) })} /></th>)}<th /></tr></thead>
+            <tbody>{plot.labels.slice(0, 60).map((l, i) => <Row key={`${i}/${plot.labels.length}`} label={l} n={i + 1} values={plot.series.map((s) => s.values[i])} onSave={(a, b) => line(i, a, b)} onDrop={plot.labels.length > 1 ? () => put({ labels: plot.labels.filter((_, k) => k !== i), xs: plot.xs?.filter((_, k) => k !== i), series: plot.series.map((s) => ({ ...s, values: s.values.filter((_, k) => k !== i) })) }) : undefined} />)}</tbody></table></Strip>
           {plot.labels.length > 60 && <p className="mt-1 text-xs text-soft">The first 60 of {plot.labels.length} rows</p>}
           {plot.labels.length < 60 && <Button size="sm" icon={Plus} className="mt-2" onClick={() => put({ labels: [...plot.labels, `Item ${plot.labels.length + 1}`], ...(plot.xs ? { xs: [...plot.xs, plot.labels.length + 1] } : {}), series: plot.series.map((s) => ({ ...s, values: [...s.values, 0] })) })}>Add row</Button>}
         </section>
