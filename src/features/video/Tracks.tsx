@@ -11,7 +11,7 @@ import { usePlayback } from './player'
 import { TRACK_KINDS, accepts, canBeClip, clipToOverlay, isAudio, isLocked, itemEnd, roomAround, tracksOf } from './rows'
 import { commit, cutPart, deleteRow, drop, duplicateSelected, getPlayer, liftClip, lowerOverlay, moveRow, muteMain, newRow, preview, removeSelected, setRow, splitSelected, useVideo } from './store'
 import { FrameTools } from './Work'
-import { clipLength, duration, moveClip, placeClips, snapPoints, snapShift, trimAudio, trimClip, trimOverlay, type ItemType, type PlacedClip } from './timeline'
+import { audioLength, clipLength, duration, moveClip, placeClips, snapPoints, snapShift, trimAudio, trimClip, trimOverlay, type ItemType, type PlacedClip } from './timeline'
 
 const LEFT = 16
 const MIN_PX = 2, MAX_PX = 400
@@ -319,7 +319,7 @@ export function Timeline() {
             {!doc.clips.length && <p className="pointer-events-none sticky inline-flex h-full items-center text-[13px] text-soft" style={{ left: head + 16, marginLeft: 16 }}>Add a video, photo or colour card to begin</p>}
           </>)}
           {audio.map((t, i) => row(t.id, <RowHead t={t} first={i === 0} last={i === audio.length - 1} />, 'h-9', doc.audio.filter((a) => a.track === t.id).map((a) => (
-            <Item key={a.id} type="audio" id={a.id} name={`Audio ${a.name}`} left={LEFT + a.start * px} width={(a.out - a.in) * px} locked={isLocked(doc, a)} onGrab={grabItem(a)} onEdge={trim('audio', a.id, a.start, itemEnd(a))} onNudge={nudge('audio', a.id)} className={cx('my-0.5 bg-mint text-[#1b1226]', (t.muted || a.muted) && 'opacity-50')}>
+            <Item key={a.id} type="audio" id={a.id} name={`Audio ${a.name}`} left={LEFT + a.start * px} width={audioLength(a) * px} locked={isLocked(doc, a)} onGrab={grabItem(a)} onEdge={trim('audio', a.id, a.start, itemEnd(a))} onNudge={nudge('audio', a.id)} className={cx('my-0.5 bg-mint text-[#1b1226]', (t.muted || a.muted) && 'opacity-50')}>
               <Fades f={a} px={px} />
               <span className="flex h-full items-center gap-1.5 truncate px-2.5">{a.muted ? <VolumeX size={13} className="shrink-0" /> : <Music size={13} className="shrink-0" />}<span className="truncate">{a.name}</span></span>
             </Item>

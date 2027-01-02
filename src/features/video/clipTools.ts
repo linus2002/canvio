@@ -59,7 +59,9 @@ export const turned = (at: { from: number; to: number }, r: { in: number; out: n
 export async function reverseItem(id: string): Promise<void> {
   const x = find(id)
   if (!x?.assetId || x.kind !== 'video' || blocked()) return
-  const at = spanOf(x), set = (assetId: string, from: number, to: number, sourceDuration: number, reversed: VideoClip['reversed']) => put(id, { assetId, in: from, sourceDuration, reversed, ...(isClip(x) ? { out: to } : {}) })
+  // In the copy the volume line runs the other way too.
+  const at = spanOf(x), set = (assetId: string, from: number, to: number, sourceDuration: number, reversed: VideoClip['reversed']) => put(id, { assetId, in: from, sourceDuration, reversed, line: flip((reversed ?? x.reversed)!.out), ...(isClip(x) ? { out: to } : {}) })
+  const flip = (by: number) => x.line?.map((p) => ({ at: by - p.at, v: p.v })).reverse()
   if (x.reversed) { const r = x.reversed, back = turned(at, r); set(r.assetId, back.in, back.out, r.sourceDuration, undefined); return }
   const was = { assetId: x.assetId, in: at.from, out: at.to, sourceDuration: x.sourceDuration ?? at.to }, key = `${was.assetId} ${at.from.toFixed(3)} ${at.to.toFixed(3)}`, project = get().id
   const known = useLibrary.getState().assets.find((a) => a.id === made.get(key) && !a.trashedAt)
@@ -67,7 +69,7 @@ export async function reverseItem(id: string): Promise<void> {
   const a = await getAsset(was.assetId), name = x.name ?? a?.name ?? 'Video'
   if (!a) { toast('The file of this clip is missing', 'error'); return }
   await slow(`Turning ${name} around`, async (tell, signal) => {
-    const blob = await runJob({ file: a.blob, name, from: at.from, to: at.to, film: true }, tell, signal), facts = await probeMedia(blob, 'video'), stamp = Date.now()
+    const blob = await runJob<Blob>({ kind: 'reverse', file: a.blob, name, from: at.from, to: at.to, film: true }, tell, signal), facts = await probeMedia(blob, 'video'), stamp = Date.now()
     const copy = await saveAsset({ id: uid(), name: `${name} (reversed)`.slice(0, 120), type: 'video', mime: blob.type, size: blob.size, source: 'made', createdAt: stamp, updatedAt: stamp, blob, ...facts })
     addAssets([copy])
     made.set(key, copy.id)
@@ -148,11 +150,11 @@ export async function keepFrame(where: 'library' | 'download'): Promise<Asset | 
 export function replaceMedia(id: string, a: Asset): void {
   const { doc } = get(), sound = doc.audio.find((x) => x.id === id)
   if (blocked()) return
-  if (sound) { const long = a.duration ?? 1; change({ ...doc, audio: doc.audio.map((x) => (x.id === id ? { ...x, assetId: a.id, name: a.name, in: 0, out: Math.min(sound.out - sound.in, long), sourceDuration: long } : x)) }); return }
+  if (sound) { const long = a.duration ?? 1; change({ ...doc, audio: doc.audio.map((x) => (x.id === id ? { ...x, assetId: a.id, name: a.name, in: 0, out: Math.min(sound.out - sound.in, long), sourceDuration: long, line: undefined } : x)) }); return }
   const x = find(id), fresh = clipFrom(a)
   if (!x || !fresh) return
   const film = fresh.kind === 'video', speed = film ? x.speed ?? 1 : 1, had = isClip(x) ? clipLength(x) : x.end - x.start, long = film ? fresh.sourceDuration : Infinity, use = Math.min(had * speed, long)
-  const same = { kind: fresh.kind as 'video' | 'image', assetId: a.id, name: a.name, in: 0, sourceDuration: film ? long : had, reversed: undefined, crop: undefined, speed: film ? x.speed : undefined, volume: film ? x.volume || 1 : 0 }
+  const same = { kind: fresh.kind as 'video' | 'image', assetId: a.id, name: a.name, in: 0, sourceDuration: film ? long : had, reversed: undefined, crop: undefined, line: undefined, speed: film ? x.speed : undefined, volume: film ? x.volume || 1 : 0 }
   put(id, isClip(x) ? { ...same, out: use } : { ...same, end: x.start + use / speed, ...(a.width && a.height ? { ratio: a.height / a.width } : {}) })
   if (film && use < had * speed - 0.05) toast(`${a.name} is shorter, so this part now lasts ${(use / speed).toFixed(1)} seconds`)
 }

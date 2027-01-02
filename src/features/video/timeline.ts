@@ -1,5 +1,6 @@
 import type { VideoAudio, VideoClip, VideoDoc, VideoFade, VideoOverlay } from '@/types'
 import { clamp, uid } from '@/utils'
+import { lineAt, presence, type Levels } from './loudness'
 
 /* Pure timeline arithmetic. Times are in seconds. */
 
@@ -11,7 +12,9 @@ export interface PlacedClip { clip: VideoClip; index: number; start: number; end
 
 /** Time on the timeline, which is shorter than the source when a clip is sped up. */
 export const clipLength = (c: Pick<VideoClip, 'in' | 'out' | 'speed'>): number => (c.out - c.in) / (c.speed ?? 1)
-export const audioEnd = (a: Pick<VideoAudio, 'start' | 'in' | 'out'>): number => a.start + a.out - a.in
+export const audioLength = (a: Pick<VideoAudio, 'in' | 'out' | 'speed'>): number => (a.out - a.in) / (a.speed ?? 1)
+export const audioEnd = (a: Pick<VideoAudio, 'start' | 'in' | 'out' | 'speed'>): number => a.start + audioLength(a)
+export const audioSource = (a: VideoAudio, t: number): number => a.in + clamp(t - a.start, 0, audioLength(a)) * (a.speed ?? 1)
 
 /** A transition plays while both clips are on screen, so the later clip starts early by its length. */
 export function placeClips(clips: VideoClip[]): PlacedClip[] {
@@ -47,7 +50,7 @@ export function fadeAt(f: VideoFade, t: number, length: number): number {
 export function clipGain(placed: PlacedClip[], p: PlacedClip, t: number): number {
   if (p.clip.muted) return 0
   const next = placed[p.index + 1]
-  let g = p.clip.volume * fadeAt(p.clip, t - p.start, p.end - p.start)
+  let g = p.clip.volume * lineAt(p.clip.line, sourceTime(p, t)) * fadeAt(p.clip, t - p.start, p.end - p.start)
   if (p.overlap && t < p.start + p.overlap) g *= clamp((t - p.start) / p.overlap, 0, 1)
   if (next?.overlap && t > next.start) g *= clamp((p.end - t) / next.overlap, 0, 1)
   return g
@@ -56,15 +59,27 @@ export function clipGain(placed: PlacedClip[], p: PlacedClip, t: number): number
 /** One stretch of sound. The preview and the export both play this list, so they agree. */
 export interface Sound { id: string; assetId: string; name: string; start: number; end: number; in: number; speed: number; gain: (t: number) => number }
 
-export function sounds(doc: VideoDoc, placed = placeClips(doc.clips)): Sound[] {
+/** `levels` says where there is sound, for the ones that make room for a voice. Without it they stay at their own volume. */
+export function sounds(doc: VideoDoc, placed = placeClips(doc.clips), levels?: Levels): Sound[] {
   const muted = new Set(doc.tracks?.filter((t) => t.muted).map((t) => t.id))
   const quiet = (x: { track?: string; muted?: boolean; volume?: number }) => x.muted || !x.volume || muted.has(x.track ?? '')
-  return [
+  const list = [
     ...placed.filter((p) => p.clip.kind === 'video' && p.clip.assetId && !quiet(p.clip)).map((p): Sound => ({ id: p.clip.id, assetId: p.clip.assetId!, name: p.clip.name, start: p.start, end: p.end, in: p.clip.in, speed: p.clip.speed ?? 1, gain: (t) => clipGain(placed, p, t) })),
-    ...doc.overlays.filter((o) => o.kind === 'video' && o.assetId && !quiet(o)).map((o): Sound => ({ id: o.id, assetId: o.assetId!, name: o.name ?? 'Video', start: o.start, end: o.end, in: o.in ?? 0, speed: o.speed ?? 1, gain: (t) => (o.volume ?? 0) * fadeAt(o, t - o.start, o.end - o.start) })),
-    ...doc.audio.filter((a) => !quiet(a)).map((a): Sound => ({ id: a.id, assetId: a.assetId, name: a.name, start: a.start, end: audioEnd(a), in: a.in, speed: 1, gain: (t) => a.volume * fadeAt(a, t - a.start, a.out - a.in) })),
+    ...doc.overlays.filter((o) => o.kind === 'video' && o.assetId && !quiet(o)).map((o): Sound => ({ id: o.id, assetId: o.assetId!, name: o.name ?? 'Video', start: o.start, end: o.end, in: o.in ?? 0, speed: o.speed ?? 1, gain: (t) => o.volume! * lineAt(o.line, overlaySource(o, t)) * fadeAt(o, t - o.start, o.end - o.start) })),
   ]
+  const music: Sound[] = []
+  let heard: ((t: number) => number) | null = null
+  const voice = (t: number) => (heard ??= presence(list, levels ?? new Map(), duration(doc)))(t)
+  for (const a of doc.audio) {
+    if (quiet(a)) continue
+    const own = (t: number) => a.volume * lineAt(a.line, audioSource(a, t)) * fadeAt(a, t - a.start, audioLength(a)), { duck } = a
+    ;(duck ? music : list).push({ id: a.id, assetId: a.assetId, name: a.name, start: a.start, end: audioEnd(a), in: a.in, speed: a.speed ?? 1, gain: duck && levels ? (t) => own(t) * (1 - duck * voice(t)) : own })
+  }
+  return [...list, ...music]
 }
+/** The files that have to be measured before something can make room for them. */
+export const needLevels = (doc: VideoDoc): { id: string; name: string }[] =>
+  doc.audio.some((a) => a.duck && !a.muted) ? [...new Map([...doc.clips.filter((c) => c.kind === 'video'), ...doc.overlays.filter((o) => o.kind === 'video'), ...doc.audio.filter((a) => !a.duck)].filter((x) => x.assetId && !x.muted).map((x) => [x.assetId!, { id: x.assetId!, name: x.name ?? 'A video' }])).values()] : []
 
 export type ItemType = 'clip' | 'overlay' | 'audio'
 export interface Selected { type: ItemType; id: string }
@@ -78,8 +93,8 @@ export function splitAt(doc: VideoDoc, t: number, selected: Selected | null): Vi
   }
   if (selected?.type === 'audio') {
     const a = doc.audio.find((x) => x.id === selected.id)
-    const cut = a ? a.in + t - a.start : 0
-    if (!a || cut <= a.in + MIN_LENGTH || cut >= a.out - MIN_LENGTH) return null
+    if (!a || t <= a.start + MIN_LENGTH || t >= audioEnd(a) - MIN_LENGTH) return null
+    const cut = audioSource(a, t)
     return { ...doc, audio: doc.audio.flatMap((x) => (x === a ? [{ ...a, out: cut, fadeOut: undefined }, { ...a, id: uid(), in: cut, start: t, fadeIn: undefined }] : [x])) }
   }
   const placed = placeClips(doc.clips)
@@ -101,9 +116,10 @@ export function trimClip(c: VideoClip, edge: 'start' | 'end', d: number): VideoC
 export type Room = [number, number]
 const OPEN: Room = [0, Infinity]
 export function trimAudio(a: VideoAudio, edge: 'start' | 'end', d: number, room = OPEN): VideoAudio {
-  if (edge === 'end') return { ...a, out: clamp(a.out + d, a.in + MIN_LENGTH, Math.min(a.sourceDuration, a.in + room[1] - a.start)) }
-  const k = clamp(d, Math.max(-a.in, room[0] - a.start), a.out - a.in - MIN_LENGTH)
-  return { ...a, in: a.in + k, start: a.start + k }
+  const s = a.speed ?? 1
+  if (edge === 'end') return { ...a, out: clamp(a.out + d * s, a.in + MIN_LENGTH * s, Math.min(a.sourceDuration, a.in + (room[1] - a.start) * s)) }
+  const k = clamp(d, Math.max(-a.in / s, room[0] - a.start), audioLength(a) - MIN_LENGTH)
+  return { ...a, in: a.in + k * s, start: a.start + k }
 }
 export function trimOverlay(o: VideoOverlay, edge: 'start' | 'end', d: number, room = OPEN): VideoOverlay {
   const speed = o.speed ?? 1, film = o.kind === 'video'

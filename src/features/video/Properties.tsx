@@ -16,7 +16,7 @@ import { isPicture } from './make'
 import { ENTRANCES, JOINS, SIDED, SIDES, usualSide } from './presets'
 import { accepts, canBeClip, isLocked, trackOf, tracksOf } from './rows'
 import { liftClip, lowerOverlay, patchAudio, patchClip, patchOverlay, removeSelected, setRow, setSize, shiftClip, styleSubtitles, tweak, useVideo, watermark } from './store'
-import { MIN_LENGTH, SPEEDS, STILL_MAX, clipLength } from './timeline'
+import { MIN_LENGTH, SPEEDS, STILL_MAX, audioLength, clipLength } from './timeline'
 
 function Fading({ f, length, onChange }: { f: VideoFade; length: number; onChange: (p: VideoFade) => void }) {
   const max = Math.max(0.5, Math.min(5, Math.floor(length * 5) / 10))
@@ -173,7 +173,7 @@ function AudioProps({ a }: { a: VideoAudio }) {
       <Toggle label="Mute" checked={!!a.muted} onChange={(muted) => set({ muted })} />
       <NumberField label="Plays from" suffix="s" value={a.start} min={0} onCommit={(start) => set({ start })} />
       <div className="grid grid-cols-2 gap-2.5"><NumberField label="Trim start" suffix="s" value={a.in} min={0} max={a.out - MIN_LENGTH} onCommit={(v) => set({ in: v })} /><NumberField label="Trim end" suffix="s" value={a.out} min={a.in + MIN_LENGTH} max={a.sourceDuration} onCommit={(v) => set({ out: v })} /></div>
-      <Fading f={a} length={a.out - a.in} onChange={set} />
+      <Fading f={a} length={audioLength(a)} onChange={set} />
       <OnTrack x={a} set={(track) => set({ track })} />
     </>
   )

@@ -31,9 +31,17 @@ const RULES: Record<string, { type: AssetType; max: number; ext: string[] }> = {
   'application/vnd.iccprofile': { type: 'icc', max: 10 * MB, ext: ['icc', 'icm'] },
 }
 
-export const MEDIA_ACCEPT = '.png,.jpg,.jpeg,.svg,.gif,.webp,.mp4,.webm,.pdf,.mp3,.wav,.m4a'
+/** Kinds that are put into an MP4 or WebM on the way in, because browsers and exports do not take them as they are. */
+const TURNED: Record<string, { type: 'video' | 'audio'; max: number }> = {
+  mov: { type: 'video', max: 500 * MB }, m4v: { type: 'video', max: 500 * MB }, mkv: { type: 'video', max: 500 * MB }, ts: { type: 'video', max: 500 * MB },
+  aac: { type: 'audio', max: 50 * MB }, flac: { type: 'audio', max: 200 * MB }, ogg: { type: 'audio', max: 50 * MB }, oga: { type: 'audio', max: 50 * MB }, opus: { type: 'audio', max: 50 * MB },
+}
+/** Kinds people do try, and that cannot be opened here. */
+const REFUSED: Record<string, string> = Object.fromEntries([...['avi', 'wmv', 'flv', 'mpg', 'mpeg', 'vob', '3gp', 'rmvb', 'divx', 'm2ts', 'mts'].map((x) => [x, 'Turn it into an MP4 first, for example with the free program HandBrake.']), ...['wma', 'amr', 'aif', 'aiff', 'ape'].map((x) => [x, 'Turn it into an MP3 first.'])])
+export const VIDEO_KINDS = '.mp4,.mov,.webm,.mkv,.m4v,.ts', AUDIO_KINDS = '.mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus'
+export const MEDIA_ACCEPT = `.png,.jpg,.jpeg,.svg,.gif,.webp,.pdf,${VIDEO_KINDS},${AUDIO_KINDS}`
 /** Everything the media library can hold. */
-export const LIBRARY_ACCEPT = Object.values(RULES).flatMap((r) => r.ext.map((e) => `.${e}`)).join(',')
+export const LIBRARY_ACCEPT = [...Object.values(RULES).flatMap((r) => r.ext), ...Object.keys(TURNED)].map((e) => `.${e}`).join(',')
 export const extensionOf = (a: Pick<Asset, 'mime'>): string => RULES[a.mime]?.ext[0] ?? ''
 export const isPicture = (a: Pick<Asset, 'type'>): boolean => a.type === 'image' || a.type === 'svg' || a.type === 'gif'
 export const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.svg,.gif,.webp'
@@ -63,14 +71,30 @@ async function signatureMatches(file: Blob, type: AssetType, mime: string): Prom
   return type !== 'svg' || /<svg[\s>]/i.test(await file.slice(0, 4096).text())
 }
 
-export function classify(file: { name: string; size: number }): { type: AssetType; mime: string } | { error: string } {
-  const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
-  const hit = Object.entries(RULES).find(([, r]) => r.ext.includes(ext))
+export function classify(file: { name: string; size: number }): { type: AssetType; mime: string; turn?: true } | { error: string } {
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '', turn = TURNED[ext]
+  if (REFUSED[ext]) return { error: `${file.name}: ${ext.toUpperCase()} files cannot be opened here. ${REFUSED[ext]}` }
+  const hit = turn ? ['', turn] as const : Object.entries(RULES).find(([, r]) => r.ext.includes(ext))
   if (!hit) return { error: `${file.name}: this file type is not supported` }
   const [mime, rule] = hit
   if (file.size === 0) return { error: `${file.name}: the file is empty` }
   if (file.size > rule.max) return { error: `${file.name}: larger than the ${rule.max / MB} MB limit for this type` }
-  return { type: rule.type, mime }
+  return { type: rule.type, mime, ...(turn ? { turn: true as const } : {}) }
+}
+
+/** A file as the library keeps it: checked, and put into another kind of file when it has to be. */
+async function opened(file: File, o: { signal?: AbortSignal; onProgress?: (share: number) => void } = {}): Promise<{ file: Blob; name: string; type: AssetType; mime: string; note?: string }> {
+  const c = classify(file)
+  if ('error' in c) throw new Error(c.error)
+  if (!c.turn) {
+    if (!(await signatureMatches(file, c.type, c.mime))) throw new Error(`${file.name}: the contents do not match the file extension`)
+    return { file, name: file.name, type: c.type, mime: c.mime }
+  }
+  const { runJob } = await import('@/features/video/mediaJobs')
+  try {
+    const r = await runJob<import('@/features/video/convert').Converted>({ kind: 'convert', file }, (share) => o.onProgress?.(share), o.signal ?? new AbortController().signal)
+    return { file: r.blob, name: `${file.name.replace(/\.[^.]+$/, '')}.${r.ext}`, type: r.mime.startsWith('video') ? 'video' : 'audio', mime: r.mime, note: r.note }
+  } catch (e) { o.signal?.throwIfAborted(); throw new Error(`${file.name}: ${(e as Error).message}`) }
 }
 
 export const loadImageElement = (src: string): Promise<HTMLImageElement> =>
@@ -157,7 +181,12 @@ async function prepare(file: Blob, name: string, type: AssetType, mime: string):
       return { ...made, role: guessRole(made) }
     } finally { bmp.close() }
   }
-  if (type === 'video' || type === 'audio') return { ...base, ...(await probeMedia(blob, type)), blob }
+  if (type === 'video' || type === 'audio') {
+    try { return { ...base, ...(await probeMedia(blob, type)), blob } } catch (e) {
+      const why = type === 'video' && (await (await import('@/features/video/convert')).whyUnplayable(blob))
+      throw why ? new Error(why) : e
+    }
+  }
   if (type === 'pdf') return { ...base, ...(await pdfFacts(blob)), blob }
   if (type === 'docx' || type === 'pptx') return { ...base, ...(await officeFacts(blob, type)), blob }
   // Opened by the same engine that will print with it, so a profile in the library always works. Its own name is kept as the description.
@@ -189,31 +218,31 @@ export async function saveAsset({ blob, poster, ...facts }: AssetFile): Promise<
 
 /** Checks a file and makes it ready, without putting it into anybody's library. */
 export async function prepareFile(file: File): Promise<Prepared> {
-  const c = classify(file)
-  if ('error' in c) throw new Error(c.error)
-  if (!(await signatureMatches(file, c.type, c.mime))) throw new Error(`${file.name}: the contents do not match the file extension`)
-  return prepare(file, file.name, c.type, c.mime).catch((e: Error) => { throw new Error(`${file.name}: ${e.message}`) })
+  const c = await opened(file)
+  return prepare(c.file, c.name, c.type, c.mime).catch((e: Error) => { throw new Error(`${file.name}: ${e.message}`) })
 }
 
 export interface ImportOptions {
   signal?: AbortSignal
   onProgress?: (share: number) => void
+  /** Something the person should know about a file that did go in. */
+  onNote?: (note: string) => void
   /** Returns a file that is already in the library, to use instead of storing the same bytes again. */
   same?: (hash: string) => Asset | undefined
 }
 
 export async function importFile(file: File, extra: Partial<Asset> = {}, o: ImportOptions = {}): Promise<Asset> {
-  const c = classify(file)
-  if ('error' in c) throw new Error(c.error)
-  if (!(await signatureMatches(file, c.type, c.mime))) throw new Error(`${file.name}: the contents do not match the file extension`)
-  const hash = await fingerprint(file, (f) => o.onProgress?.(f * 0.5), o.signal)
+  const kind = classify(file)
+  if ('error' in kind) throw new Error(kind.error)
+  const hash = await fingerprint(file, (f) => o.onProgress?.(f * (kind.turn ? 0.2 : 0.5)), o.signal)
   const known = hash && o.same?.(hash)
   if (known) return known
   const space = await room()
   if (space && space.free < file.size * 1.1) throw new Error(`${file.name}: there is not enough room. It needs ${formatBytes(file.size)} and this browser has ${formatBytes(space.free)} left`)
+  const c = await opened(file, { signal: o.signal, onProgress: (f) => o.onProgress?.(0.2 + f * 0.6) })
   let prepared
   try {
-    prepared = await prepare(file, file.name, c.type, c.mime)
+    prepared = await prepare(c.file, c.name, c.type, c.mime)
   } catch (e) {
     throw new Error(`${file.name}: ${(e as Error).message}`)
   }
@@ -222,6 +251,7 @@ export async function importFile(file: File, extra: Partial<Asset> = {}, o: Impo
   const now = Date.now()
   const asset = await saveAsset({ ...prepared, id: uid(), hash, source: 'upload', createdAt: now, updatedAt: now, ...extra })
   o.onProgress?.(1)
+  if (c.note) o.onNote?.(c.note)
   return asset
 }
 

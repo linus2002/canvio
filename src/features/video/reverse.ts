@@ -6,7 +6,7 @@ import { encodeSound } from './soundOnly'
 /* Makes a copy of a stretch of film that runs backwards, picture and sound. Players cannot run a file backwards, so the
    copy is what the timeline plays and what an export reads. Runs in a worker. */
 
-export interface ReverseJob { file: Blob; name: string; from: number; to: number; film: boolean }
+export interface ReverseJob { kind: 'reverse'; file: Blob; name: string; from: number; to: number; film: boolean }
 
 /** Frames held at once. Going back through a file means decoding each stretch forwards first. */
 const ROOM = 200 * 1024 * 1024

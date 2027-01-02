@@ -15,7 +15,7 @@ import { DropZone, UploadButton } from '@/features/uploads/DropZone'
 import { MediaTile } from '@/features/uploads/MediaGrid'
 import { sizeOf } from '@/editor/pages/layout'
 import { useObjectUrl, usePageThumb } from '@/hooks'
-import { createImageAsset } from '@/services/assets'
+import { AUDIO_KINDS, VIDEO_KINDS, createImageAsset } from '@/services/assets'
 import { addAssets, readProject, useActiveBrandKit } from '@/stores/library'
 import { toast } from '@/stores/ui'
 import type { DesignMeta, PageDoc } from '@/types'
@@ -23,7 +23,7 @@ import { canvasToBlob, errorMessage, safeFileName } from '@/utils'
 import { TEXTS, type TextPreset } from './presets'
 import { addAssetOverlay, addColorClip, addEnd, addHeard, addMedia, addOverlay, addSubtitle, change, importSubtitles, patchClip, patchOverlay, undo, useVideo } from './store'
 
-export const VIDEO_ACCEPT = '.mp4,.webm,.png,.jpg,.jpeg,.svg,.gif,.webp,.mp3,.wav,.m4a'
+export const VIDEO_ACCEPT = `${VIDEO_KINDS},${AUDIO_KINDS},.png,.jpg,.jpeg,.svg,.gif,.webp`
 type Where = 'clip' | 'overlay'
 
 function PageTile({ page, d, busy, onPick }: { page: PageDoc; d: DesignMeta; busy: boolean; onPick: () => void }) {

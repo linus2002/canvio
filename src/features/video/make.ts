@@ -1,7 +1,7 @@
 import type { Asset, VideoAudio, VideoClip, VideoDoc, VideoOverlay } from '@/types'
 import { uid } from '@/utils'
 import type { Cue } from './subtitles'
-import { duration } from './timeline'
+import { audioEnd, duration } from './timeline'
 import { addTrack, normalize, settle } from './rows'
 
 /* Turns library files into timeline items. */
@@ -32,7 +32,7 @@ export function overlayFrom(a: Asset, start: number): VideoOverlay {
 /** Adds files to the end: clips and pictures on the main track, sound underneath from where it was silent. */
 export function appendAssets(doc: VideoDoc, assets: Asset[]): VideoDoc {
   let next = normalize({ ...doc, clips: [...doc.clips, ...assets.map(clipFrom).filter((c) => c !== null)] })
-  let at = Math.max(0, ...doc.audio.map((a) => a.start + a.out - a.in))
+  let at = Math.max(0, ...doc.audio.map(audioEnd))
   for (const a of assets) if (a.type === 'audio') {
     const item = audioFrom(a, at)
     at += item.out

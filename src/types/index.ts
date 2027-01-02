@@ -684,6 +684,8 @@ export interface VideoGrade {
 export type VideoSide = 'left' | 'right' | 'top' | 'bottom'
 export type VideoJoin = TransitionKind | 'blur'
 
+/** A point of the line that raises and lowers the volume. `at` is a moment of the file, so it stays with the sound when a clip is cut or moved. */
+export interface VideoPoint { at: number; v: number }
 /** Seconds over which picture and sound come up and go down. */
 export interface VideoFade {
   fadeIn?: number
@@ -702,6 +704,7 @@ export interface VideoClip extends VideoLook, VideoFade, VideoFrame, VideoGrade 
   out: number
   sourceDuration: number
   volume: number
+  line?: VideoPoint[]
   muted?: boolean
   speed?: number
   fit: 'cover' | 'contain'
@@ -756,6 +759,7 @@ export interface VideoOverlay extends VideoFade, VideoFrame, VideoGrade {
   sourceDuration?: number
   speed?: number
   volume?: number
+  line?: VideoPoint[]
   muted?: boolean
   reversed?: VideoClip['reversed']
   name?: string
@@ -771,7 +775,11 @@ export interface VideoAudio extends VideoFade {
   out: number
   sourceDuration: number
   volume: number
+  line?: VideoPoint[]
   muted?: boolean
+  speed?: number
+  /** How much quieter it gets while there is sound on other rows, from 0 to 1. */
+  duck?: number
 }
 
 export type TrackKind = 'video' | 'image' | 'text' | 'overlay' | 'audio'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { measure } from '@/features/assets/storageUse'
 import type { Mark } from '@/features/recording/deck'
-import { Parts } from '@/features/recording/finish'
+import { Parts } from '@/utils/parts'
 import { arrange, buildVideo, cornerPlace, LAYOUTS, newLook, onPictures, SHAPES, type Take } from '@/features/recording/layouts'
 import { pieceOf } from '@/features/recording/pieces'
 import { clock, pickMime, timeLeft, whyNot } from '@/features/recording/support'

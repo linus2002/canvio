@@ -2,8 +2,8 @@ import type { Input, WrappedCanvas } from 'mediabunny'
 import { ExportCancelled, breathe, encodeMp4, remaining, withFallback, type Progress, type Quality } from '@/editor/export/movie'
 import type { VideoDoc } from '@/types'
 import { Compositor, context, surface, type FrameSource, type Picture, type Stills } from './compositor'
-import { openMix } from './mixer'
-import { duration, overlaySource, placeClips, sounds, sourceTime } from './timeline'
+import { measure, openMix } from './mixer'
+import { duration, needLevels, overlaySource, placeClips, sounds, sourceTime } from './timeline'
 import { stack } from './rows'
 import { encodeSound, isSound, type SoundFormat } from './soundOnly'
 
@@ -48,8 +48,11 @@ async function render(job: RenderJob, onProgress: Progress, signal: AbortSignal,
     return input
   }
 
+  // Something that makes room for a voice has to know when there is one.
+  const levels = new Map<string, Float32Array | null>()
+  if (job.format !== 'gif') for (const x of needLevels(doc)) { if (!levels.size) onProgress(0, 'Listening for voices'); levels.set(x.id, await measure(await open(x.id, x.name))) }
   if (isSound(job.format)) {
-    const mix = await openMix(sounds(doc, placed), open)
+    const mix = await openMix(sounds(doc, placed, levels), open)
     try {
       if (!mix) throw new Error('Nothing in this video makes a sound')
       return await encodeSound(mix, seconds, job.format, job.quality, onProgress, signal)
@@ -85,7 +88,7 @@ async function render(job: RenderJob, onProgress: Progress, signal: AbortSignal,
     if (!track || !(await track.canDecode())) throw new NeedsPage()
   }
 
-  const mix = job.format === 'gif' ? null : await openMix(sounds(doc, placed), open)
+  const mix = job.format === 'gif' ? null : await openMix(sounds(doc, placed, levels), open)
   const readers = new Map<string, FrameReader>(), now = new Map<string, Picture | null>()
   const compositor = new Compositor()
   const frames: FrameSource = (id) => now.get(id) ?? null

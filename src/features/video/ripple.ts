@@ -22,7 +22,7 @@ function pieceOfItem<T extends Item>(x: T, from: number, to: number, fresh: bool
   if (b - a < SLIVER) return null
   const atStart = a <= x.start + EPS, atEnd = b >= itemEnd(x) - EPS
   const ends = { ...(atStart ? {} : { fadeIn: undefined }), ...(atEnd ? {} : { fadeOut: undefined }) }, id = fresh ? uid() : x.id
-  if (isAudio(x)) return { ...x, id, start: a, in: x.in + a - x.start, out: x.in + b - x.start, ...ends }
+  if (isAudio(x)) return { ...x, id, start: a, in: x.in + (a - x.start) * (x.speed ?? 1), out: x.in + (b - x.start) * (x.speed ?? 1), ...ends }
   return { ...x, id, start: a, end: b, ...(x.kind === 'video' ? { in: overlaySource(x, a) } : {}), ...ends, ...(atStart ? {} : { effect: 'none' as const }), ...(atEnd ? {} : { exit: undefined }) }
 }
 const moved = <T extends Item>(x: T, by: number): T => (isAudio(x) ? { ...x, start: x.start + by } : { ...x, start: x.start + by, end: x.end + by })

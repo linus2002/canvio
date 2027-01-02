@@ -4,7 +4,8 @@ import type { VideoDoc, VideoOverlay } from '@/types'
 import { clamp } from '@/utils'
 import { Compositor, stillKey, type FrameSource, type Picture, type Stills } from './compositor'
 import { loadStills } from './stills'
-import { audioEnd, duration, overlaySource, placeClips, sounds, sourceTime, type PlacedClip } from './timeline'
+import { useLevels, wantLevels } from './levels'
+import { audioEnd, audioSource, duration, needLevels, overlaySource, placeClips, sounds, sourceTime, type PlacedClip } from './timeline'
 
 /** The playhead lives outside the document store, so playback does not re-render the editor. */
 export const usePlayback = create<{ time: number; playing: boolean; muted: boolean }>(() => ({ time: 0, playing: false, muted: false }))
@@ -32,6 +33,10 @@ export class Player {
   private files = new Map<string, string>()
   /** Elements that were asked to move while they were still seeking. */
   private late = new Set<HTMLMediaElement>()
+  /** Elements that play louder than a browser lets them, through an amplifier. */
+  private amps = new Map<HTMLMediaElement, GainNode>()
+  private desk: { ctx: AudioContext; out: AudioNode } | null = null
+  private unhear: () => void
   private cues: Cue[] = []
   private placed: PlacedClip[] = []
   private compositor = new Compositor()
@@ -42,6 +47,8 @@ export class Player {
     usePlayback.setState({ time: 0, playing: false })
     document.addEventListener('visibilitychange', this.onHide)
     this.setDoc(doc)
+    // Music goes down for a voice as soon as it is known where the voice is.
+    this.unhear = useLevels.subscribe(() => { if (needLevels(this.doc).length) this.setDoc(this.doc) })
   }
   private onHide = () => { if (document.hidden) this.pause() }
 
@@ -51,12 +58,14 @@ export class Player {
   setDoc(doc: VideoDoc): void {
     this.doc = doc
     this.placed = placeClips(doc.clips)
-    const gains = new Map(sounds(doc, this.placed).map((s) => [s.id, s.gain]))
+    const need = needLevels(doc)
+    if (need.length) wantLevels(need.map((x) => x.id))
+    const gains = new Map(sounds(doc, this.placed, need.length ? useLevels.getState().map : undefined).map((s) => [s.id, s.gain]))
     const gain = (id: string) => gains.get(id) ?? (() => 0)
     this.cues = [
       ...this.placed.filter((p) => p.clip.kind === 'video' && p.clip.assetId).map((p): Cue => ({ id: p.clip.id, assetId: p.clip.assetId!, tag: 'video', start: p.start, end: p.end, speed: p.clip.speed ?? 1, source: (t) => sourceTime(p, t), gain: gain(p.clip.id) })),
       ...doc.overlays.filter((o) => o.kind === 'video' && o.assetId).map((o): Cue => ({ id: o.id, assetId: o.assetId!, tag: 'video', start: o.start, end: o.end, speed: o.speed ?? 1, source: (t) => overlaySource(o, t), gain: gain(o.id) })),
-      ...doc.audio.map((a): Cue => ({ id: a.id, assetId: a.assetId, tag: 'audio', start: a.start, end: audioEnd(a), speed: 1, source: (t) => a.in + t - a.start, gain: gain(a.id) })),
+      ...doc.audio.map((a): Cue => ({ id: a.id, assetId: a.assetId, tag: 'audio', start: a.start, end: audioEnd(a), speed: a.speed ?? 1, source: (t) => audioSource(a, t), gain: gain(a.id) })),
     ]
     const known = new Map(this.cues.map((c) => [c.id, c.assetId]))
     for (const id of [...this.media.keys()]) if (known.get(id) !== this.files.get(id)) this.close(id)
@@ -92,6 +101,8 @@ export class Player {
     this.media.delete(id)
     this.files.delete(id)
     this.late.delete(el)
+    this.amps.get(el)?.disconnect()
+    this.amps.delete(el)
     el.pause()
     el.removeAttribute('src')
     el.load()
@@ -135,11 +146,31 @@ export class Player {
         if (t < c.start) this.seekTo(el, c.source(c.start), 0.05)
         continue
       }
-      el.volume = clamp(c.gain(t), 0, 1)
+      this.loudness(el, c.gain(t))
       el.muted = muted
       this.seekTo(el, c.source(t), playing ? 0.25 * Math.max(1, speed) : 0.01)
       if (!playing) { if (!el.paused) el.pause() } else if (el.paused && !el.ended) void el.play().catch(() => undefined)
     }
+  }
+
+  /** A browser only goes up to its own full volume. Anything above that goes through an amplifier, with a limiter behind it. */
+  private loudness(el: HTMLMediaElement, g: number): void {
+    let amp = this.amps.get(el)
+    if (!amp && g > 1 && el.src && typeof AudioContext !== 'undefined') {
+      if (!this.desk) {
+        const ctx = new AudioContext(), out = new DynamicsCompressorNode(ctx, { threshold: -1, knee: 0, ratio: 20, attack: 0.003, release: 0.12 })
+        out.connect(ctx.destination)
+        this.desk = { ctx, out }
+      }
+      const { ctx, out } = this.desk
+      amp = ctx.createGain()
+      ctx.createMediaElementSource(el).connect(amp).connect(out)
+      this.amps.set(el, amp)
+    }
+    el.volume = amp ? 1 : clamp(g, 0, 1)
+    if (!amp) return
+    amp.gain.value = Math.max(0, g)
+    if (this.desk!.ctx.state === 'suspended') void this.desk!.ctx.resume()
   }
 
   seek(t: number): void { usePlayback.setState({ time: clamp(t, 0, this.length) }); this.sync(); this.draw() }
@@ -177,7 +208,9 @@ export class Player {
     this.dead = true
     cancelAnimationFrame(this.raf)
     document.removeEventListener('visibilitychange', this.onHide)
+    this.unhear()
     for (const id of [...this.media.keys()]) this.close(id)
+    void this.desk?.ctx.close()
     usePlayback.setState({ playing: false, time: 0 })
   }
 }

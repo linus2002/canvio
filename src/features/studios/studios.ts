@@ -52,7 +52,7 @@ export const STUDIOS: Studio[] = [
   },
   {
     id: 'video', name: 'Video', noun: 'video', plural: 'videos', line: 'Cut clips, add titles and sound', ink: '#cf0a2a', kind: 'video',
-    categories: [], accept: `.canvio,.mp4,.webm,.mp3,.wav,.m4a,${IMAGES}`, importHint: 'Clips and pictures go on the timeline in order, sound goes underneath.',
+    categories: [], accept: `.canvio,.mp4,.mov,.webm,.mkv,.m4v,.ts,.mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus,${IMAGES}`, importHint: 'Clips and pictures go on the timeline in order, sound goes underneath.',
     sizes: [{ name: 'Landscape', categoryId: 'video-wide', width: 1920, height: 1080, note: '16:9' }, { name: 'Vertical', categoryId: 'tiktok', width: 1080, height: 1920, note: '9:16' }, { name: 'Square', categoryId: 'video-square', width: 1080, height: 1080, note: '1:1' }],
     starters: () => import('@/features/video/starters'),
   },

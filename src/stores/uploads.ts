@@ -71,13 +71,14 @@ async function work(item: UploadItem): Promise<Asset | undefined> {
     stop.signal.throwIfAborted()
     patch(item.id, { status: 'working' })
     const { brandKitId: _k, brandSlot: _s, collectionId: _c, ...facts } = item.target
-    let again: Asset | undefined
+    let again: Asset | undefined, note: string | undefined
     // Files added in a team's workspace are the team's. Everywhere else they stay personal.
     const home = useWorkspace.getState().active, to = teamRules()?.mark('upload')
     if (home && !to) throw new Error('Your role in this team does not allow adding files')
     const o: ImportOptions = {
       signal: stop.signal,
       onProgress: (progress) => patch(item.id, { progress }),
+      onNote: (n) => { note = n },
       same: (hash) => (again = useLibrary.getState().assets.find((a) => a.hash === hash && !a.hidden && homeOf(a) === home)),
     }
     let asset = await importFile(item.file, facts, o)
@@ -93,8 +94,8 @@ async function work(item: UploadItem): Promise<Asset | undefined> {
     if (to) asset = await teamRules()!.adopt(asset, to.id).catch(async (e) => { await destroyAssets([asset.id]); throw e })
     if (asset.type === 'font') await registerFontAsset(asset).catch(async () => { await destroyAssets([asset.id]); throw new Error(`${item.name}: this font file could not be read`) })
     await place(asset, item.target)
-    patch(item.id, { status: 'done', progress: 1, assetId: asset.id })
-    await log(item, { status: 'done', assetId: asset.id })
+    patch(item.id, { status: 'done', progress: 1, note, assetId: asset.id })
+    await log(item, { status: 'done', note, assetId: asset.id })
     return asset
   } catch (e) {
     report('upload', e)
