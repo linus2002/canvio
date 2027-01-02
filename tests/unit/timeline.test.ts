@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clipGain, clipsAt, duration, lanes, moveClip, placeClips, sourceTime, splitAt, trimAudio, trimClip, trimOverlay } from '@/features/video/timeline'
+import { gridShift, clipGain, clipsAt, duration, lanes, moveClip, placeClips, sourceTime, splitAt, trimAudio, trimClip, trimOverlay } from '@/features/video/timeline'
 import type { VideoAudio, VideoClip, VideoDoc, VideoOverlay } from '@/types'
 
 const clip = (id: string, length: number, extra: Partial<VideoClip> = {}): VideoClip => ({ id, kind: 'video', name: id, in: 0, out: length, sourceDuration: 10, volume: 1, fit: 'cover', transition: { kind: 'none', duration: 0.6 }, ...extra }) as VideoClip
@@ -52,4 +52,13 @@ describe('video timeline', () => {
     expect(moveClip(list, 'a', 9).map((c) => c.id)).toEqual(['b', 'c', 'a'])
   })
   it('stacks overlapping items in rows', () => expect(lanes([[0, 2], [1, 3], [2, 4]] as [number, number][], (x) => x)).toEqual([[[0, 2], [2, 4]], [[1, 3]]]))
+})
+
+describe('the marks of the ruler', () => {
+  it('pulls the front of a thing to a mark that is close, and leaves it alone otherwise', () => {
+    expect(gridShift([2.95, 4], 1, 0.1)).toEqual({ by: expect.closeTo(0.05, 6), at: 3 })
+    expect(gridShift([2.8], 1, 0.1)).toBeNull()
+    expect(gridShift([0.52], 0.5, 0.1)?.at).toBe(0.5)
+    expect(gridShift([-0.05], 1, 0.1)?.at).toBe(0)
+  })
 })

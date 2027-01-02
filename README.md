@@ -9,7 +9,7 @@ A creative suite that runs in the browser. Projects and files are saved in the b
 | Presentation | `/design/:id` | The same, with editable text, shapes and charts in PPTX |
 | Animation | `/animation/:id` | The same. GIF, MP4 and WebM keep the movement |
 | Whiteboard | `/whiteboard/:id` | PNG, JPG, SVG, PDF |
-| Video | `/video/:id` | MP4, WebM, GIF, sound only (M4A, WAV), subtitles (SRT, VTT), and a page with its own address |
+| Video | `/video/:id`, all of them at `/videos` | MP4, WebM, GIF, sound only (M4A, WAV), subtitles (SRT, VTT), and a page with its own address |
 | Recording | `/record`, all of them at `/recordings` | The formats of a video, and a page with its own address |
 | Document | `/document/:id` | PDF, DOCX, HTML |
 | Spreadsheet | `/sheet/:id`, all of them at `/sheets` | XLSX, CSV, PDF, PNG, web table |
@@ -22,6 +22,8 @@ Every project can also be saved as a `.canvio` file that includes its media and 
 **Social media** (`/social`) plans posts and sends them to Facebook, Instagram, TikTok, LinkedIn, Pinterest, YouTube and X, with a calendar, campaigns, approval and numbers. It needs an account, and your own developer app at each platform, see [SOCIAL.md](docs/SOCIAL.md).
 
 **Photo Studio** (`/photos`): filters, corrections, effects, cut-outs, selections, retouching and enlarging. The original always stays in your library, and no photo leaves your computer for it. See [PHOTO.md](docs/PHOTO.md).
+
+**Video Studio** (`/videos`): many tracks, movement, changing speed, green screen, colour, subtitles, sound tools and templates for your own footage, up to 4K where the computer can. Films are edited and made on your own computer. See [VIDEO.md](docs/VIDEO.md).
 
 **Marketplace** (`/market`): share templates and files with the other people on your server, and use theirs. A reviewer looks at everything first. It starts empty, and no payment service is connected. See [MARKETPLACE.md](docs/MARKETPLACE.md).
 
@@ -68,6 +70,7 @@ On phones and tablets you can open, view, comment and make simple edits. Use a c
 | [PRINT.md](docs/PRINT.md) | Print products, colours, the check, print files and their limits |
 | [RECORDING.md](docs/RECORDING.md) | Recording the screen, camera and voice, browsers, privacy and limits |
 | [PHOTO.md](docs/PHOTO.md) | Photo tools, what runs where, and limits |
+| [VIDEO.md](docs/VIDEO.md) | Video tools, files, downloads and limits |
 | [INTERACTIVE.md](docs/INTERACTIVE.md) | Actions, questions, publishing, answers, privacy and limits |
 | [SOCIAL.md](docs/SOCIAL.md) | Connecting social platforms, what works where, how posts are sent |
 | [MARKETPLACE.md](docs/MARKETPLACE.md) | Publishing, reviewing, licences, copyright claims, and what selling still needs |

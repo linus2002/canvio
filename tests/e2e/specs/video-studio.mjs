@@ -359,7 +359,7 @@ export default async function ({ page }, step) {
       for (let i = 0; i < n; i++) { const { image } = await d.decode({ frameIndex: i }); time += image.duration / 1e6; image.close() }
       const { image } = await d.decode({ frameIndex: 25 })
       const c = new OffscreenCanvas(image.displayWidth, image.displayHeight), g = c.getContext('2d')
-      g.drawImage(image, 0, 0)
+      g.drawImage(image, 0, 0); image.close()
       return { n, time, w: c.width, h: c.height, p: [...g.getImageData(8, c.height / 2, 1, 1).data].slice(0, 3) }
     }, f.data.toString('base64'))
     check(r.n === 70 && near(r.time, 7, 0.05) && Math.min(r.w, r.h) === 240 && like(r.p, PURPLE, 30), JSON.stringify(r))

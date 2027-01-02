@@ -49,6 +49,8 @@ React 19, TypeScript, Vite, Tailwind CSS, Zustand, React Router and Fabric.js.
 
 **Photo projects** are designs too. Sliders, filters and cut-outs are kept beside the photo, and retouching makes a new picture that remembers the one it came from. Models and other slow work run in a worker. See [PHOTO.md](PHOTO.md).
 
+**Videos** keep their films in the library and hold only numbers and names of files. The preview and the download draw with the same code, and slow work on whole files runs in a worker. See [VIDEO.md](VIDEO.md).
+
 **Themes.** Screens use named colours such as `bg-card` and `text-ink`, which `src/index.css` sets for light and dark. `src/services/theme.ts` keeps the choice in this browser. What people make keeps its own colours, so pages, documents, cells and emails never use those names.
 
 ## Server

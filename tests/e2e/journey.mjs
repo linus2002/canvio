@@ -192,6 +192,18 @@ const steps = {
     const [middle, corner] = await ana.evaluate(async (b) => { const i = await createImageBitmap(new Blob([Uint8Array.from(atob(b), (x) => x.charCodeAt(0))])), g = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }).getContext('2d'); g.drawImage(i, 0, 0); return [[i.width / 2, i.height / 2], [4, 4]].map(([x, y]) => [...g.getImageData(x, y, 1, 1).data]) }, png)
     if (corner[3] !== 0 || middle[3] < 250 || Math.abs(middle[0] - middle[2]) > 4) throw new Error(`the file shows ${middle} in the middle and ${corner} in the corner`)
   },
+  // A browser without a video encoder has to say so.
+  'make a video from a template': async () => {
+    await ana.getByRole('button', { name: 'Edit photo' }).first().waitFor(); await ana.goto(`${BASE}/videos`); await ana.getByRole('button', { name: 'Product advert, Promo' }).click(); await ana.waitForURL(/\/video\//)
+    await ana.getByRole('region', { name: 'Places to fill' }).getByRole('button', { name: 'Add your media' }).click(); const box = ana.getByRole('dialog', { name: 'Choose your videos and pictures' }); await box.getByRole('button', { name: /ball\.png/ }).first().click(); await box.getByRole('button', { name: /^(Add|Use|Choose|Insert)/ }).last().click()
+    await ana.getByText('2 places left to fill').waitFor(); await ana.getByRole('button', { name: /^Vertical/ }).click(); await ana.getByRole('button', { name: 'Download', exact: true }).click(); const d = ana.getByRole('dialog', { name: 'Download video' }); await d.getByLabel('Resolution').selectOption('480')
+    const go = d.getByRole('button', { name: 'Download MP4' }), no = ana.getByText(/cannot (make|encode)|has no video encoder/).first(), got = ana.waitForEvent('download', { timeout: 120000 }).catch(() => null)
+    // What the browser can make is known a moment later.
+    await ana.waitForTimeout(2500); if (!(await no.count())) await go.click(); const file = await Promise.race([got, no.waitFor({ timeout: 120000 }).then(() => null, () => null)])
+    if (!file) { if (!(await no.count())) throw new Error('no video, and nothing was said'); console.log(`      ${name}: ${await no.textContent()}`); return }
+    const b = (await readFile(await file.path())).toString('base64'), v = await ana.evaluate(async (b) => { const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(b), (x) => x.charCodeAt(0))], { type: 'video/mp4' })); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('the video cannot be opened')) }); return [v.videoWidth, v.videoHeight, v.duration] }, b)
+    if (v[0] !== 480 || Math.abs(v[1] - 854) > 2 || v[2] < 5) throw new Error(`the video is ${v}`); console.log(`      ${name}: video of ${v[0]} by ${v[1]}, ${v[2].toFixed(1)} s`)
+  },
   'sign out': async () => { await ana.goto(`${BASE}/account`); await ana.getByRole('button', { name: 'Sign out', exact: true }).click(); await ana.waitForURL((u) => !u.pathname.startsWith('/account')); const s = await ana.evaluate(async (p) => (await fetch(p)).status, `/api/workspace/projects/${url.split('/').pop()}`); if (s !== 404) throw new Error(`the project answers ${s} after signing out`) },
 }
 const began = Date.now()

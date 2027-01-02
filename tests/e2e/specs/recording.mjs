@@ -2,6 +2,8 @@ import { BASE, check, download, equal, until } from '../helpers.mjs'
 import { claps, content, going, options, prepare, session, stored } from '../recorder.mjs'
 
 export { options }
+const WHITE = [255, 255, 255], alike = (p, q) => p.every((v, i) => Math.abs(v - q[i]) < 32)
+
 export default async function ({ page, ctx }, step) {
   await prepare(ctx, page)
 
@@ -59,7 +61,12 @@ export default async function ({ page, ctx }, step) {
     const s = await stored(page)
     made = { ...s.designs[0], seconds }
     equal([s.designs.length, s.designs[0].title, s.designs[0].kind, s.drafts, s.pieces], [1, 'First try', 'video', 0, 0], 'one project, and no loose pieces')
-    check(s.designs[0].cover > 1500, 'it has a cover')
+    // The cover can be of a moment when both flash white, so its colours are looked at and not its size.
+    const cover = await page.evaluate(async () => {
+      const b = await createImageBitmap((await __mod('/src/stores/library.ts')).useLibrary.getState().designs.find((d) => d.categoryId === 'recording').thumbnail), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = b.width; c.height = b.height; g.drawImage(b, 0, 0)
+      return [[0.3, 0.3], [0.885, 0.19]].map(([x, y]) => [...g.getImageData(c.width * x, c.height * y, 1, 1).data].slice(0, 3))
+    })
+    check(alike(cover[0], [51, 119, 204]) || alike(cover[0], WHITE), `the cover shows the screen: ${cover}, ${s.designs[0].cover} bytes`); check(alike(cover[1], [204, 51, 119]) || alike(cover[1], WHITE), `the cover shows the camera: ${cover}`)
     equal(s.assets.map((a) => a.type), ['video', 'video'], 'two files')
     check(s.assets.every((a) => a.folderId && a.folderId === s.assets[0].folderId), 'in one folder')
     for (const a of s.assets) check(Math.abs(a.duration - seconds) < 0.9, `${a.name} lasts ${a.duration}, the clock said ${seconds}`)
@@ -96,19 +103,22 @@ export default async function ({ page, ctx }, step) {
     const out = await page.evaluate(async (b64) => {
       const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'video/mp4' }))
       await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('does not play')) })
-      // 'seeked' can come before the new picture is there.
-      const shown = new Promise((ok) => v.requestVideoFrameCallback(ok))
-      await new Promise((ok) => { v.onseeked = ok; v.currentTime = 2.5 })
-      await Promise.race([shown, new Promise((ok) => setTimeout(ok, 1500))])
-      const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = v.videoWidth; c.height = v.videoHeight; g.drawImage(v, 0, 0)
+      const c = document.createElement('canvas'), g = c.getContext('2d'), seen = []; c.width = v.videoWidth; c.height = v.videoHeight
       const at = (x, y) => [...g.getImageData(c.width * x, c.height * y, 1, 1).data].slice(0, 3)
-      return { w: v.videoWidth, h: v.videoHeight, d: v.duration, screen: at(0.3, 0.3), camera: at(0.885, 0.19) }
+      // Ten moments of one second, so a flash is among them.
+      for (let i = 0; i < 10; i++) {
+        // 'seeked' can come before the new picture is there.
+        const shown = new Promise((ok) => v.requestVideoFrameCallback(ok))
+        await new Promise((ok) => { v.onseeked = ok; v.currentTime = 2.05 + i / 10 })
+        await Promise.race([shown, new Promise((ok) => setTimeout(ok, 1500))])
+        g.drawImage(v, 0, 0); seen.push([at(0.3, 0.3), at(0.885, 0.19)])
+      }
+      return { w: v.videoWidth, h: v.videoHeight, d: v.duration, seen }
     }, d.data.toString('base64'))
     check(Math.abs(out.d - made.seconds) < 1, `lasts ${out.d}, recorded ${made.seconds}`)
-    const like = (p, q) => p.every((v, i) => Math.abs(v - q[i]) < 32), white = [255, 255, 255]
-    check(like(out.screen, [51, 119, 204]) || like(out.screen, white), `the screen: ${out.screen}`)
-    check(like(out.camera, [204, 51, 119]) || like(out.camera, white), `the camera on top: ${out.camera}`)
-    equal(like(out.screen, white), like(out.camera, white), 'both flash together')
+    for (const [a, b] of out.seen) { check(alike(a, [51, 119, 204]) || alike(a, WHITE), `the screen: ${a}`); check(alike(b, [204, 51, 119]) || alike(b, WHITE), `the camera on top: ${b}`) }
+    // One moment may fall on the edge of a flash, where one of them is a picture ahead.
+    const both = out.seen.map(([a, b]) => [alike(a, WHITE), alike(b, WHITE)]); check(both.filter(([a, b]) => a !== b).length <= 1 && both.some(([a, b]) => a && b) && both.some(([a, b]) => !a && !b), `both flash together: ${JSON.stringify(both)}`)
   })
 
   await step('a graphics card that refuses a picture does not stop a video', async () => {

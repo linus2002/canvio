@@ -32,15 +32,16 @@ The journey runs in `chrome`, `edge`, `firefox` and `webkit`. The last two need 
 | `interactive.test.ts`, `play*.test.ts` | Actions, questions and points, templates, what a published page may hold, answers, privacy, counts and rights |
 | `recording.test.ts`, `ripple.test.ts`, `video-ends.test.ts`, `publish-video.test.ts`, `film-server.test.ts` | Layouts, pieces, cutting, intros, subtitles and sizes, and videos on a page of their own |
 | `photo.test.ts`, `details.test.ts` | Selections, healing, filling, retouching brushes, cut-outs, earlier versions, and what picture files say about themselves |
+| `timeline.test.ts`, `movie.test.ts`, `file-options.test.ts`, `video-*.test.ts` | The arithmetic of the timeline, tracks, movement and speed, masks and green screens, sound levels, lining up, download options, and templates, places and frames |
 | `market*.test.ts` | What a shared copy may hold, approval, versions, access, licences, search, reviews, claims, reviewers, 5,000 resources, and orders and payouts at a stand-in for a payment service |
-| `tests/e2e/specs` | 61 files that use the app like a person. They export real files and check what is in them |
+| `tests/e2e/specs` | 69 files that use the app like a person. They export real files and check what is in them |
 | `tests/e2e/journey.mjs` | The built app on the real server: register, create, edit, upload, refresh, reopen, export, team, invite, edit together, comment, publish a form and get an answer, record a made-up camera, publish it and watch it, share the design in the marketplace and use it from another account, AI, sign out |
 
 The Sanity, AI, sign-in, picture, social and email services are stand-ins that run on your computer. No test uses the internet.
 
 ## Exports
 
-Checked by `exports`, `fidelity`, `animation`, `document`, `email`, `infographic`, `media`, `print`, `video` and `video-studio`, by opening the finished files:
+Checked by `exports`, `fidelity`, `animation`, `document`, `email`, `infographic`, `media`, `print` and everything that starts with `video`, by opening the finished files:
 
 | Format | Checked | Known limits |
 | --- | --- | --- |
@@ -56,7 +57,7 @@ Checked by `exports`, `fidelity`, `animation`, `document`, `email`, `infographic
 | HTML, ZIP of interactive projects | Opened without CANVIO: pages, actions, pictures, and that no other script runs | Answers are only collected on a published page |
 | GIF | Size, frames, movement | 256 colours, no sound |
 | M4A, WAV, SRT, VTT | Length, sound, channels, times and words | |
-| MP4, WebM | Size, length, movement, sound at the right moment | Not in browsers without WebCodecs video. CANVIO says so |
+| MP4, WebM | Size, length, movement, codec, colours, sound at the right moment | 4K, H.265 and AV1 depend on the computer. | Not in browsers without WebCodecs video. CANVIO says so |
 
 ## Not covered
 

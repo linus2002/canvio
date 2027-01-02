@@ -15,7 +15,7 @@ import { track } from './drag'
 import { VolumeLine, Wave } from './Wave'
 import { StopMarks } from './Motion'
 import type { Paced } from './ramp'
-import { audioLength, clipLength, duration, moveClip, overlaySource, placeClips, snapPoints, snapShift, trimAudio, trimClip, trimOverlay, type ItemType, type PlacedClip } from './timeline'
+import { audioLength, clipLength, duration, gridShift, moveClip, overlaySource, placeClips, snapPoints, snapShift, trimAudio, trimClip, trimOverlay, type ItemType, type PlacedClip } from './timeline'
 
 const LEFT = 16
 const MIN_PX = 2, MAX_PX = 400
@@ -170,7 +170,8 @@ export function Timeline() {
     return null
   }
   const snapped = (base: VideoDoc, id: string, edges: number[]): number => {
-    const hit = snap ? snapShift(edges, snapPoints(base, id, usePlayback.getState().time), 8 / px) : null
+    // Other things on the timeline come first, then the marks of the ruler.
+    const hit = snap ? snapShift(edges, snapPoints(base, id, usePlayback.getState().time), 8 / px) ?? gridShift(edges, step, 6 / px) : null
     setLine(hit ? hit.at : null)
     return hit?.by ?? 0
   }
@@ -230,7 +231,7 @@ export function Timeline() {
   const startCut = () => { const at = clamp(usePlayback.getState().time, 0, Math.max(0, total - 0.2)), p = selected?.type === 'clip' ? placed.find((x) => x.clip.id === selected.id) : undefined; setPart(part ? null : p && p.end - p.start < total ? { from: p.start, to: p.end } : { from: at, to: Math.min(total, at + Math.max(0.5, Math.min(3, total / 5))) }) }
   const pull = (edge: 'from' | 'to') => (e: React.PointerEvent) => {
     const was = part!, points = snapPoints(doc, '', usePlayback.getState().time)
-    track(e, (dx) => { const t = was[edge] + dx / px, s = snap ? snapShift([t], points, 8 / px) : null, v = t + (s?.by ?? 0); setPart(edge === 'from' ? { ...was, from: clamp(v, 0, was.to - 0.1) } : { ...was, to: clamp(v, was.from + 0.1, total) }) }, () => undefined)
+    track(e, (dx) => { const t = was[edge] + dx / px, s = snap ? snapShift([t], points, 8 / px) ?? gridShift([t], step, 6 / px) : null, v = t + (s?.by ?? 0); setPart(edge === 'from' ? { ...was, from: clamp(v, 0, was.to - 0.1) } : { ...was, to: clamp(v, was.from + 0.1, total) }) }, () => undefined)
   }
   const press = (edge: 'from' | 'to') => (e: React.KeyboardEvent) => {
     const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0

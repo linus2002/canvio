@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.18.0: Video Studio
+
+### Added
+- A page for videos (`/videos`), with drafts, published and starred ones, folders, and 15 templates with places for your own footage.
+- Six frame shapes and sizes of your own. What is on top moves and shrinks along, so it stays in view.
+- Movement between places you choose, speed that changes along the way, reverse, freeze frame, masks, and pictures in a corner.
+- The filters, colours and effects of Photo Studio on clips, and a green screen with a film, a picture or a colour behind it.
+- Blur as a transition, sides for transitions, callouts, animated text and rolling credits.
+- Volume lines, music that makes room for voices, voice-over, sound on its own row, and lining up two recordings by what can be heard.
+- A list to edit subtitles in, several languages, and reading SRT and VTT files.
+- MOV, MKV, M4V, TS, AAC, FLAC, OGG and OPUS files, and moving GIF and WebP files. Files that cannot be opened say why, and what to do.
+- Downloads up to 4K, with a bitrate and codecs, the last ten downloads, and an offer to carry on with a download that was cut off.
+- Light copies of large videos for a smoother preview.
+- Charts and tables from Sheets in a video, and a picture of a video in an email.
+
+### Changed
+- Things on the timeline also snap to the marks of the ruler.
+
+### Fixed
+- Reversed clips went silent partway.
+- The best quality asked for a sound rate that Windows refuses, so the download failed.
+- Mixing several sounds could clip.
+- The preview could stay empty after a clip was added. It now starts the film again by itself.
+
 ## 0.17.0: Photo Studio
 
 ### Added

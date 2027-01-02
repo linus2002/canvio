@@ -157,6 +157,11 @@ export function snapPoints(doc: VideoDoc, except: string, playhead: number): num
     ...doc.overlays.filter((o) => o.id !== except).flatMap((o) => [o.start, o.end]),
     ...doc.audio.filter((a) => a.id !== except).flatMap((a) => [a.start, audioEnd(a)])]
 }
+/** The shift that puts the first of `edges` on a mark of the ruler, or null when none is close. */
+export function gridShift(edges: number[], step: number, reach: number): { by: number; at: number } | null {
+  const at = Math.max(0, Math.round(edges[0] / step) * step), by = at - edges[0]
+  return Math.abs(by) <= reach ? { by, at } : null
+}
 /** The smallest shift that puts one of `edges` on a snap point, or null when none is close. */
 export function snapShift(edges: number[], points: number[], reach: number): { by: number; at: number } | null {
   let best: { by: number; at: number } | null = null

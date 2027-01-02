@@ -9,6 +9,8 @@ const two = (n) => String(n).padStart(2, '0'), keyOf = (d) => `${d.getFullYear()
 /** Everything around a post: campaigns, the calendar, saved items, files, results and reports. */
 export default async function (_, step) {
   // The middle of next month, so that its days are all on one page of the calendar.
+  // The stand-in for LinkedIn refuses the same words twice, as LinkedIn does, and remembers them until it is started again.
+  const loaf = `Our first loaf ${Date.now().toString(36)}`
   const now = new Date(), day = (n) => new Date(now.getFullYear(), now.getMonth() + 1, n), d14 = keyOf(day(14)), d15 = keyOf(day(15)), d16 = keyOf(day(16))
   let nora, page, campaign, planned
   const posts = async (q = '') => (await ask(page, 'GET', `/social/posts?size=100${q}`)).body.posts
@@ -144,7 +146,7 @@ export default async function (_, step) {
     await step('files show up by campaign and platform', async () => {
       const f = await media(page)
       await page.goto(`${BASE}/social/new?campaign=${campaign}`)
-      await write(page, 'Our first loaf')
+      await write(page, loaf)
       await upload(page, [f['photo.png']])
       await page.getByRole('list', { name: 'Files in this post' }).getByRole('listitem').waitFor({ timeout: 40000 })
       await choose(page, 'Facebook', 'Corner Bakery'); await choose(page, 'Instagram', 'Corner Bakery')
@@ -157,7 +159,7 @@ export default async function (_, step) {
       await page.getByRole('combobox', { name: 'Platform' }).selectOption('instagram')
       await until(() => tiles.count(), 'the picture for Instagram')
       await page.goBack()
-      const id = (await posts('&q=first%20loaf'))[0].id
+      const id = (await posts(`&q=${encodeURIComponent(loaf)}`))[0].id
       await page.goto(`${BASE}/social/post/${id}`)
       await page.getByRole('button', { name: 'Publish now' }).click(); await agree(page, 'Publish now')
       await reaches(page, 'published')
@@ -190,7 +192,7 @@ export default async function (_, step) {
       await page.getByRole('button', { name: 'Reports' }).click()
       const get = async (kind, as) => { if (kind) await page.getByRole('dialog').getByRole('radio', { name: kind }).click(); const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('dialog').getByRole('button', { name: `Download ${as}` }).click()]); return { name: d.suggestedFilename(), data: readFileSync(await d.path()) } }
       const a = await get(undefined, 'CSV'), lines = a.data.toString('utf8').replace(/^\uFEFF/, '').trim().split(/\r?\n/)
-      check(a.name.endsWith('.csv') && lines.length === 4 && /Reach/.test(lines[0]) && /first loaf/.test(lines[1]), `${a.name}: ${lines.join(' | ')}`)
+      check(a.name.endsWith('.csv') && lines.length === 4 && /Reach/.test(lines[0]) && lines[1].includes(loaf), `${a.name}: ${lines.join(' | ')}`)
       const b = await get(/activity/i, 'CSV'); check(/published/i.test(b.data.toString()), 'the activity report')
       const c = await get(/account/i, 'PDF')
       check(c.name.endsWith('.pdf') && c.data.subarray(0, 5).toString() === '%PDF-' && c.data.length > 5000, `a PDF of ${c.data.length} bytes`)
@@ -199,10 +201,10 @@ export default async function (_, step) {
     })
     await step('the overview and the bell know about it', async () => {
       await page.goto(`${BASE}/social`)
-      await page.getByText('Our first loaf').first().waitFor()
+      await page.getByText(loaf).first().waitFor()
       await page.getByText('Spring opening').first().waitFor()
       await shot(page, 'overview')
-      await (await bell(page)).getByText(/Our first loaf/).first().waitFor()
+      await (await bell(page)).getByText(loaf).first().waitFor()
       await page.keyboard.press('Escape')
     })
     await step('templates for social media open in the design studio', async () => {
