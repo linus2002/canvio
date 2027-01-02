@@ -13,10 +13,11 @@ import { DesignImage } from '@/editor/images/DesignImage'
 import { dragCrop } from '@/editor/background/place'
 import { baseOf } from './clipDown'
 import { framed } from '@/editor/images/effects'
+import { hasCut, loadCut } from '@/editor/images/cut'
 import { filtersFor } from '@/editor/images/filters'
 import { combined, photoState } from '@/editor/images/looks'
 import { applyList, applyTextEffect, nextListMark, setTextCase } from '@/editor/text/textTools'
-import { assetUrl, getAsset } from '@/services/assets'
+import { assetUrl, getAsset, loadImageElement } from '@/services/assets'
 import { clearDraft, readDraft, writeDraft } from '@/services/draft'
 import { ensureFonts, fontInfo } from '@/services/fonts'
 import { saveFailed, saveWorked, stopTrying } from '@/services/saving'
@@ -1191,6 +1192,61 @@ export class EditorController {
     this.commit()
   }
 
+  /**
+   * Puts an edited photo in the place of the one it was made from, as one step: its picture, what is cut away, what lies
+   * behind it and parts of it on layers of their own. What is left out stays. Returns the layers it made.
+   */
+  async applyPhoto(id: string, p: { assetId?: string; cut?: string | null; backing?: PhotoBacking | null; layers?: string[] }): Promise<string[] | null> {
+    const first = this.find(id)
+    if (!(first instanceof FabricImage) || this.heldFast()) return null
+    const url = p.assetId && (await assetUrl(p.assetId)), behind = p.backing && 'assetId' in p.backing ? await assetUrl(p.backing.assetId) : null
+    const el = url ? await loadImageElement(url) : null, back = behind ? ((await DesignImage.fromURL(behind)) as ImageC) : null
+    await Promise.all([p.cut, ...(p.layers ?? [])].map((c) => c && loadCut(c)))
+    // The page may have been drawn again while the pictures were read.
+    const img = this.find(id) as ImageC | undefined
+    if (!(img instanceof FabricImage)) return null
+    if (el) {
+      const was = img.getOriginalSize().width, center = img.getRelativeCenterPoint(), { cropX, cropY, width, height, scaleX, scaleY } = img, round = img.clipPath instanceof Rect ? img.clipPath.rx : 0
+      img.setElement(el)
+      const k = el.naturalWidth / was
+      img.set({ assetId: p.assetId, cropX: cropX * k, cropY: cropY * k, width: width * k, height: height * k, scaleX: scaleX / k, scaleY: scaleY / k, ...(img.strokeUniform ? {} : { strokeWidth: img.strokeWidth * k }) } as Partial<ImageC>)
+      if (round) img.clipPath = roundedClip(width * k, height * k, round * k)
+      img.setPositionByOrigin(center, 'center', 'center')
+    }
+    if (p.cut !== undefined) img.cut = p.cut ? { assetId: p.cut } : undefined
+    updateMask(img)
+    applyLook(img)
+    const home = this.stack(img), parent = img.parent, place = (o: FabricObject, at: number) => { if (parent) util.applyTransformToObject(o, util.multiplyTransformMatrices(parent.calcTransformMatrix(), o.calcOwnMatrix())); home.insertAt(at, o); prepareObject(o as CObject) }
+    if (p.backing !== undefined) {
+      const old = home.getObjects().find((o) => (o as CObject).backing === id)
+      if (old) this.take(old, home)
+      if (p.backing) {
+        const w = img.getScaledWidth(), h = img.getScaledHeight(), shared = { kind: back ? 'image' : 'shape', name: 'Background', backing: id, angle: img.angle, strokeWidth: 0 } as Partial<CObject>
+        const o = back ?? new Rect({ width: w, height: h, rx: 0, ry: 0, fill: 'paint' in p.backing && p.backing.paint ? (p.backing.paint.type === 'color' ? p.backing.paint.color : makeGradient(p.backing.paint.angle, p.backing.paint.stops)) : '#ffffff' })
+        if (back) { const s = Math.max(w / back.width, h / back.height); back.set({ assetId: (p.backing as { assetId: string }).assetId, cropX: (back.width - w / s) / 2, cropY: (back.height - h / s) / 2, width: w / s, height: h / s, scaleX: s, scaleY: s } as Partial<ImageC>) }
+        o.set(shared)
+        const k = img.scaleX / o.scaleX
+        if (img.maskShape) o.clipPath = maskPath(shapePath(img.maskShape), o.width, o.height); else if (img.clipPath instanceof Rect) o.clipPath = roundedClip(o.width, o.height, img.clipPath.rx * k)
+        if (back && img.maskShape) (o as ImageC).maskShape = img.maskShape
+        o.setPositionByOrigin(img.getRelativeCenterPoint(), 'center', 'center')
+        place(o, home.getObjects().indexOf(img))
+      }
+    }
+    const made: string[] = []
+    for (const cut of p.layers ?? []) {
+      const copy = (await img.clone(CUSTOM_PROPS)) as ImageC
+      copy.set({ id: uid(), name: `${objectName(img)} (part)`, cut: { assetId: cut }, act: undefined, shadow: null, stroke: null } as Partial<ImageC>)
+      applyLook(copy)
+      place(copy, home.getObjects().indexOf(img) + 1 + made.length)
+      made.push(copy.id!)
+    }
+    img.set('dirty', true)
+    this.settle(parent)
+    this.canvas.requestRenderAll()
+    this.commit()
+    return made
+  }
+
   /* Editing the selection */
 
   transform(p: { left?: number; top?: number; width?: number; height?: number; angle?: number }): void {
@@ -1401,7 +1457,8 @@ export class EditorController {
   compare(on: boolean): void {
     for (const o of this.targets()) {
       if (!(o instanceof FabricImage)) continue
-      if (on) { const { filters } = o; o.filters = []; o.applyFilters(); o.filters = filters } else o.applyFilters()
+      // What was cut away stays away: this is about the colours and effects.
+      if (on) { const { filters } = o; o.filters = filters.filter((f) => f.type === 'CanvioCut'); o.applyFilters(); o.filters = filters } else o.applyFilters()
       o.set('dirty', true)
       for (let g = o.group; g; g = g.group) g.set('dirty', true)
     }
@@ -2265,10 +2322,14 @@ const roundedClip = (width: number, height: number, r: number) => new Rect({ ori
 
 const invert = (m: number[]): [number, number, number, number, number, number] => [1 / m[0], 0, 0, 1 / m[3], -m[4] / m[0], -m[5] / m[3]]
 
+/** What an edited photo gets behind it. */
+export type PhotoBacking = { assetId: string } | { paint: Paint }
+
 /** Draws a photo again with its settings, its filter and the part of it that can be seen. */
 function applyLook(img: ImageC): void {
-  const s = photoState(img), size = img.getOriginalSize()
-  img.filters = filtersFor(combined(s.adjust, s.look, s.amount), size, { x: img.cropX / size.width, y: img.cropY / size.height, w: img.width / size.width, h: img.height / size.height })
+  const s = photoState(img), size = img.getOriginalSize(), cut = img.cut?.assetId
+  if (cut && !hasCut(cut)) void loadCut(cut).then((ok) => { if (ok && img.canvas && img.cut?.assetId === cut) { applyLook(img); img.set('dirty', true); img.canvas.requestRenderAll() } })
+  img.filters = filtersFor(combined(s.adjust, s.look, s.amount), size, { x: img.cropX / size.width, y: img.cropY / size.height, w: img.width / size.width, h: img.height / size.height }, cut)
   img.applyFilters()
 }
 

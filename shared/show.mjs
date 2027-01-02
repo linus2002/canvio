@@ -48,10 +48,12 @@ export function cleanBlock(b) {
 }
 
 const move = (m) => (m && Array.isArray(m.f) && m.f.length ? { ms: N(m.ms, 0, 600000), ...full({ wait: N(m.wait, 0, 600000) || undefined }), f: L(m.f, 400, (r) => (Array.isArray(r) ? [0, 0, 1, 0, 1].map((d, i) => N(r[i], -1e6, 1e6, d)) : null)) } : undefined)
+/** How a layer may mix with what is under it: the names a browser knows, and nothing else. */
+const BLENDS = ['multiply', 'screen', 'overlay', 'soft-light', 'hard-light', 'darken', 'lighten', 'color-dodge', 'color-burn', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity']
 const layer = (l) => {
   if (!l || !K(l.id)) return null
   const block = l.block ? cleanBlock(l.block) : undefined, place = Object.fromEntries(['x', 'y', 'w', 'h', 'cx', 'cy'].map((k) => [k, N(l[k], -1e5, 1e5)]))
-  return { id: l.id, name: S(l.name, 200), ...place, alt: S(l.alt, 20000), ...full({ pic: K(l.pic), hidden: l.hidden === true, in: move(l.in), out: move(l.out), loop: move(l.loop), block: block ?? undefined }), ...(l.act ? { act: L(l.act, 30, cleanAct) } : {}) }
+  return { id: l.id, name: S(l.name, 200), ...place, alt: S(l.alt, 20000), ...full({ pic: K(l.pic), blend: BLENDS.includes(l.blend) ? l.blend : undefined, hidden: l.hidden === true, in: move(l.in), out: move(l.out), loop: move(l.loop), block: block ?? undefined }), ...(l.act ? { act: L(l.act, 30, cleanAct) } : {}) }
 }
 const popup = (p) => ({ place: P(p.place, ['center', 'top', 'bottom', 'left', 'right', 'full']), move: P(p.move, ['fade', 'none', 'pop', 'slide']), shade: N(p.shade, 0, 0.9, 0.5), cross: p.cross !== false, outside: p.outside !== false, radius: N(p.radius, 0, 2000) })
 const page = (p) => (p && K(p.id) ? {

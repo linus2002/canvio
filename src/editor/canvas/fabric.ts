@@ -34,7 +34,7 @@ config.textureSize = 4096
 export type CObject = FabricObject & Partial<CustomProps>
 
 export const CUSTOM_PROPS: (keyof CustomProps)[] = [
-  'id', 'name', 'kind', 'locked', 'assetId', 'adjust', 'filterPreset', 'filterAmount', 'clipTo', 'maskShape', 'frameShape', 'chart',
+  'id', 'name', 'kind', 'locked', 'assetId', 'adjust', 'filterPreset', 'filterAmount', 'clipTo', 'cut', 'backing', 'maskShape', 'frameShape', 'chart',
   'list', 'textCase', 'plainText', 'textEffect', 'animation', 'line', 'paragraphSpacing', 'curve',
   'exit', 'loop', 'keys', 'card', 'connector', 'cell', 'source', 'act', 'startHidden', 'block',
 ]

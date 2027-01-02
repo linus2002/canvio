@@ -116,8 +116,10 @@ interface EditorState extends ViewPrefs {
   brush: { color: string; size: number; opacity: number; shape: string; filled: boolean }
   panel: PanelId | null
   inspector: InspectorId | null
+  /** The part of the photo panel that is open. */
+  photoTab: 'filters' | 'adjust' | 'effects'
   fullscreen: boolean
-  dialog: 'export' | 'resize' | 'resizePage' | 'share' | 'shortcuts' | 'crop' | 'cutout' | 'transfer' | 'history' | 'print' | 'play' | 'publish' | 'review' | null
+  dialog: 'export' | 'resize' | 'resizePage' | 'share' | 'shortcuts' | 'crop' | 'cutout' | 'select' | 'retouch' | 'transfer' | 'history' | 'print' | 'play' | 'publish' | 'review' | null
   presenting: boolean
   /** The moment of the animation that is shown, or null for the page as designed. */
   time: number | null
@@ -134,7 +136,7 @@ interface EditorState extends ViewPrefs {
 export const EDITOR_DEFAULTS: EditorState = {
   designId: null, kind: 'design', categoryId: 'custom', time: null, playing: false, replay: true, timeline: false, title: '', width: 1080, height: 1080, base: { width: 1080, height: 1080 }, pages: [], pageId: '', loading: true, status: 'saved', selection: null,
   editingText: false, view: { zoom: 1, x: 0, y: 0, w: 0, h: 0 }, overview: false, canUndo: false, canRedo: false, tool: 'select',
-  brush: { color: '#7100d6', size: 8, opacity: 1, shape: 'square', filled: true }, panel: 'design', inspector: null, ...VIEW_DEFAULTS,
+  brush: { color: '#7100d6', size: 8, opacity: 1, shape: 'square', filled: true }, panel: 'design', inspector: null, photoTab: 'filters', ...VIEW_DEFAULTS,
   fullscreen: false, dialog: null, presenting: false, menuAt: null, peers: [], link: null,
 }
 

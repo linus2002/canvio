@@ -1,11 +1,11 @@
-import { ChevronDown, Eye, Sparkles } from 'lucide-react'
+import { Bandage, ChevronDown, Eye, Scissors, Sparkles, SquareDashed } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, Segmented, Slider } from '@/components/ui'
 import { PaintButton } from '@/components/ui/ColorPicker'
 import { editor, editorOrNull } from '@/editor/canvas/EditorController'
 import { useAssetUrl } from '@/hooks'
 import { loadImageElement } from '@/services/assets'
-import type { SelectionInfo } from '@/stores/editor'
+import { useEditor, type SelectionInfo } from '@/stores/editor'
 import { toast } from '@/stores/ui'
 import type { ImageAdjustments, TintMode } from '@/types'
 import { cx } from '@/utils'
@@ -83,7 +83,7 @@ function Filters({ s, url }: { s: SelectionInfo; url: string | undefined }) {
 }
 
 export function PhotoPanel({ s }: { s: SelectionInfo }) {
-  const im = s.image!, a = im.adjust, url = useAssetUrl(im.assetId ?? undefined), [tab, setTab] = useState<'filters' | 'adjust' | 'effects'>('filters'), [peek, setPeek] = useState(false)
+  const im = s.image!, a = im.adjust, url = useAssetUrl(im.assetId ?? undefined), tab = useEditor((e) => e.photoTab), [peek, setPeek] = useState(false)
   const put = (patch: Partial<ImageAdjustments>) => editor().setAdjust({ ...a, ...patch }), edited = im.preset !== 'none' || Object.values(a).some((v) => typeof v === 'number' && v)
   const rows = (list: Row[]) => list.map(([k, label, min, full = 100]) => <Slider typed key={k} label={label} min={min * full} max={full} value={Math.round(a[k] * full)} resetTo={0} onChange={(v) => put({ [k]: v / full })} />)
   const color = (k: 'duoDark' | 'duoLight' | 'overlayColor' | 'gradientFrom' | 'gradientTo' | 'outlineColor', label: string, fallback: string) => <PaintButton solidOnly label={label} value={{ type: 'color', color: a[k] ?? fallback }} onChange={(p) => p?.type === 'color' && put({ [k]: p.color })} />
@@ -106,7 +106,8 @@ export function PhotoPanel({ s }: { s: SelectionInfo }) {
         <Button size="sm" className="flex-1" icon={Eye} disabled={!edited} aria-pressed={peek} title="Hold to see the photo without edits" onPointerDown={() => look(true)} onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); look(true) } }} onKeyUp={() => look(false)}>{peek ? 'Before' : 'Hold to compare'}</Button>
         <Button size="sm" disabled={!edited} onClick={() => editor().setAdjust(NEUTRAL, 'none')}>Reset all</Button>
       </div>
-      <Segmented label="Photo tools" value={tab} onChange={setTab} options={[{ value: 'filters', label: 'Filters' }, { value: 'adjust', label: 'Adjust' }, { value: 'effects', label: 'Effects' }]} />
+      {im.assetId && <div className="grid grid-cols-3 gap-1.5">{([['cutout', 'Background', Scissors], ['retouch', 'Retouch', Bandage], ['select', 'Select', SquareDashed]] as const).map(([dialog, name, I]) => <button key={dialog} type="button" onClick={() => useEditor.setState({ dialog })} className="flex flex-col items-center gap-1 rounded-lg border border-line py-2 text-[11px] hover:bg-ground"><I size={16} />{name}</button>)}</div>}
+      <Segmented label="Photo tools" value={tab} onChange={(photoTab) => useEditor.setState({ photoTab })} options={[{ value: 'filters', label: 'Filters' }, { value: 'adjust', label: 'Adjust' }, { value: 'effects', label: 'Effects' }]} />
       {tab === 'filters' && <Filters s={s} url={url} />}
       {tab === 'adjust' && <div className="space-y-2">
         <Button size="sm" className="w-full" icon={Sparkles} title="Sets the sliders from how the light and colours are spread" onClick={() => void auto()}>Auto correct</Button>

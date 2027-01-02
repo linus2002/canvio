@@ -184,6 +184,10 @@ export interface CustomProps {
   filterAmount?: number
   /** Drawn only where the element under it is. */
   clipTo?: boolean
+  /** What is cut away from a photo, as a grey picture of the whole photo. White stays. */
+  cut?: { assetId: string }
+  /** Lies behind the cut-out photo with this id, as its new background. */
+  backing?: string
   maskShape?: string
   frameShape?: string
   chart?: ChartSpec
@@ -481,7 +485,7 @@ export interface WorkbookDoc { sheets: SheetDoc[] }
 export type AssetType = 'image' | 'svg' | 'gif' | 'video' | 'audio' | 'pdf' | 'docx' | 'pptx' | 'font' | 'icc'
 
 /** What a picture is used as. It is guessed on upload and can be changed. */
-export type AssetRole = 'photo' | 'graphic' | 'illustration' | 'icon'
+export type AssetRole = 'photo' | 'graphic' | 'illustration' | 'icon' | 'cut'
 
 /** Facts about a library file. The bytes are kept apart, in the file store, under `fileRef`. */
 export interface Asset {
@@ -523,11 +527,15 @@ export interface Asset {
   hidden?: boolean
   /** The outside library it was found in, with its maker and licence. */
   origin?: SourceInfo
+  /** For an edited photo: how it was before. Stays on this computer and is not sent along with a project. */
+  before?: PhotoVersion
   /** The file in the marketplace it is a copy of, so using something twice stores it once. */
   market?: string
   /** Comes from the online workspace: a team's library, or a project somebody shared. */
   online?: { user: string; teamId: string | null; owner: PublicUser | null; editableBy: 'editors' | 'owner'; hash: string }
 }
+/** One state of a photo: its picture, and what is cut away from it. */
+export interface PhotoVersion { assetId: string; cut?: string; /** What was done to it next. */ name: string; at: number }
 /** An asset together with its bytes. */
 export type AssetFile = Asset & { blob: Blob; poster?: Blob }
 

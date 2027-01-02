@@ -31,6 +31,10 @@ async function published(layers: Any[], settings: object = {}, more: object = {}
 }
 
 describe('what is published', () => {
+  it('keeps how a layer mixes, but only by a name a browser knows', () => {
+    const s = cleanShow(show([{ ...ask('q1', 'one', { options }), blend: 'multiply' }, { ...ask('q2', 'one', { options }), blend: 'url(https://evil.example)' }]))!
+    expect(s.pages[0].layers.map((l) => l.blend)).toEqual(['multiply', undefined])
+  })
   it('is built again from what is known, so nothing else gets out', () => {
     const raw = show([{ ...ask('q1', 'one', { options }), act: [{ id: 'a1', on: 'click', do: 'url', url: 'javascript:alert(1)' }, { id: 'a2', on: 'click', do: 'next', evil: '<script>' }, { id: 'a3', on: 'click', do: 'run' }] }], { secret: 'x' })
     raw.pages[0].onload = 'alert(1)'; raw.pages[0].color = 'url(https://evil.example)'; raw.pages[0].layers.push({ id: 'bad id!' }, { ...ask('q1', 'one') }, { ...ask('x1', 'one'), block: { kind: 'script', code: 'x' } })

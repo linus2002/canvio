@@ -17,7 +17,7 @@ import { useRight, useWork } from '@/stores/work'
 import type { Asset, DesignMeta } from '@/types'
 import { cx, errorMessage } from '@/utils'
 
-const isPhoto = (a: Asset): boolean => ['image', 'svg', 'gif'].includes(a.type)
+const isPhoto = (a: Asset): boolean => ['image', 'svg', 'gif'].includes(a.type) && a.role !== 'cut'
 
 function Tile({ a, onPick, disabled }: { a: Asset; onPick: () => void; disabled?: boolean }) {
   const url = useThumb(a)

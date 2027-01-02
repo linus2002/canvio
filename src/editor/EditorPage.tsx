@@ -32,7 +32,7 @@ const PublishDialog = lazy(() => import('@/features/interactive/PublishDialog'))
 const ReviewDialog = lazy(() => import('@/features/email/Review').then((m) => ({ default: m.ReviewDialog })))
 const ShortcutsDialog = lazy(() => import('./toolbar/ShortcutsDialog'))
 const CropDialog = lazy(() => import('./images/CropDialog'))
-const CutoutDialog = lazy(() => import('./images/CutoutDialog'))
+const PhotoLab = lazy(() => import('@/editor/photo/PhotoLab'))
 const ShareDialog = lazy(() => import('@/features/collaboration/ShareDialog').then((m) => ({ default: m.ShareDialog })))
 const HistoryDialog = lazy(() => import('@/features/online/HistoryDialog'))
 const TransferDialog = lazy(() => import('@/features/transfer/TransferDialog'))
@@ -65,7 +65,7 @@ function Dialogs() {
       {dialog === 'review' && designId && <ReviewDialog id={designId} before={async () => editorOrNull()?.flush()} onClose={close} />}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={close} />}
       {dialog === 'crop' && <CropDialog onClose={close} />}
-      {dialog === 'cutout' && <CutoutDialog onClose={close} />}
+      {(dialog === 'cutout' || dialog === 'select' || dialog === 'retouch') && <PhotoLab start={dialog === 'cutout' ? 'background' : dialog} onClose={close} />}
       {dialog === 'share' && designId && <ShareDialog designId={designId} onClose={close} beforeExport={() => editorOrNull()?.flush()} />}
       {dialog === 'history' && designId && <HistoryDialog designId={designId} onClose={close} before={() => editorOrNull()?.flush()} />}
       {dialog === 'transfer' && <TransferDialog onClose={close} />}

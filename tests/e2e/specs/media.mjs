@@ -43,10 +43,14 @@ export default async function ({ page }, step) {
     await tile('plain.png').click()
     await until(async () => (await objects(page)).length === 2, 'second photo')
     const old = (await objects(page))[1].assetId
+    const room = page.getByRole('dialog', { name: 'Photo workspace' })
     await page.evaluate(async () => { const { useEditor } = await window.__mod('/src/stores/editor.ts'); useEditor.setState({ dialog: 'cutout' }) })
-    await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click()
-    await until(async () => (await objects(page))[1].assetId !== old, 'new cut-out image')
-    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    await room.getByText('For a plain backdrop').click()
+    await room.getByRole('button', { name: 'Remove plain backdrop' }).click()
+    await room.getByRole('button', { name: 'Done' }).click()
+    await room.waitFor({ state: 'detached' })
+    await until(() => page.evaluate(() => !!window.__editor.canvas.getObjects()[1].cut?.assetId), 'the cut-out')
+    equal((await objects(page))[1].assetId, old, 'the photo itself is left as it was')
   })
   await step('drop a photo from the panel into a frame', async () => {
     await page.evaluate(() => { window.__editor.selectAll(); window.__editor.remove() })
