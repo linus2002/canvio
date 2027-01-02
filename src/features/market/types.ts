@@ -28,7 +28,7 @@ export interface Outside { name: string; author: string; licence: string; page: 
 export interface Facts { kind?: ProjectKind; categoryId?: string; width?: number; height?: number; pages?: number; duration?: number; sources?: Outside[] }
 export interface Words { title: string; about: string; category: string; tags: string; licence: LicenceId | ''; terms: string; credit: string; note: string; n: number; reason: string; facts: Facts; sentAt: number | null; decidedAt: number | null }
 export interface Detail extends Omit<ItemCard, 'pics' | 'licence'>, Omit<Words, 'licence' | 'category' | 'tags' | 'n'> {
-  licence: LicenceId; pics: Pic[]; hidden: string; hiddenWhy: string; contents: { name: string; mime: string; size: number; width?: number; height?: number; duration?: number; family?: string; play?: string }[]
+  type: string; licence: LicenceId; pics: Pic[]; hidden: string; hiddenWhy: string; contents: { name: string; mime: string; size: number; width?: number; height?: number; duration?: number; family?: string; play?: string }[]
   history: { n: number; note: string; at: number }[]; spread: Record<string, number>; own: boolean; sells: boolean; maker: Creator; related: ItemCard[]; more: ItemCard[]
   mine: { got: { at: number; version: number; licence: LicenceId; how: 'free' | 'bought' | 'member'; times: number } | null; saved: boolean; follows: boolean; review: Review | null } | null
 }

@@ -49,6 +49,8 @@ Staging and production follow the same rules, so a setting that fails in product
 | `CANVIO_TRUST_PROXY` | | `1` only behind your own proxy, so limits count the visitor and not the proxy |
 | `CANVIO_QUOTA_GB` | `5` | Space for uploaded files per person and per team |
 | `CANVIO_SIGNUPS_PER_HOUR` | `10` | New accounts per network address |
+| `CANVIO_MARKET_FEE` | `0` | Your share of a sale in the marketplace, in percent. Only used once a payment service is connected, see [MARKETPLACE.md](MARKETPLACE.md#money) |
+| `CANVIO_MARKET_HOLD_DAYS` | `14` | How long a sale waits before it can be paid out |
 | `CANVIO_MAIL_URL`, `CANVIO_MAIL_TOKEN` | | Email. CANVIO sends `POST { "to", "subject", "text" }` with the token as `Bearer` |
 | `CANVIO_GOOGLE_CLIENT_ID`, `CANVIO_GOOGLE_CLIENT_SECRET` | | Google sign-in. Return address: `<public URL>/api/workspace/auth/google/callback` |
 | `CANVIO_OIDC_NAME`, `_ISSUER`, `_AUTHORIZE_URL`, `_TOKEN_URL`, `_CLIENT_ID`, `_CLIENT_SECRET` | | Any other OpenID Connect provider |

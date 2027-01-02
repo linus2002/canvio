@@ -11,7 +11,6 @@ import { toast } from '@/stores/ui'
 import { cx, errorMessage, formatBytes, formatTime } from '@/utils'
 import { AddToCollection } from './collections'
 import { ItemRow, LicenceBox, Long, MakerName, Picture, Price, ReportButton, ReportDialog, SaveButton, Stars, day, many, money, useAccount, useSaved } from './parts'
-import { useMyPlace } from './place'
 import { Reviews } from './Reviews'
 import { addToLibrary, download, openAsProject } from './take'
 import type { Detail, Taken } from './types'
@@ -52,37 +51,29 @@ function Gallery({ item: i }: { item: Detail }) {
   const [at, setAt] = useState(0), pic = i.pics[at] ?? i.pics[0] ?? null
   return (
     <div>
-      <div className="h-[min(62dvh,540px)] overflow-hidden rounded-2xl border border-line bg-ground"><Picture pic={pic} name={`${i.name}, picture ${at + 1}`} className="!p-4" /></div>
+      <div className="h-[min(46dvh,540px)] sm:h-[min(62dvh,540px)] overflow-hidden rounded-2xl border border-line bg-ground"><Picture pic={pic} name={`${i.name}, picture ${at + 1}`} className="!p-4" /></div>
       {i.pics.length > 1 && <ul className="thin-scroll mt-3 flex gap-2 overflow-x-auto p-0.5">{i.pics.map((p, k) => <li key={p.id}><button type="button" aria-label={`Picture ${k + 1}`} aria-current={k === at} onClick={() => setAt(k)} className={cx('block h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-line bg-ground', k === at && 'outline-2 outline-brand')}><Picture pic={p} name="" fill /></button></li>)}</ul>}
     </div>
   )
 }
 
 export default function ItemPage() {
-  const { id = '' } = useParams(), { data: i, error, reload } = useOnline<Detail>(`/market/items/${id}`), { place } = useMyPlace(), [saved, change] = useSaved(), [report, setReport] = useState(false), [collect, setCollect] = useState(false), signed = useAccount(), [busy, act] = useAct(), seen = useRef('')
+  const { id = '' } = useParams(), { data: i, error, reload } = useOnline<Detail>(`/market/items/${id}`), [saved, change] = useSaved(), [report, setReport] = useState(false), [collect, setCollect] = useState(false), signed = useAccount(), [busy, act] = useAct(), seen = useRef('')
   const { state } = useLocation(), back = (state as { from?: string } | null)?.from ?? '/market'
   useTitle(i?.name ?? 'Marketplace')
   useEffect(() => { if (i && seen.current !== i.id) { seen.current = i.id; void api('POST', `/market/items/${i.id}/view`, {}).catch(() => undefined) } }, [i])
   useEffect(() => { scrollTo({ top: 0 }) }, [id])
   if (!i) return error ? <EmptyState title={error.status === 404 ? 'This resource is not offered' : 'This could not be opened'} body={error.status === 404 ? 'It was taken off the shelves, or the address is wrong.' : error.message} action={<Link to="/market" className="font-medium text-brand-deep hover:underline">Back to the marketplace</Link>} /> : <Spinner />
-  const shelf = place?.categories.find((c) => c.id === i.category), type = i.kind === 'template' ? KIND[i.facts.kind ?? 'design'] : shelf?.one ?? 'Files'
+  const type = i.kind === 'template' ? KIND[i.facts.kind ?? 'design'] : i.type || 'Files'
   const follow = () => { if (signed()) void act(async () => { await api(i.mine?.follows ? 'DELETE' : 'PUT', `/market/creators/${i.creator.username}/follow`, i.mine?.follows ? undefined : {}); reload() }, i.mine?.follows ? 'You no longer follow them' : 'You hear about their next resources') }
   const facts: [string, React.ReactNode][] = [['Type', type], ...(i.kind === 'template' ? [['Pages', String(i.pages ?? 1)], ['Size', `${i.width} × ${i.height} px`]] as [string, string][] : [['Files', `${i.contents.length}, ${formatBytes(i.contents.reduce((n, f) => n + f.size, 0))}`]] as [string, string][]), ['Version', `${i.n}, ${day(i.updatedAt)}`], ['First published', i.publishedAt ? day(i.publishedAt) : 'Not yet'], ...(i.got ? [['Got by', many(i.got, 'person', 'people')] as [string, string]] : [])]
   return (
     <div>
       <Link to={back} className="mb-4 inline-flex items-center gap-1.5 rounded text-[13px] text-soft hover:text-ink"><ArrowLeft size={14} />Marketplace</Link>
       {i.own && i.hidden && <div className="mb-4"><Notice tone={i.hidden === 'withdrawn' ? 'info' : 'error'}>{i.hidden === 'withdrawn' ? 'You took this off the shelves, so only you can see it here.' : `The marketplace took this down. ${i.hiddenWhy}`}</Notice></div>}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0"><Gallery item={i} />
-          <section className="mt-6"><h2 className="mb-2 text-base font-semibold">About</h2><Long text={i.about} /></section>
-          {i.tags && <ul aria-label="Tags" className="mt-4 flex flex-wrap gap-1.5">{i.tags.split(',').map((t) => <li key={t}><Link to={`/market?q=${encodeURIComponent(t)}`} className="inline-block rounded-full bg-ground px-2.5 py-1 text-xs hover:bg-brand-tint hover:text-brand-deep">{t}</Link></li>)}</ul>}
-          {i.kind === 'file' && <section className="mt-6"><h2 className="mb-2 text-base font-semibold">What you get</h2><ul className="divide-y divide-line rounded-xl border border-line">{i.contents.map((f, k) => <li key={k} className="px-3.5 py-2.5 text-[13px]"><span className="flex justify-between gap-3"><span className="truncate">{f.name}</span><span className="shrink-0 text-xs text-soft">{[f.width && f.height && `${f.width} × ${f.height}`, f.duration && formatTime(f.duration), f.family, formatBytes(f.size)].filter(Boolean).join(', ')}</span></span>
-            {f.play && (f.mime.startsWith('audio/') ? <audio controls preload="none" src={`${BASE}${f.play}`} aria-label={`Play ${f.name}`} className="mt-2 h-9 w-full" /> : <video controls preload="none" src={`${BASE}${f.play}`} aria-label={`Play ${f.name}`} className="mt-2 max-h-80 w-full rounded-lg bg-shade" />)}</li>)}</ul></section>}
-          {!!i.facts.sources?.length && <section className="mt-6"><h2 className="text-base font-semibold">Work by others in it</h2><p className="mb-2 mt-0.5 text-[13px] text-soft">These parts keep their own licence. The licence of this resource does not change it.</p><ul className="space-y-1 text-[13px]">{i.facts.sources.map((s, k) => <li key={k}>{s.page ? <a href={s.page} target="_blank" rel="noreferrer noopener" className="text-brand-deep underline">{s.name}</a> : s.name}{s.author && `, by ${s.author}`}, {s.licence}{s.credit && <span className="text-warn">. Needs credit</span>}</li>)}</ul></section>}
-          <Reviews item={i} onChange={reload} />
-          {i.history.length > 1 && <section className="mt-8"><h2 className="mb-2 text-base font-semibold">Versions</h2><ul className="space-y-1.5 text-[13px]">{i.history.map((h) => <li key={h.n}><span className="font-medium">Version {h.n}</span> <span className="text-soft">{day(h.at)}</span>{h.note && <p>{h.note}</p>}</li>)}</ul></section>}
-        </div>
-        <aside className="space-y-5 lg:sticky lg:top-20">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]">
+        <div className="min-w-0"><Gallery item={i} /></div>
+        <aside className="min-w-0 space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-20">
           <div><h1 className="break-words text-xl font-semibold">{i.name}</h1><p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-soft"><Price item={i} className="text-base text-ink" />{i.stars !== null && <a href="#reviews" className="rounded hover:underline"><Stars value={i.stars} count={i.reviews} /></a>}</p></div>
           <Actions item={i} again={reload} />
           <div className="flex items-center gap-2">
@@ -95,6 +86,15 @@ export default function ItemPage() {
           <div className="flex items-center justify-between gap-3 border-t border-line pt-4 text-[13px]"><MakerName maker={i.creator} size={30} />{!i.own && <Button size="sm" disabled={busy} aria-pressed={!!i.mine?.follows} onClick={follow}>{i.mine?.follows ? 'Following' : 'Follow'}</Button>}</div>
           {!i.own && <ReportButton onClick={() => setReport(true)}>Report or claim copyright</ReportButton>}
         </aside>
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+          <section><h2 className="mb-2 text-base font-semibold">About</h2><Long text={i.about} /></section>
+          {i.tags && <ul aria-label="Tags" className="mt-4 flex flex-wrap gap-1.5">{i.tags.split(',').map((t) => <li key={t}><Link to={`/market?q=${encodeURIComponent(t)}`} className="inline-block rounded-full bg-ground px-2.5 py-1 text-xs hover:bg-brand-tint hover:text-brand-deep">{t}</Link></li>)}</ul>}
+          {i.kind === 'file' && <section className="mt-6"><h2 className="mb-2 text-base font-semibold">What you get</h2><ul className="divide-y divide-line rounded-xl border border-line">{i.contents.map((f, k) => <li key={k} className="px-3.5 py-2.5 text-[13px]"><span className="flex justify-between gap-3"><span className="truncate">{f.name}</span><span className="shrink-0 text-xs text-soft">{[f.width && f.height && `${f.width} × ${f.height}`, f.duration && formatTime(f.duration), f.family, formatBytes(f.size)].filter(Boolean).join(', ')}</span></span>
+            {f.play && (f.mime.startsWith('audio/') ? <audio controls preload="none" src={`${BASE}${f.play}`} aria-label={`Play ${f.name}`} className="mt-2 h-9 w-full" /> : <video controls preload="none" src={`${BASE}${f.play}`} aria-label={`Play ${f.name}`} className="mt-2 max-h-80 w-full rounded-lg bg-shade" />)}</li>)}</ul></section>}
+          {!!i.facts.sources?.length && <section className="mt-6"><h2 className="text-base font-semibold">Work by others in it</h2><p className="mb-2 mt-0.5 text-[13px] text-soft">These parts keep their own licence. The licence of this resource does not change it.</p><ul className="space-y-1 text-[13px]">{i.facts.sources.map((s, k) => <li key={k}>{s.page ? <a href={s.page} target="_blank" rel="noreferrer noopener" className="text-brand-deep underline">{s.name}</a> : s.name}{s.author && `, by ${s.author}`}, {s.licence}{s.credit && <span className="text-warn">. Needs credit</span>}</li>)}</ul></section>}
+          <Reviews item={i} onChange={reload} />
+          {i.history.length > 1 && <section className="mt-8"><h2 className="mb-2 text-base font-semibold">Versions</h2><ul className="space-y-1.5 text-[13px]">{i.history.map((h) => <li key={h.n}><span className="font-medium">Version {h.n}</span> <span className="text-soft">{day(h.at)}</span>{h.note && <p>{h.note}</p>}</li>)}</ul></section>}
+        </div>
       </div>
       <ItemRow title={`More by ${i.creator.name}`} items={i.more} to={`/market/creator/${i.creator.username}`} />
       <ItemRow title="Similar resources" items={i.related} />

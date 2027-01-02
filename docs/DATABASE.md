@@ -48,6 +48,15 @@ It runs with write-ahead logging, foreign keys on, `synchronous = NORMAL` and a 
 | `social_log`, `social_notes` | What happened to a post, and what people wrote about it | post |
 | `social_numbers`, `social_account_numbers` | Numbers from the platforms, one row per day | target, account |
 | `ai_usage` | Who used which AI task, when and how long. Never what was asked | user |
+| `market_creators`, `market_staff`, `market_categories` | Creator pages, reviewers, and changes to the categories | user |
+| `market_items`, `market_versions` | What is offered, its price and state, and each version with its text, licence and decision. The project in it is compressed | creator; item |
+| `market_files` | Which stored file belongs to which resource | item |
+| `market_access` | Who got what, when, and on what terms | user, item |
+| `market_saved`, `market_follows`, `market_reviews`, `market_helpful` | Saved resources, followed creators, reviews and who found them helpful | user |
+| `market_reports` | Reports and copyright claims. Contact details are encrypted | kept without the item or person |
+| `market_collections`, `market_collection_items` | Lists of resources | owner |
+| `market_counts`, `market_words` | How often something was looked at, taken or saved on a day, and how often a word was searched for. Never by whom | item |
+| `market_orders`, `market_payouts` | Sales and payouts. Empty until a payment service is connected | kept without the item or person |
 
 "Goes with" means the row is deleted together with that parent (`ON DELETE CASCADE`). Deleting a team deletes its projects and files too, after the owner has typed the name of the team.
 
@@ -76,6 +85,7 @@ Media files are not in the database. Project content is, because it is JSON or a
 | 7 | `project_reviews` and `email_services` |
 | 8 | `print_orders` |
 | 9 | The `play` tables |
+| 10 | The `market_` tables |
 
 To change the database, add a step at the end. Never edit one that has been released. Prefer adding over renaming or removing.
 

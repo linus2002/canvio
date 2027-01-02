@@ -6,19 +6,22 @@ import { Refused, id as asId, missing, num, oneOf, text } from '../workspace/htt
 export function manage(ctx) {
   const { db, routes, events, people, staff, boss, isBoss, categories, resetShelf, changed, words, filesIn, fileCard, itemRow, version, creatorCard, collectionCard, reviewCard, personOf, unzip, vault, slice, size, limit } = ctx
   const log = (c, action, detail) => events.audit(`market ${action}`, { user: c.user.id, ip: c.ip, detail })
+  /** Nobody judges their own work. An administrator can, because there may be nobody else. */
+  const mayJudge = (c, creatorId) => creatorId !== c.user.id || isBoss(c.user)
+  const judge = (c, creatorId) => { if (!mayJudge(c, creatorId)) throw new Refused(403, 'This is about your own work, so somebody else has to decide.', 'own') }
   const WAITING = "SELECT v.*, i.creator_id, i.kind, i.live, i.plan, i.price, i.currency FROM market_versions v JOIN market_items i ON i.id = v.item_id WHERE v.state = 'waiting' AND i.hidden <> 'removed' ORDER BY v.sent_at"
   const waiting = (v) => ({ id: v.id, item: v.item_id, kind: v.kind, first: !v.live, plan: v.plan, price: v.price, currency: v.currency, creator: personOf(v.creator_id), ...words(v), alerts: JSON.parse(v.alerts) })
 
   routes.add('GET', '/market/manage', (c) => {
     staff(c)
-    const n = (sql) => db.get(sql).n, since = Math.floor(Date.now() / 86_400_000) - 30
+    const self = isBoss(c.user) ? '' : c.user.id, n = (sql, ...more) => db.get(sql, ...more).n, since = Math.floor(Date.now() / 86_400_000) - 30
     const counts = Object.fromEntries(db.all('SELECT what, SUM(n) AS n FROM market_counts WHERE day > ? GROUP BY what', since).map((r) => [r.what, r.n]))
-    return { boss: isBoss(c.user), waiting: n("SELECT COUNT(*) AS n FROM market_versions v JOIN market_items i ON i.id = v.item_id WHERE v.state = 'waiting' AND i.hidden <> 'removed'"), reports: n("SELECT COUNT(*) AS n FROM market_reports WHERE state = 'open'"), live: ctx.live().length, creators: n('SELECT COUNT(*) AS n FROM market_creators'), reviews: n('SELECT COUNT(*) AS n FROM market_reviews'), views: counts.view ?? 0, gets: counts.get ?? 0, saves: counts.save ?? 0 }
+    return { boss: isBoss(c.user), waiting: n("SELECT COUNT(*) AS n FROM market_versions v JOIN market_items i ON i.id = v.item_id WHERE v.state = 'waiting' AND i.hidden <> 'removed' AND i.creator_id <> ?", self), reports: n("SELECT COUNT(*) AS n FROM market_reports WHERE state = 'open' AND creator_id IS NOT ?", self), live: ctx.live().length, creators: n('SELECT COUNT(*) AS n FROM market_creators'), reviews: n('SELECT COUNT(*) AS n FROM market_reviews'), views: counts.view ?? 0, gets: counts.get ?? 0, saves: counts.save ?? 0 }
   })
 
   /* What people sent in */
 
-  routes.add('GET', '/market/manage/queue', (c) => { staff(c); return slice(db.all(WAITING).map(waiting), size(c, 30)) })
+  routes.add('GET', '/market/manage/queue', (c) => { staff(c); return slice(db.all(WAITING).filter((v) => mayJudge(c, v.creator_id)).map(waiting), size(c, 30)) })
   const versionRow = (c) => { const v = db.get('SELECT v.*, i.creator_id, i.kind, i.live, i.plan, i.price, i.currency FROM market_versions v JOIN market_items i ON i.id = v.item_id WHERE v.id = ?', asId(c.params.id, 'Version')); if (!v) throw missing('This version'); return v }
   routes.add('GET', '/market/manage/versions/:id', (c) => { staff(c); const v = versionRow(c); return { ...waiting(v), files: filesIn(v.files).map(fileCard), maker: creatorCard(v.creator_id), old: v.live ? words(version(v.item_id, v.live)) : null, past: db.all('SELECT n, state, reason, decided_at AS at FROM market_versions WHERE item_id = ? AND n < ? ORDER BY n DESC', v.item_id, v.n) } })
   /** The whole project, so a reviewer can open it as a copy of their own before deciding. */
@@ -26,6 +29,7 @@ export function manage(ctx) {
   routes.add('POST', '/market/manage/versions/:id/decide', async (c) => {
     staff(c)
     const b = await c.json(), v = versionRow(c), to = oneOf(b.to, ['live', 'changes', 'rejected'], 'Decision'), reason = text(b.reason ?? '', 'Reason', { min: to === 'live' ? 0 : 5, max: 1000, multiline: true }), now = Date.now()
+    judge(c, v.creator_id)
     if (v.state !== 'waiting') throw new Refused(409, 'Somebody decided on this already, or it was taken back.', 'decided')
     // What was sent can only go up when it is still complete.
     if (to === 'live') { const w = ctx.wants(itemRow(v.item_id), v); if (w.length) throw new Refused(409, w[0].why) }
@@ -45,7 +49,7 @@ export function manage(ctx) {
   routes.add('GET', '/market/manage/items', (c) => {
     staff(c)
     const q = text(c.query.get('q') ?? '', 'Search', { max: 80 }), state = c.query.get('state') ?? ''
-    let all = db.all(`${ctx.FULL} ORDER BY i.updated_at DESC`).map((r) => ({ ...ctx.card(r), hidden: r.hidden, hiddenWhy: r.hidden_why }))
+    let all = db.all(`${ctx.FULL} ORDER BY i.updated_at DESC`).filter((r) => mayJudge(c, r.creator_id)).map((r) => ({ ...ctx.card(r), hidden: r.hidden, hiddenWhy: r.hidden_why }))
     if (state) all = all.filter((i) => (state === 'live' ? !i.hidden : state === 'featured' ? i.featured || i.pick : i.hidden === state))
     if (q) all = rank(q, all).items
     return slice(all, size(c, 40))
@@ -53,6 +57,7 @@ export function manage(ctx) {
   routes.add('PATCH', '/market/manage/items/:id', async (c) => {
     staff(c)
     const i = itemRow(c.params.id), b = await c.json(), next = { updated_at: i.updated_at }, title = version(i.id, i.live)?.title ?? ''
+    judge(c, i.creator_id)
     if ('featured' in b || 'pick' in b) { boss(c); if ('featured' in b) next.featured = b.featured ? 1 : 0; if ('pick' in b) next.pick = b.pick ? 1 : 0 }
     if ('hidden' in b) {
       const to = oneOf(b.hidden, ['', 'removed'], 'State'), why = text(b.reason ?? '', 'Reason', { min: to ? 5 : 0, max: 1000, multiline: true })
@@ -67,7 +72,7 @@ export function manage(ctx) {
   /* Reports and complaints */
 
   const reportCard = (r, full) => ({ id: r.id, about: r.about, target: r.target, item: r.item_id, title: r.title, creator: r.creator_id ? personOf(r.creator_id) : null, by: r.by_user ? people.publicUser(r.by_user) : null, reason: r.reason, text: r.body, original: r.original, held: !!r.held, answer: r.answer, answerAt: r.answer_at, state: r.state, decision: r.decision, decidedBy: r.decided_by ? people.publicUser(r.decided_by)?.name : null, decidedAt: r.decided_at, at: r.at, contact: full && r.contact ? vault.open(r.contact, r.id) : null, upheld: r.creator_id ? db.get("SELECT COUNT(*) AS n FROM market_reports WHERE creator_id = ? AND state = 'upheld'", r.creator_id).n : 0 })
-  routes.add('GET', '/market/manage/reports', (c) => { staff(c); const done = c.query.get('state') === 'done'; return slice(db.all(`SELECT * FROM market_reports WHERE state ${done ? "<> 'open'" : "= 'open'"} ORDER BY at ${done ? 'DESC' : ''}`).map((r) => reportCard(r, true)), size(c, 30)) })
+  routes.add('GET', '/market/manage/reports', (c) => { staff(c); const done = c.query.get('state') === 'done'; return slice(db.all(`SELECT * FROM market_reports WHERE state ${done ? "<> 'open'" : "= 'open'"} ORDER BY at ${done ? 'DESC' : ''}`).filter((r) => mayJudge(c, r.creator_id)).map((r) => reportCard(r, true)), size(c, 30)) })
   const release = (r) => {
     // Another open complaint can still hold it.
     if (r.about !== 'item' || !r.item_id || db.get("SELECT 1 FROM market_reports WHERE item_id = ? AND about = 'item' AND held = 1 AND state = 'open' AND id <> ?", r.item_id, r.id)) return
@@ -77,6 +82,7 @@ export function manage(ctx) {
     staff(c)
     const r = db.get('SELECT * FROM market_reports WHERE id = ?', asId(c.params.id, 'Report')), b = await c.json(), to = oneOf(b.to, ['held', 'upheld', 'dismissed'], 'Decision')
     if (!r) throw missing('This report')
+    judge(c, r.creator_id)
     if (r.state !== 'open') throw new Refused(409, 'This was decided already.', 'decided')
     if (to === 'held' && r.about !== 'item') throw new Refused(400, 'Only a resource can be taken down while you look.')
     if (to === 'upheld' && r.about === 'creator') boss(c)
@@ -98,11 +104,12 @@ export function manage(ctx) {
 
   /* Reviews */
 
-  routes.add('GET', '/market/manage/reviews', (c) => { staff(c); return slice(db.all('SELECT r.*, v.title FROM market_reviews r JOIN market_items i ON i.id = r.item_id JOIN market_versions v ON v.item_id = i.id AND v.n = i.live ORDER BY r.created_at DESC LIMIT 2000').map((r) => ({ ...reviewCard(r, c.user.id), item: r.item_id, title: r.title })), size(c, 30)) })
+  routes.add('GET', '/market/manage/reviews', (c) => { staff(c); return slice(db.all('SELECT r.*, v.title, i.creator_id FROM market_reviews r JOIN market_items i ON i.id = r.item_id JOIN market_versions v ON v.item_id = i.id AND v.n = i.live ORDER BY r.created_at DESC LIMIT 2000').filter((r) => mayJudge(c, r.creator_id)).map((r) => ({ ...reviewCard(r, c.user.id), item: r.item_id, title: r.title })), size(c, 30)) })
   routes.add('PATCH', '/market/manage/reviews/:id', async (c) => {
     staff(c)
     const r = db.get('SELECT * FROM market_reviews WHERE id = ?', asId(c.params.id, 'Review')), b = await c.json()
     if (!r) throw missing('This review')
+    judge(c, itemRow(r.item_id).creator_id)
     const why = text(b.reason ?? '', 'Reason', { min: b.hidden ? 5 : 0, max: 500 })
     db.update('market_reviews', r.id, { hidden: b.hidden ? 1 : 0, hidden_why: why }); changed()
     log(c, b.hidden ? 'review hidden' : 'review shown', { review: r.id, reason: why })

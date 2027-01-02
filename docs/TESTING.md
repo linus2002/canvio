@@ -31,8 +31,9 @@ The journey runs in `chrome`, `edge`, `firefox` and `webkit`. The last two need 
 | `print*.test.ts` | Sizes, units, colours, the PDF writer, the check, templates, and orders at a stand-in for a print company |
 | `interactive.test.ts`, `play*.test.ts` | Actions, questions and points, templates, what a published page may hold, answers, privacy, counts and rights |
 | `recording.test.ts`, `ripple.test.ts`, `video-ends.test.ts`, `publish-video.test.ts`, `film-server.test.ts` | Layouts, pieces, cutting, intros, subtitles and sizes, and videos on a page of their own |
-| `tests/e2e/specs` | 54 files that use the app like a person. They export real files and check what is in them |
-| `tests/e2e/journey.mjs` | The built app on the real server: register, create, edit, upload, refresh, reopen, export, team, invite, edit together, comment, publish a form and get an answer, record a made-up camera, publish it and watch it, AI, sign out |
+| `market*.test.ts` | What a shared copy may hold, approval, versions, access, licences, search, reviews, claims, reviewers, 5,000 resources, and orders and payouts at a stand-in for a payment service |
+| `tests/e2e/specs` | 56 files that use the app like a person. They export real files and check what is in them |
+| `tests/e2e/journey.mjs` | The built app on the real server: register, create, edit, upload, refresh, reopen, export, team, invite, edit together, comment, publish a form and get an answer, record a made-up camera, publish it and watch it, share the design in the marketplace and use it from another account, AI, sign out |
 
 The Sanity, AI, sign-in, picture, social and email services are stand-ins that run on your computer. No test uses the internet.
 
@@ -67,6 +68,7 @@ Checked by `exports`, `fidelity`, `animation`, `document`, `email`, `infographic
 - Print files on a real press, in Adobe Acrobat, or in a PDF/X validator, and any real print company
 - Recording a real screen, camera and microphone. A real browser tab is recorded, next to a made-up camera and microphone, because a test must not film anybody
 - Published pages on a public address, inside another website, or with many visitors at once
+- A real payment service, and a marketplace with many visitors at once
 - Real services for AI, email, Google sign-in, Sanity and monitoring
 - Single React components on their own. They are tested through the app.
 - An outside security review

@@ -21,11 +21,11 @@ function Tabs() {
   const tabs: [string, string, LucideIcon][] = [['/market', 'Discover', Compass], ['/market/yours', 'Saved and yours', Heart], ['/market/studio', 'Creator studio', Wand2], ...(place?.staff ? [['/market/manage', 'Review', ShieldCheck] as [string, string, LucideIcon]] : [])]
   return (
     <div className="mb-6 flex flex-wrap items-end gap-x-3 border-b border-line">
-      <nav aria-label="Marketplace" className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{tabs.map(([to, label, Icon]) => {
+      <nav aria-label="Marketplace" className="order-last flex min-w-0 basis-full overflow-x-auto sm:order-none sm:flex-1 sm:basis-0 sm:gap-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{tabs.map(([to, label, Icon]) => {
         const here = to === '/market' ? !/^\/market\/(yours|studio|manage|publish)/.test(pathname) : pathname.startsWith(to)
-        return <NavLink key={to} to={to} aria-current={here ? 'page' : undefined} className={cx('flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-[13px]', here ? 'border-brand font-medium text-brand-deep' : 'border-transparent text-soft hover:text-ink')}><Icon size={15} />{label}</NavLink>
+        return <NavLink key={to} to={to} aria-current={here ? 'page' : undefined} className={cx('flex shrink-0 items-center gap-2 border-b-2 px-2 py-2.5 text-[13px] sm:px-3', here ? 'border-brand font-medium text-brand-deep' : 'border-transparent text-soft hover:text-ink')}><Icon size={15} className="hidden sm:block" />{label}</NavLink>
       })}</nav>
-      {!pathname.startsWith('/market/publish') && <Link to="/market/publish" className="brand-action mb-2 inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-white"><PackagePlus size={15} />Publish</Link>}
+      {!pathname.startsWith('/market/publish') && <Link to="/market/publish" className="brand-action mb-2 ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-white"><PackagePlus size={15} />Publish</Link>}
     </div>
   )
 }

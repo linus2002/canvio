@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.0: Marketplace
+
+### Added
+- Marketplace (`/market`): featured, trending, popular, new and recommended resources, 21 categories, collections, and a search with suggestions, filters and sorting that forgives typing mistakes.
+- Share any project as a template that others can edit, or pictures, sounds, videos, fonts and other files. Others get a copy, and your project stays private.
+- A reviewer looks at everything before others can see it, and can approve it, ask for changes or turn it down with a reason. New versions go the same way.
+- Creator pages and a creator studio with resources, numbers, reviews, followers, collections and earnings. Follow creators and hear of their new resources.
+- Six licences, shown before you get something and kept as they were on that day, and a list of work by others with its own licence.
+- Reviews by people who got the resource, with answers from its maker.
+- Reports and copyright claims, with the maker's answer and a decision that is written down.
+- A review desk for reviewers and administrators: waiting resources, reports, creators, collections, categories, reviewers and activity.
+- Prices, offers, orders, earnings and payouts are ready for a payment service. None is connected, so nothing can be bought yet.
+
 ## 0.15.0: Recordings
 
 ### Added

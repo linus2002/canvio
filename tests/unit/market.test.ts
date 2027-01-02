@@ -51,7 +51,7 @@ describe('offering something', () => {
     ok(await b.post(`/market/manage/versions/${v.id}/decide`, { to: 'changes', reason: 'The second page is empty.' })); expect((await b.post(`/market/manage/versions/${v.id}/decide`, { to: 'live' })).status).toBe(409)
     expect(ok(await maker.get(`/market/me/items/${id}`))).toMatchObject({ state: 'changes', reason: 'The second page is empty.' }); expect(ok(await maker.get('/notifications')).items[0]).toMatchObject({ type: 'market-changes' })
     ok(await maker.patch(`/market/items/${id}/draft`, { title: 'Now complete' })); ok(await send(maker, id)); await approve(b, id)
-    expect(ok(await guest.get(`/market/items/${id}`)).name).toBe('Now complete'); expect((await guest.get(pics[0].url)).status).toBe(200)
+    expect(ok(await guest.get(`/market/items/${id}`)).name).toBe('Now complete'); expect(ok(await guest.get(`/market/items/${id}`)).type).toMatch(/^[A-Z]/); expect((await guest.get(pics[0].url)).status).toBe(200)
   })
   it('keeps the approved version up while the next one is worked on', async () => {
     const { b, maker, id } = await shelf(at, { title: 'First edition' }), guest = new Person(at)

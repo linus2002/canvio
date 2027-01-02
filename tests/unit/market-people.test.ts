@@ -63,6 +63,17 @@ describe('looking after it', () => {
     ok(await b.patch(`/market/manage/creators/${maker.me.id}`, { verified: true })); ok(await b.patch(`/market/manage/items/${id}`, { featured: true, pick: true })); const h = ok(await new Person(at).get('/market/home')); expect(h.featured.map((i: Any) => i.id)).toContain(id); expect(h.picks.find((i: Any) => i.id === id).creator.verified).toBe(true)
     expect(ok(await b.get('/market/manage/log')).items.map((l: Any) => l.action)).toEqual(expect.arrayContaining(['reviewer added', 'resource approved', 'creator changed', 'resource featured'])); ok(await b.del(`/market/manage/staff/${r.me.id}`)); expect((await r.get('/market/manage/queue')).status).toBe(403)
   })
+  it('keeps reviewers away from what is about their own work', async () => {
+    const { b, maker, id } = await shelf(at), buyer = await Person.join(at, 'Buyer'); ok(await b.put('/market/manage/staff', { who: maker.me.username }))
+    const next = await offer(maker, { title: 'My own work' }); ok(await send(maker, next)); const v = ok(await b.get('/market/manage/queue')).items.find((x: Any) => x.item === next)
+    expect(ok(await maker.get('/market/manage/queue')).items.some((x: Any) => x.item === next)).toBe(false); expect((await maker.post(`/market/manage/versions/${v.id}/decide`, { to: 'live' })).body.code).toBe('own'); expect((await buyer.get(`/market/items/${next}`)).status).toBe(404)
+    const { id: rid } = ok(await new Person(at).post('/market/reports', { about: 'item', id, reason: 'copyright', text: 'These are my drawings from last year.', original: 'https://rights.example/work', name: 'Ada Example', email: 'ada@rights.example', honest: true, owner: true })); expect(JSON.stringify(ok(await maker.get('/market/manage/reports')))).not.toContain(rid); expect((await maker.post(`/market/manage/reports/${rid}`, { to: 'dismissed', text: 'Nothing to see here' })).status).toBe(403); expect(ok(await b.get('/market/manage/reports')).items.some((x: Any) => x.id === rid)).toBe(true)
+    ok(await buyer.post(`/market/items/${id}/get`, { licence: 'commercial' })); ok(await buyer.put(`/market/items/${id}/review`, { stars: 1, body: 'Not what it says' })); const bad = ok(await b.get('/market/manage/reviews')).items.find((x: Any) => x.item === id)
+    expect(JSON.stringify(ok(await maker.get('/market/manage/reviews')))).not.toContain(bad.id); expect((await maker.patch(`/market/manage/reviews/${bad.id}`, { hidden: true, reason: 'I do not like it' })).status).toBe(403)
+    ok(await b.patch(`/market/manage/items/${id}`, { hidden: 'removed', reason: 'It broke the rules' })); expect((await maker.patch(`/market/manage/items/${id}`, { hidden: '' })).status).toBe(403); expect((await buyer.get(`/market/items/${id}`)).status).toBe(404)
+    // With one administrator and nobody else, somebody still has to be able to start.
+    const own = await offer(b, { title: 'From the administrator' }); ok(await send(b, own)); await approve(b, own); ok(await buyer.get(`/market/items/${own}`))
+  })
   it('closes a maker with everything they offer', async () => {
     const { b, maker, id } = await shelf(at); ok(await b.patch(`/market/manage/creators/${maker.me.id}`, { blocked: true })); expect((await new Person(at).get(`/market/items/${id}`)).status).toBe(404); expect((await new Person(at).get(`/market/creators/${maker.me.username}`)).status).toBe(404); expect((await maker.post('/market/items', { kind: 'template', category: 'templates' })).status).toBe(403)
   })
@@ -98,5 +109,23 @@ describe('files', () => {
   it('are kept while a version uses them and cleared when none does', async () => {
     const { maker, id } = await shelf(at), stray = ok(await maker.ask('PUT', `/market/items/${id}/files/stray-file`, png(), about({ name: 'x.png', mime: 'image/png' }))); at.work.db.run('UPDATE market_files SET at = 1 WHERE item_id = ?', id); await at.work.tidy(); expect(at.work.db.get('SELECT 1 FROM market_files WHERE id = ?', stray.id)).toBeUndefined()
     const left = at.work.db.all('SELECT hash FROM market_files WHERE item_id = ?', id) as Any[]; expect(left).toHaveLength(2); for (const f of left) expect(at.work.usedFiles().has(f.hash)).toBe(true); ok(await maker.del(`/market/items/${id}`)); for (const f of left) expect(at.work.usedFiles().has(f.hash)).toBe(false)
+  })
+})
+
+describe('many resources', () => {
+  it('stay quick to open and to search, page by page', async () => {
+    const big = await run({ options: { perMinute: 1e6, signUpsPerHour: 1e6 } })
+    try {
+      const { b, id } = await shelf(big), db = big.work.db, copy = (table: string, row: Any) => { const k = Object.keys(row); db.run(`INSERT INTO ${table} (${k.join()}) VALUES (${k.map(() => '?').join()})`, ...Object.values(row) as Any[]) }
+      const item = db.get('SELECT * FROM market_items WHERE id = ?', id) as Any, version = db.get('SELECT * FROM market_versions WHERE item_id = ?', id) as Any
+      db.run('BEGIN'); for (let i = 0; i < 5000; i++) { const key = `bulk${String(i).padStart(12, '0')}`; copy('market_items', { ...item, id: key }); copy('market_versions', { ...version, id: `v${key}`, item_id: key, title: `Lantern ${i}`, tags: 'light' }) } db.run('COMMIT')
+      // Any change makes the server read the shelves again.
+      const other = await Person.join(big, 'Other'), last = await offer(other, { title: 'One more' }); ok(await send(other, last)); await approve(b, last)
+      const g = new Person(big), time = async (path: string): Promise<[Any, number]> => { const t = performance.now(), r = ok(await g.get(path)); return [r, performance.now() - t] }
+      const [front, first] = await time('/market/home'), [, second] = await time('/market/home'), [found, search] = await time('/market/search?q=lantern&page=3'), [, typo] = await time('/market/suggest?q=lantrn')
+      console.log(`5,000 resources: front ${first.toFixed(0)} ms, again ${second.toFixed(0)} ms, search ${search.toFixed(0)} ms, suggestions ${typo.toFixed(0)} ms`)
+      expect(front.total).toBe(5002); expect(front.recent.length).toBeLessThanOrEqual(12); expect(found).toMatchObject({ total: 5000, page: 3 }); expect(found.items).toHaveLength(24)
+      expect(first).toBeLessThan(3000); for (const t of [second, search, typo]) expect(t).toBeLessThan(1500)
+    } finally { await big.stop() }
   })
 })

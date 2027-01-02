@@ -20,6 +20,8 @@ Every project can also be saved as a `.canvio` file that includes its media and 
 
 **Social media** (`/social`) plans posts and sends them to Facebook, Instagram, TikTok, LinkedIn, Pinterest, YouTube and X, with a calendar, campaigns, approval and numbers. It needs an account, and your own developer app at each platform, see [SOCIAL.md](docs/SOCIAL.md).
 
+**Marketplace** (`/market`): share templates and files with the other people on your server, and use theirs. A reviewer looks at everything first. It starts empty, and no payment service is connected. See [MARKETPLACE.md](docs/MARKETPLACE.md).
+
 All studios share one media library (`/library`), and one set of brand kits (`/brand`). **Open media library** in the side panel of a studio opens it over your work.
 
 ## Run it
@@ -64,6 +66,7 @@ On phones and tablets you can open, view, comment and make simple edits. Use a c
 | [RECORDING.md](docs/RECORDING.md) | Recording the screen, camera and voice, browsers, privacy and limits |
 | [INTERACTIVE.md](docs/INTERACTIVE.md) | Actions, questions, publishing, answers, privacy and limits |
 | [SOCIAL.md](docs/SOCIAL.md) | Connecting social platforms, what works where, how posts are sent |
+| [MARKETPLACE.md](docs/MARKETPLACE.md) | Publishing, reviewing, licences, copyright claims, and what selling still needs |
 | [STORAGE.md](docs/STORAGE.md) | Where files are kept, uploads, clean-up |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Installing, updating, going back, watching |
 | [TESTING.md](docs/TESTING.md) | Tests and what they do not cover |
@@ -181,6 +184,7 @@ src/features/sheets/         Sheets: engine, grid, charts, files, templates
 src/features/email/          Email Studio: blocks, templates, checks, downloads
 src/features/print/          Print: products, colours, check, previews, PDF
 src/features/interactive/    Interactive: actions, questions, templates, preview, publishing, results
+src/features/market/         Marketplace: finding, using, publishing, creator studio, reviewing
 src/features/transfer/       sending elements and pages to another project
 src/features/discover/       Elements library: search, suggestions, sources, saved lists, credits
 src/features/library-admin/  looking after the shared collection

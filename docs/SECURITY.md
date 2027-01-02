@@ -89,6 +89,19 @@ Protection is about who may change cells, not who may see them. Everyone who can
 | Camera, microphone, screen | Allowed for CANVIO itself, closed for published pages. Opened only after a button is pressed, and let go at the end | `production.test.ts`, `recording`, `recording-safe` |
 | Other sites | Showing the page inside another site is off until the maker allows it | `play-server.test.ts`, `publish` |
 
+## Marketplace
+
+| Protection | How | Checked by |
+| --- | --- | --- |
+| Private projects | What is offered is a copy, built again field by field. Others never get the id of the project, and it stays closed to them | `market.test.ts`, `market` |
+| Nothing before approval | Resource, pictures and files answer 404 to everybody but the maker and the reviewers | `market.test.ts` |
+| Files | The kind has to fit the category and the content. Drawings with code or links are refused. No virus scanner | `market.test.ts` |
+| Getting files | Needs an account that got the resource. Prices are checked on the server | `market.test.ts`, `market-desk` |
+| Who may decide | Checked for every action. Reviewers cannot see or decide what is about their own work | `market-people.test.ts`, `market-desk` |
+| Reviews | One for each person who got it, none by the maker | `market-people.test.ts` |
+| Claims | Contact details are encrypted, not shown to the maker, and deleted a year after the decision | `market-people.test.ts` |
+| Money | Only a signed message from a payment service makes an order paid, and only with the right amount. None is connected | `market-people.test.ts`, with a stand-in |
+
 ## Attacks
 
 | Risk | Protection |

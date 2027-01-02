@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -162,6 +162,17 @@ const steps = {
     if (!v[0] || v[1] < 0.5 || v[2] < 3.5 || v[3]) throw new Error(`the video does not play: ${v}`)
     console.log(`      ${name}: recorded, published and played, ${v[2].toFixed(1)} s`)
     await guest.context().close(); await ana.goto(url)
+  },
+  // Ben looks after the marketplace, so nothing of Ana's can be seen before he approves it.
+  'share it in the marketplace and use it': async () => {
+    execFileSync(process.execPath, ['--no-warnings', 'server/index.mjs', 'admin', 'ben_ong'], { cwd: root, env: { ...process.env, CANVIO_ENV: 'test', CANVIO_DATA_DIR: data, CANVIO_PUBLIC_URL: '' } })
+    await ana.getByRole('navigation', { name: 'Tools' }).waitFor(); await ana.goto(`${BASE}/market/publish?project=${url.split('/').pop()}`); await ana.getByRole('button', { name: 'Continue' }).click()
+    await ana.getByLabel('Name', { exact: true }).fill('Spring poster', { timeout: 40000 }); await ana.getByLabel(/^Description/).fill('A poster for a spring sale. Change the words and the star.'); await ana.getByLabel(/^Tags/).fill('spring, sale'); await ana.getByLabel('Licence', { exact: true }).selectOption('commercial')
+    await ana.getByRole('checkbox', { name: /I made this/ }).check(); await ana.getByRole('button', { name: 'Send for review' }).click(); await ana.getByText('Waiting for review').first().waitFor()
+    await ben.getByRole('navigation', { name: 'Tools' }).waitFor(); await ben.goto(`${BASE}/market/manage`); await ben.getByRole('listitem').filter({ hasText: 'Spring poster' }).getByRole('button', { name: 'Review' }).click(); const d = ben.getByRole('dialog', { name: 'Spring poster' }); await d.getByRole('button', { name: 'Approve', exact: true }).click(); await d.waitFor({ state: 'detached' })
+    await ben.goto(`${BASE}/market`); await ben.getByRole('link', { name: /Spring poster/ }).first().click(); await ben.getByRole('button', { name: 'Use this template' }).click(); await ben.waitForURL(/\/design\//, { timeout: 60000 }); if (ben.url().split('?')[0] === url) throw new Error('this is the project of Ana, not a copy')
+    await openLayers(ben); await until(async () => (await layers(ben).count()) === 4, 'everything is in the copy')
+    await ana.goto(url)
   },
   'use AI': async () => {
     await tool(ana, 'Apps'); await ana.getByRole('button', { name: /^AI assistant/ }).click(); await ana.getByLabel('What do you need?').fill('A headline'); await ana.getByRole('button', { name: 'Write text' }).click()
