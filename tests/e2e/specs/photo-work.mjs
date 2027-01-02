@@ -58,6 +58,15 @@ export default async function ({ page }, step) {
     await side.getByRole('button', { name: 'Use in another project' }).click(); await page.getByRole('button', { name: 'Presentation', exact: true }).click(); await page.getByRole('button', { name: 'Open', exact: true }).click(); await until(async () => (await looks().catch(() => [])).includes('mono'), 'the photo with its edit, still adjustable')
   })
 
+  await step('an edited photo keeps its look as the page background', async () => {
+    await start('ball4.png', 720)
+    await page.evaluate(() => { const e = window.__editor; e.setAdjust({ ...e.canvas.getObjects()[0].adjust }, 'mono'); e.setMask('circle') })
+    const before = await assets(), look = () => page.evaluate(async () => { const s = (await window.__mod('/src/stores/editor.ts')).useEditor.getState(), b = s.pages[0].background, { getAsset } = await window.__mod('/src/services/assets.ts'), pic = b.type === 'image' && await createImageBitmap((await getAsset(b.assetId)).blob); if (!pic) return null; const g = new OffscreenCanvas(pic.width, pic.height).getContext('2d'); g.drawImage(pic, 0, 0); return [[pic.width / 2, pic.height / 2], [4, 4]].map(([x, y]) => [...g.getImageData(x, y, 1, 1).data]) })
+    await page.evaluate(() => window.__editor.useAsBackground())
+    const px = await look(); check(px && px.every((c) => c[3] === 255 && Math.abs(c[0] - c[2]) < 3), `grey and whole, also in the corners: ${JSON.stringify(px)}`)
+    equal([(await objects(page)).length, (await assets()).length], [0, before.length + 1], 'the photo is the background, as a picture of its own')
+    await page.getByRole('button', { name: 'Undo', exact: true }).first().click(); await until(async () => (await objects(page)).length === 1, 'one undo brings the photo back')
+  })
   await step('a photo template puts its edit on your photo', async () => {
     await page.goto(`${BASE}/photos`); const list = page.getByRole('heading', { name: 'Start from a template' }).locator('..'); await list.getByRole('button', { name: /^Movie still/ }).first().waitFor()
     const made = await page.evaluate(async () => { const { template } = await window.__mod('/src/features/templates/index.ts'), { createDesign } = await window.__mod('/src/stores/library.ts'); const d = await createDesign({ title: 'Still', categoryId: 'photo', width: 1600, height: 1200, pages: template('photo-cinema').build() }); return d.id })

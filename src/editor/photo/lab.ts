@@ -55,6 +55,11 @@ class Shade {
 /** The size of the masks that go with a photo. */
 const fine = (c: HTMLCanvasElement): { w: number; h: number } => { const k = Math.min(1, FINE / Math.max(c.width, c.height)); return { w: Math.max(1, Math.round(c.width * k)), h: Math.max(1, Math.round(c.height * k)) } }
 
+/** Whether the subject runs over a side that gets more room. */
+function crosses(m: Mask, r: Room): boolean {
+  const along = (n: number, at: (i: number) => number) => { let hit = 0; for (let i = 0; i < n; i++) if (m.d[at(i)] > 128) hit++; return hit / n > 0.06 }
+  return (r.top > 0 && along(m.w, (i) => i)) || (r.bottom > 0 && along(m.w, (i) => (m.h - 1) * m.w + i)) || (r.left > 0 && along(m.h, (i) => i * m.w)) || (r.right > 0 && along(m.h, (i) => i * m.w + m.w - 1))
+}
 export class Lab {
   w = 1
   h = 1
@@ -266,10 +271,18 @@ export class Lab {
     // What was cut away stays away, so the new room around a cut-out is empty as well.
     const set = (inside: Mask, outside: number): Mask => { const out = blank(m.w, m.h, outside), ox = Math.round(x * k), oy = Math.round(y * k); for (let j = 0; j < inside.h; j++) { const to = j + oy; if (to < 0 || to >= m.h) continue; for (let i = 0; i < inside.w; i++) { const at = i + ox; if (at < m.w) out.d[to * m.w + at] = inside.d[j * inside.w + i] } } return out }
     const iw = Math.max(1, Math.round(w * k)), ih = Math.max(1, Math.round(h * k)), cut = !!this.keep
+    // The subject is not copied into the new room, or there would be two of it. One that runs over the edge has to go on there.
+    let subject: Mask | undefined
+    if (fill === 'photo' && !cut) {
+      try { const found = await this.task('Continuing the photo', (signal) => run({ do: 'subject', img: this.copy() }, { signal })); if (!found || this.closed) return; if (!crosses(found, room)) subject = set(resized(found, iw, ih), 0) } catch { /* Without the model it is filled all the same. */ }
+    }
     this.reframe('Add room', c, this.keep && set(resized(this.keep, iw, ih), 0), { k: this.lie.k * s, x: this.lie.x * s + x, y: this.lie.y * s + y })
     if (fill !== 'photo' || cut) return
     const before = this.at
-    await this.mend(set(blank(iw, ih), 255), 'fill', 'Continuing the photo')
+    // Two pixels of the photo are drawn again as well, so no line shows where it ended.
+    const inside = blank(iw, ih), T = 2
+    for (let j = 0; j < ih; j++) for (let i = 0; i < iw; i++) if ((room.top && j < T) || (room.bottom && j >= ih - T) || (room.left && i < T) || (room.right && i >= iw - T)) inside.d[j * iw + i] = 255
+    await this.mend(set(inside, 255), 'fill', 'Continuing the photo', { along: true, keepOut: subject })
     if (this.closed) return
     // Filled and added are one step. When the filling was stopped, the empty room goes too.
     if (this.at > before) { this.steps.pop(); this.at--; this.tell() } else { this.go(before - 1); this.steps.length = this.at; this.tell() }
@@ -307,7 +320,7 @@ export class Lab {
     if (m) { if (on === 'keep') this.setKeep(m, names[how]); else this.setSel(m, names[how]) }
   }
   /** Fills a place from the rest of the photo, or takes a spot away. */
-  async mend(hole: Mask, how: 'heal' | 'fill', name: string): Promise<void> {
+  async mend(hole: Mask, how: 'heal' | 'fill', name: string, more: { along?: boolean; keepOut?: Mask } = {}): Promise<void> {
     const b = bounds(hole, 3)
     if (!b) return
     const q = this.w / this.mw, r = this.h / this.mh, big = Math.max(b.w * q, b.h * r), far = how === 'heal' ? big * 4 + 24 : Math.max(64, big * 1.3)
@@ -316,7 +329,7 @@ export class Lab {
     const s = Math.min(1, Math.sqrt((how === 'heal' ? 3e6 : 9e5) / (a.w * a.h))), [c, g] = sheet(a.w * s, a.h * s)
     g.imageSmoothingQuality = 'high'; g.drawImage(this.work, a.x, a.y, a.w, a.h, 0, 0, c.width, c.height)
     const img = g.getImageData(0, 0, c.width, c.height), mask = this.part(hole, a, c.width, c.height)
-    const patch = await this.task(name, (signal, step) => run({ do: how, img: { width: img.width, height: img.height, data: img.data }, mask }, { signal, onProgress: step }))
+    const patch = await this.task(name, (signal, step) => run({ do: how, img: { width: img.width, height: img.height, data: img.data }, mask, along: more.along, keepOut: more.keepOut && this.part(more.keepOut, a, c.width, c.height) }, { signal, onProgress: step }))
     if (!patch || this.closed) return
     g.putImageData(new ImageData(new Uint8ClampedArray(patch.data), patch.area.w, patch.area.h), patch.area.x, patch.area.y)
     const was = this.read(a), full = s === 1 ? g.getImageData(0, 0, c.width, c.height) : (() => { const [, big] = sheet(a.w, a.h); big.imageSmoothingQuality = 'high'; big.drawImage(c, 0, 0, a.w, a.h); return big.getImageData(0, 0, a.w, a.h) })()

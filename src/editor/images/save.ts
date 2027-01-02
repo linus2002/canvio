@@ -18,9 +18,9 @@ function clear(c: HTMLCanvasElement): boolean {
   return false
 }
 
-/** The selected photo as it looks now, as a picture of its own in the library. The one it was made from stays. */
-export async function savePhoto(): Promise<Asset | null> {
-  const p = editor().photoAlone()
+/** The selected photo as it looks now, as a picture of its own in the library. The one it was made from stays. `square` leaves out its shape and round corners. */
+export async function savePhoto(square = false): Promise<Asset | null> {
+  const p = editor().photoAlone(square)
   if (!p) return null
   const w = Math.max(1, Math.round(p.width)), h = Math.max(1, Math.round(p.height))
   const c = await renderPage({ ...blankPage(), objects: p.objects }, w, h, Math.min(1, MOST / Math.max(w, h)), true)

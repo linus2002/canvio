@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.17.0: Photo Studio
+
+### Added
+- Photo Studio (`/photos`): start from an upload, the library or the photos of a design, with recent and starred projects, folders and 12 photo templates.
+- 61 filters in 14 groups, shown on your own photo, with a strength. New sliders for vibrance, gamma, fade, hue and clarity, and 21 effects, from motion blur to light leaks.
+- Straighten, perspective, typed crops, 16 blend modes, and clipping a layer to the one below.
+- A photo workspace: background removal by a model on your own computer, new backgrounds, selections, healing, removing things, clone stamp, and brushes for red eyes, skin, teeth, eyes and wrinkles.
+- Room around a photo, filled from the photo itself. Fewer or more pixels, and enlarging 2 or 4 times with a model on your own computer.
+- Every earlier version of a retouched photo, back to the original. Work that was interrupted is offered again.
+- WebP downloads, a resolution in dpi, and a title, author and copyright line in PNG, JPG and WebP.
+- Save an edited photo to the library, or use it in another project.
+
+### Changed
+- Dropdowns have one arrow everywhere, at the same distance from the edge.
+- Rows that run off the side have arrows instead of a scrollbar.
+- Pictures you download no longer carry what the camera wrote, such as the place.
+
+### Fixed
+- Escape in a number field put the typed value in. Now it leaves the old one.
+- Using an edited photo as the page background took the photo without its edits.
+
 ## 0.16.0: Marketplace
 
 ### Added

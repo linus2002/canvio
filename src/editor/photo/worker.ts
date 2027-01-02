@@ -9,7 +9,7 @@ export type Job =
   | { do: 'colour'; img: Pic; x: number; y: number; tolerance: number; joined: boolean }
   | { do: 'edge'; mask: Mask; how: 'feather' | 'grow' | 'smooth'; px: number }
   | { do: 'refine'; img: Pic; mask: Mask; px: number }
-  | { do: 'heal' | 'fill'; img: Pic; mask: Mask }
+  | { do: 'heal' | 'fill'; img: Pic; mask: Mask; /** For room around a photo. */ along?: boolean; keepOut?: Mask }
   | { do: 'backdrop'; img: Pic; mask: Mask; amount: number }
   | { do: 'enlarge'; img: Pic; times: 2 | 4 }
 export type Made<J extends Job> = J['do'] extends 'heal' | 'fill' ? Patch | null : J['do'] extends 'backdrop' | 'enlarge' ? Pic : Mask
@@ -21,7 +21,7 @@ async function work(j: Job, step: (share: number) => void): Promise<Mask | Pic |
     case 'edge': return j.how === 'feather' ? feather(j.mask, j.px) : j.how === 'grow' ? grow(j.mask, j.px) : smoothEdge(j.mask, j.px)
     case 'refine': return refine(j.img, j.mask, j.px)
     case 'heal': return heal(j.img, j.mask)
-    case 'fill': return fill(j.img, j.mask, step)
+    case 'fill': return fill(j.img, j.mask, step, j.along, j.keepOut)
     case 'backdrop': return softBackdrop(j.img, j.mask, j.amount)
     case 'enlarge': return enlarge(j.img, j.times, step)
   }

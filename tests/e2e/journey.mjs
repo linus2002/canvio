@@ -53,7 +53,7 @@ const register = async (page, n) => {
 const layers = (page) => page.getByRole('list', { name: 'Layers, front to back' }).getByRole('listitem')
 /** Opening a project puts the panels back, so this waits for the project first. */
 const openLayers = async (page) => { await page.locator('[data-status="saved"], [data-status="offline"]').first().waitFor(); await until(async () => { if (await page.getByRole('list', { name: 'Layers, front to back' }).count()) return true; await page.getByRole('button', { name: 'Layers' }).first().click(); await page.waitForTimeout(300); return false }, 'the layers panel') }
-const tool = async (page, t) => page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: t }).click()
+const tool = async (page, t) => { await page.locator('[data-status="saved"], [data-status="offline"]').first().waitFor(); await page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: t }).click() }
 const save = async (page, format) => {
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   const d = page.getByRole('dialog')
@@ -178,6 +178,19 @@ const steps = {
     await tool(ana, 'Apps'); await ana.getByRole('button', { name: /^AI assistant/ }).click(); await ana.getByLabel('What do you need?').fill('A headline'); await ana.getByRole('button', { name: 'Write text' }).click()
     await ana.getByText('1 of 100 requests used').waitFor(); await openLayers(ana); await until(async () => (await layers(ana).count()) === 5, 'the text is on the page')
     if (JSON.stringify(asked) !== '[["/text","Bearer journey-secret-key"]]') throw new Error(`the service was asked ${JSON.stringify(asked)}`)
+  },
+  // The model runs in each browser in its own way: Chrome and Edge can use the graphics card, the others only the processor.
+  'edit a photo and remove its background': async () => {
+    await ana.goto(`${BASE}/photos`)
+    const photo = await ana.evaluate(() => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#9fd0f5'; g.fillRect(0, 0, 800, 600); g.fillStyle = '#c83232'; g.beginPath(); g.arc(400, 300, 170, 0, 7); g.fill(); return c.toDataURL('image/png').split(',')[1] })
+    await ana.getByTestId('studio-import').setInputFiles([{ name: 'ball.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') }]); await ana.waitForURL(/\/design\//)
+    const side = ana.getByRole('complementary', { name: 'Edit photo' }), lab = ana.getByRole('dialog', { name: 'Photo workspace' }); await ana.getByRole('button', { name: 'Edit photo' }).first().waitFor({ timeout: 30000 }); if (!(await side.isVisible())) await ana.getByRole('button', { name: 'Edit photo' }).first().click()
+    await side.getByLabel('Kind of filter').selectOption('Black and white'); await side.locator('button[aria-pressed=false]:has(canvas)').first().click(); await side.getByLabel('Filter strength').first().waitFor()
+    await side.getByRole('button', { name: 'Background', exact: true }).click(); await lab.getByRole('button', { name: 'Remove background', exact: true }).click(); await lab.getByText('Stop').waitFor(); await lab.getByText('Stop').waitFor({ state: 'detached', timeout: 90000 }); await lab.getByRole('button', { name: 'Done', exact: true }).click(); await lab.waitFor({ state: 'detached' })
+    await ana.getByRole('button', { name: 'Download' }).first().click(); const d = ana.getByRole('dialog', { name: 'Download' }); await d.getByText('PNG', { exact: true }).first().click(); const clear = d.getByRole('switch', { name: /Transparent background/ }); if (!(await clear.isChecked())) await clear.press('Space')
+    const [file] = await Promise.all([ana.waitForEvent('download', { timeout: 60000 }), d.getByRole('button', { name: /^Download/ }).click()]), png = (await readFile(await file.path())).toString('base64')
+    const [middle, corner] = await ana.evaluate(async (b) => { const i = await createImageBitmap(new Blob([Uint8Array.from(atob(b), (x) => x.charCodeAt(0))])), g = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }).getContext('2d'); g.drawImage(i, 0, 0); return [[i.width / 2, i.height / 2], [4, 4]].map(([x, y]) => [...g.getImageData(x, y, 1, 1).data]) }, png)
+    if (corner[3] !== 0 || middle[3] < 250 || Math.abs(middle[0] - middle[2]) > 4) throw new Error(`the file shows ${middle} in the middle and ${corner} in the corner`)
   },
   'sign out': async () => { await ana.goto(`${BASE}/account`); await ana.getByRole('button', { name: 'Sign out', exact: true }).click(); await ana.waitForURL((u) => !u.pathname.startsWith('/account')); const s = await ana.evaluate(async (p) => (await fetch(p)).status, `/api/workspace/projects/${url.split('/').pop()}`); if (s !== 404) throw new Error(`the project answers ${s} after signing out`) },
 }

@@ -1276,12 +1276,12 @@ export class EditorController {
     return made
   }
   /** The selected photo with what lies behind it, straight and by itself, in the pixels it has. */
-  photoAlone(): { objects: SerializedObject[]; width: number; height: number; name: string; source?: SourceInfo } | null {
+  photoAlone(square = false): { objects: SerializedObject[]; width: number; height: number; name: string; source?: SourceInfo } | null {
     const img = this.targets().find((o) => o instanceof FabricImage) as ImageC | undefined
     if (!img) return null
     const back = this.stack(img).getObjects().find((o) => (o as CObject).backing === img.id) as CObject | undefined, k = img.scaleX
     // What belongs to its place in the design stays there: the frame around it, the shadow, how it mixes and how it moves.
-    const plain = { left: 0, top: 0, angle: 0, opacity: 1, stroke: null, strokeWidth: 0, shadow: null, globalCompositeOperation: 'source-over', clipTo: undefined, cell: undefined, animation: undefined, exit: undefined, loop: undefined, keys: undefined, act: undefined, startHidden: undefined, visible: true }
+    const plain = { ...(square && { clipPath: null, maskShape: undefined }), left: 0, top: 0, angle: 0, opacity: 1, stroke: null, strokeWidth: 0, shadow: null, globalCompositeOperation: 'source-over', clipTo: undefined, cell: undefined, animation: undefined, exit: undefined, loop: undefined, keys: undefined, act: undefined, startHidden: undefined, visible: true }
     const one = (o: CObject): SerializedObject => ({ ...this.motion.poser.atRest(() => this.serializeList([o]))[0], ...plain, scaleX: o.scaleX / k, scaleY: o.scaleY / k })
     return { objects: [...(back ? [one(back)] : []), one(img)], width: img.width, height: (img.height * img.scaleY) / k, name: objectName(img), source: img.source }
   }
@@ -1539,9 +1539,16 @@ export class EditorController {
   async useAsBackground(): Promise<void> {
     const o = this.canvas.getActiveObject() as ImageC | undefined
     if (!o?.assetId || o.locked) return
+    // A background is a plain picture, so a photo with edits first becomes one that looks the same.
+    const p = this.photoAlone(), a = o.adjust, { width, height } = o.getOriginalSize()
+    const edited = !!o.cut || (!!p && p.objects.length > 1) || (!!o.filterPreset && o.filterPreset !== 'none') || o.flipX || o.flipY || o.width < width - 1 || o.height < height - 1 || (!!a && Object.values(a).some((v) => typeof v === 'number' && v !== 0))
+    const assetId = edited ? ((await (await import('@/editor/images/save')).savePhoto(true))?.id ?? o.assetId) : o.assetId
+    if (!this.canvas.contains(o, true)) return
+    const back = this.stack(o).getObjects().filter((b) => (b as CObject).backing && (b as CObject).backing === o.id)
     this.canvas.discardActiveObject()
+    for (const b of back) this.take(b as CObject)
     this.take(o)
-    await this.setBackground({ type: 'image', assetId: o.assetId, opacity: o.opacity })
+    await this.setBackground({ type: 'image', assetId, opacity: o.opacity })
     this.commit()
   }
 

@@ -109,30 +109,74 @@ export function heal(img: Pic, spot: Mask): Patch | null {
 /* Filling a hole from the rest of the photo. From a small copy up to full size, every spot in the hole looks for the place
    outside it that fits best (the PatchMatch search), and takes the average of what those places hold. */
 
-interface Level { w: number; h: number; c: Float32Array; hole: Uint8Array; bad: Uint8Array }
+interface Level { w: number; h: number; c: Float32Array; hole: Uint8Array; /** Seen and matched, but never copied: the subject. */ no?: Uint8Array; bad: Uint8Array }
 const HALF = 3
 let seed = 1
 /** The same hole is always filled the same way. */
 const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647 }
 
 function halve(l: Level): Level {
-  const w = Math.ceil(l.w / 2), h = Math.ceil(l.h / 2), c = new Float32Array(w * h * 3), hole = new Uint8Array(w * h)
+  const w = Math.ceil(l.w / 2), h = Math.ceil(l.h / 2), c = new Float32Array(w * h * 3), hole = new Uint8Array(w * h), no = l.no && new Uint8Array(w * h)
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     let n = 0
     const o = y * w + x
-    for (let yy = y * 2; yy < Math.min(l.h, y * 2 + 2); yy++) for (let xx = x * 2; xx < Math.min(l.w, x * 2 + 2); xx++) { const p = yy * l.w + xx; if (!l.hole[p]) { n++; for (let k = 0; k < 3; k++) c[o * 3 + k] += l.c[p * 3 + k] } }
+    for (let yy = y * 2; yy < Math.min(l.h, y * 2 + 2); yy++) for (let xx = x * 2; xx < Math.min(l.w, x * 2 + 2); xx++) { const p = yy * l.w + xx; if (no && l.no![p]) no[o] = 1; if (!l.hole[p]) { n++; for (let k = 0; k < 3; k++) c[o * 3 + k] += l.c[p * 3 + k] } }
     if (n) for (let k = 0; k < 3; k++) c[o * 3 + k] /= n; else hole[o] = 1
   }
-  return ready(w, h, c, hole)
+  return ready(w, h, c, hole, no)
 }
-/** Marks the centres whose surroundings touch the hole; nothing may be copied from those. */
-function ready(w: number, h: number, c: Float32Array, hole: Uint8Array): Level {
-  const f = boxes(Float32Array.from(hole), w, h, HALF), bad = new Uint8Array(w * h)
+/** Marks the centres whose surroundings touch the hole or the subject; nothing may be copied from those. */
+function ready(w: number, h: number, c: Float32Array, hole: Uint8Array, no?: Uint8Array): Level {
+  const f = boxes(no ? Float32Array.from(hole, (v, p) => v | no[p]) : Float32Array.from(hole), w, h, HALF), bad = new Uint8Array(w * h)
   for (let p = 0; p < bad.length; p++) { const x = p % w, y = (p / w) | 0; bad[p] = f[p] > 1e-4 || x < HALF || y < HALF || x >= w - HALF || y >= h - HALF ? 1 : 0 }
-  return { w, h, c, hole, bad }
+  return { w, h, c, hole, no, bad }
 }
 
-export function fill(img: Pic, hole: Mask, onProgress?: (share: number) => void): Patch | null {
+/** A smaller level's values in the size of a larger one, without steps. */
+function spread(v: Float32Array, n: number, w: number, h: number, W: number, H: number): Float32Array {
+  const out = new Float32Array(W * H * n)
+  for (let y = 0; y < H; y++) {
+    const fy = Math.max(0, Math.min(h - 1, ((y + 0.5) * h) / H - 0.5)), y0 = fy | 0, y1 = Math.min(h - 1, y0 + 1), b = fy - y0
+    for (let x = 0; x < W; x++) {
+      const fx = Math.max(0, Math.min(w - 1, ((x + 0.5) * w) / W - 0.5)), x0 = fx | 0, x1 = Math.min(w - 1, x0 + 1), a = fx - x0
+      for (let k = 0; k < n; k++) out[(y * W + x) * n + k] = (v[(y0 * w + x0) * n + k] * (1 - a) + v[(y0 * w + x1) * n + k] * a) * (1 - b) + (v[(y1 * w + x0) * n + k] * (1 - a) + v[(y1 * w + x1) * n + k] * a) * b
+    }
+  }
+  return out
+}
+/** How much colours count that leave the ones a photo ends with. */
+const PULL = 4, GIVE = 1
+/** How much the colours change around each place: little in a sky, much on a coast. Carried on into the hole. */
+function variety(l: Level): Float32Array {
+  const n = l.w * l.h, known = Float32Array.from(l.hole, (v) => 1 - v), part = boxes(known, l.w, l.h, 1), out = new Float32Array(n)
+  for (let k = 0; k < 3; k++) {
+    const one = Float32Array.from(known, (v, p) => v * l.c[p * 3 + k]), m = boxes(one, l.w, l.h, 1), s = boxes(one.map((v) => v * v), l.w, l.h, 1)
+    for (let p = 0; p < n; p++) if (part[p] > 0.01) out[p] += Math.max(0, s[p] / part[p] - (m[p] / part[p]) ** 2)
+  }
+  for (let p = 0; p < n; p++) out[p] = Math.sqrt(out[p])
+  membrane(out, 1, l.hole, l.w, l.h)
+  return out
+}
+
+/** Takes away the line between a photo and its new room: the small step in colour at the edge is carried outwards. */
+function even({ w, h, c, hole }: Level): void {
+  const F = 4, sw = Math.ceil(w / F), sh = Math.ceil(h / F), n = sw * sh, count = new Float32Array(n), sums = [0, 1, 2].map(() => new Float32Array(n))
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x
+    if (!hole[p]) continue
+    for (const q of [x ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y ? p - w : -1, y < h - 1 ? p + w : -1]) if (q >= 0 && !hole[q]) { const o = ((y / F) | 0) * sw + ((x / F) | 0); count[o]++; for (let k = 0; k < 3; k++) sums[k][o] += c[q * 3 + k] - c[p * 3 + k] }
+  }
+  const some = boxes(count, sw, sh, 4), soft = sums.map((s) => boxes(s, sw, sh, 4)), v = new Float32Array(n * 3), none = Uint8Array.from(count, (x) => (x ? 0 : 1))
+  if (!none.includes(0)) return
+  // A real edge in the photo is no step to even out, so it is never much.
+  for (let o = 0; o < n; o++) if (count[o]) for (let k = 0; k < 3; k++) v[o * 3 + k] = Math.max(-12, Math.min(12, soft[k][o] / some[o]))
+  membrane(v, 3, none, sw, sh)
+  const add = spread(v, 3, sw, sh, w, h)
+  for (let p = 0; p < hole.length; p++) if (hole[p]) for (let k = 0; k < 3; k++) c[p * 3 + k] += add[p * 3 + k]
+}
+
+/** `along` is for room around a photo: what is copied has to keep to the soft colours the photo ends with, so neither its subject nor the shades of its sky come back in the wrong place. Nothing of `keepOut` is copied, unless little else is left. */
+export function fill(img: Pic, hole: Mask, onProgress?: (share: number) => void, along = false, keepOut?: Mask): Patch | null {
   const b = bounds(hole)
   if (!b) return null
   seed = 1
@@ -140,11 +184,14 @@ export function fill(img: Pic, hole: Mask, onProgress?: (share: number) => void)
   const c = new Float32Array(n * 3), h0 = new Uint8Array(n)
   for (let p = 0; p < n; p++) { h0[p] = m.d[p] > 2 || pic.data[p * 4 + 3] < 128 ? 1 : 0; for (let k = 0; k < 3; k++) c[p * 3 + k] = h0[p] ? 0 : pic.data[p * 4 + k] }
   if (!h0.includes(0)) return null
-  const levels = [ready(a.w, a.h, c, h0)]
+  const out = keepOut && cutMask(keepOut, a).d, first = ready(a.w, a.h, c, h0, out && Uint8Array.from(out, (v) => (v > 40 ? 1 : 0))), enough = first.bad.reduce((s, v) => s + 1 - v, 0) > h0.reduce((s, v) => s + 1 - v, 0) * 0.12
+  const levels = [enough || !out ? first : ready(a.w, a.h, c, h0)]
   while (Math.min(levels.at(-1)!.w, levels.at(-1)!.h) > 30) { const next = halve(levels.at(-1)!); if (!next.bad.includes(0)) break; levels.push(next) }
+  const loose = along ? variety(levels.at(-1)!) : null
   membrane(levels.at(-1)!.c, 3, levels.at(-1)!.hole, levels.at(-1)!.w, levels.at(-1)!.h)
   // Nowhere to copy from, as when nearly everything is to go: a smooth fill is the honest best.
   if (!levels.at(-1)!.bad.includes(0)) { const l = levels[0]; membrane(l.c, 3, l.hole, l.w, l.h); return laid(img, a, m, (q, k) => l.c[q * 3 + k]) }
+  const last = levels.at(-1)!, soft = along ? last.c.slice() : null
   let map: Int32Array | null = null, older: Level | null = null
   const cost = levels.map((l) => l.hole.reduce((s, v) => s + v, 0)), all = cost.reduce((s, v) => s + v, 0)
   let done = 0
@@ -165,9 +212,12 @@ export function fill(img: Pic, hole: Mask, onProgress?: (share: number) => void)
       // The first colours of this size are copied from where the smaller one found them, so detail is real from the start.
       for (const p of need) if (gap[p]) for (let k = 0; k < 3; k++) C[p * 3 + k] = C[now[p] * 3 + k]
     }
+    const guide = soft && spread(soft, 3, last.w, last.h, w, h), give = loose && spread(loose, 1, last.w, last.h, w, h), mean = guide && new Float32Array(w * h * 3)
+    if (mean) for (let k = 0; k < 3; k++) { const one = boxes(Float32Array.from({ length: w * h }, (_, p) => C[p * 3 + k]), w, h, HALF); for (let p = 0; p < one.length; p++) mean[p * 3 + k] = one[p] }
     const far = (p: number, q: number, top: number): number => {
       const px = p % w, py = (p / w) | 0
       let sum = 0
+      if (guide && give && mean) { const s = p * 3, t = q * 3, off = Math.max(0, Math.hypot(guide[s] - mean[t], guide[s + 1] - mean[t + 1], guide[s + 2] - mean[t + 2]) - give[p] * GIVE - 3); sum = off * off * PULL * 49; if (sum > top) return sum }
       for (let dy = -HALF; dy <= HALF; dy++) {
         if (py + dy < 0 || py + dy >= h) continue
         for (let dx = -HALF; dx <= HALF; dx++) {
@@ -179,7 +229,8 @@ export function fill(img: Pic, hole: Mask, onProgress?: (share: number) => void)
       }
       return sum
     }
-    const rounds = i === 0 ? 2 : i === 1 ? 3 : 6, dist = new Float32Array(w * h)
+    // New room is mostly large and plain, and the smaller sizes have found its places already.
+    const rounds = i === 0 ? (along ? 1 : 2) : i === 1 ? (along ? 2 : 3) : 6, dist = new Float32Array(w * h)
     for (let t = 0; t < rounds; t++) {
       for (const p of need) dist[p] = far(p, now[p], Infinity)
       for (let pass = 0; pass < 2; pass++) {
@@ -190,7 +241,7 @@ export function fill(img: Pic, hole: Mask, onProgress?: (share: number) => void)
           // What fits the neighbour mostly fits here too, one pixel on.
           if (x + step >= 0 && x + step < w && now[p + step] >= 0) attempt(now[p + step] - step)
           if (y + step >= 0 && y + step < h && now[p + step * w] >= 0) attempt(now[p + step * w] - step * w)
-          for (let r = Math.max(w, h) / (i === 0 ? 8 : 1); r >= 1; r /= 2) { const qx = (now[p] % w) + Math.round((random() * 2 - 1) * r), qy = ((now[p] / w) | 0) + Math.round((random() * 2 - 1) * r); if (qx >= 0 && qy >= 0 && qx < w && qy < h) attempt(qy * w + qx) }
+          for (let r = Math.max(w, h) / (i === 0 ? (along ? 64 : 8) : i === 1 && along ? 8 : 1); r >= 1; r /= 2) { const qx = (now[p] % w) + Math.round((random() * 2 - 1) * r), qy = ((now[p] / w) | 0) + Math.round((random() * 2 - 1) * r); if (qx >= 0 && qy >= 0 && qx < w && qy < h) attempt(qy * w + qx) }
         }
       }
       // The places that fit best count most. In the last round of the full size only the middle does, which keeps it sharp.
@@ -206,6 +257,7 @@ export function fill(img: Pic, hole: Mask, onProgress?: (share: number) => void)
     map = now
     older = l
   }
+  if (along) even(levels[0])
   return laid(img, a, m, (q, k) => levels[0].c[q * 3 + k])
 }
 

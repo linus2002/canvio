@@ -62,6 +62,16 @@ describe('retouching', () => {
     for (let p = 0; p < m.d.length; p++) if (m.d[p] && out.data[p * 4 + 1] > out.data[p * 4] + 30) green++
     expect(green).toBe(0)
   })
+  it('continues a photo into new room without a second subject or stripes in the sky', () => {
+    const W = 120, H = 180, top = 50, low = 130, red = (x: number, y: number) => Math.hypot(x - 60, y - 92) < 20
+    const scene = (x: number, y: number): [number, number, number] => (y < top || y >= low ? [0, 0, 0] : red(x, y) ? [200, 50, 50] : y < 100 ? [90 + (y - top) * 2, 164 + (y - top), 224] : [100 + ((x * 7 + y * 13) % 17), 150 + ((x * 5 + y * 3) % 19), 70])
+    const p = picture(W, H, scene), hole = blank(W, H), subject = blank(W, H)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (y < top || y >= low) hole.d[y * W + x] = 255; else if (red(x, y)) subject.d[y * W + x] = 255 }
+    for (const keepOut of [undefined, subject]) {
+      const r = fill(p, hole, undefined, true, keepOut)!, at = (x: number, y: number) => [...r.data.subarray(((y - r.area.y) * r.area.w + x - r.area.x) * 4).subarray(0, 3)]
+      for (let y = 2; y < H; y += 5) for (let x = 2; x < W; x += 5) { if (y >= low) expect(at(x, y)[1] - at(x, y)[0], `${x}, ${y} is grass`).toBeGreaterThan(15); if (y < top) expect(Math.abs(at(x, y)[0] - 90), `${x}, ${y} is the upper sky`).toBeLessThan(22) }
+    }
+  })
   it('fills smoothly when nothing is left to copy', () => { const p = picture(40, 40, () => [90, 120, 150]), m = blank(40, 40, 255); m.d.fill(0, 0, 40); const out = put(p, fill(p, m)!); expect(off(out, p, m)).toBeLessThan(2) })
   const whole = { x: 0, y: 0, w: 1, h: 1 }, one = (c: number[], b: Parameters<typeof touched>[2]) => [...touched(picture(1, 1, () => c), whole, b, { size: 20 })].slice(0, 3)
   it('darkens red eyes, whitens teeth and brightens eyes, and nothing else', () => {

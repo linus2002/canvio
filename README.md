@@ -4,7 +4,8 @@ A creative suite that runs in the browser. Projects and files are saved in the b
 
 | Studio | Opens at | Downloads as |
 | --- | --- | --- |
-| Graphic design, photo editing, collage, infographic, logo, social media, custom canvas | `/design/:id` | PNG, JPG, SVG, PDF, PPTX, GIF, MP4, WebM |
+| Graphic design, collage, infographic, logo, social media, custom canvas | `/design/:id` | PNG, JPG, WebP, SVG, PDF, PPTX, GIF, MP4, WebM |
+| Photos | `/photos`, then `/design/:id` | The same |
 | Presentation | `/design/:id` | The same, with editable text, shapes and charts in PPTX |
 | Animation | `/animation/:id` | The same. GIF, MP4 and WebM keep the movement |
 | Whiteboard | `/whiteboard/:id` | PNG, JPG, SVG, PDF |
@@ -19,6 +20,8 @@ A creative suite that runs in the browser. Projects and files are saved in the b
 Every project can also be saved as a `.canvio` file that includes its media and fonts.
 
 **Social media** (`/social`) plans posts and sends them to Facebook, Instagram, TikTok, LinkedIn, Pinterest, YouTube and X, with a calendar, campaigns, approval and numbers. It needs an account, and your own developer app at each platform, see [SOCIAL.md](docs/SOCIAL.md).
+
+**Photo Studio** (`/photos`): filters, corrections, effects, cut-outs, selections, retouching and enlarging. The original always stays in your library, and no photo leaves your computer for it. See [PHOTO.md](docs/PHOTO.md).
 
 **Marketplace** (`/market`): share templates and files with the other people on your server, and use theirs. A reviewer looks at everything first. It starts empty, and no payment service is connected. See [MARKETPLACE.md](docs/MARKETPLACE.md).
 
@@ -64,6 +67,7 @@ On phones and tablets you can open, view, comment and make simple edits. Use a c
 | [EMAIL.md](docs/EMAIL.md) | How emails are made, fields, sending services, what mailboxes do with them |
 | [PRINT.md](docs/PRINT.md) | Print products, colours, the check, print files and their limits |
 | [RECORDING.md](docs/RECORDING.md) | Recording the screen, camera and voice, browsers, privacy and limits |
+| [PHOTO.md](docs/PHOTO.md) | Photo tools, what runs where, and limits |
 | [INTERACTIVE.md](docs/INTERACTIVE.md) | Actions, questions, publishing, answers, privacy and limits |
 | [SOCIAL.md](docs/SOCIAL.md) | Connecting social platforms, what works where, how posts are sent |
 | [MARKETPLACE.md](docs/MARKETPLACE.md) | Publishing, reviewing, licences, copyright claims, and what selling still needs |
@@ -87,7 +91,7 @@ These need a service that you choose and host. The app says so where it matters.
 | Ordering prints | Designing, checking and downloading print files. There is no ordering | A print company, see [PRINT.md](docs/PRINT.md#print-companies) |
 | Browser push notices | Notices appear while CANVIO is open | A push service |
 | Team billing | The owner can keep billing details. Nothing is charged | A payment provider |
-| AI text, images and busy-background removal | Off. Plain backgrounds can be removed without it | `CANVIO_AI_URL`, see [API.md](docs/API.md#ai-service) |
+| AI text and images, and background removal by a service | Off. Backgrounds are removed by a small model on your own computer | `CANVIO_AI_URL`, see [API.md](docs/API.md#ai-service) |
 | Social platforms | Drafts, calendar, campaigns, approval, previews and checks. Sending is only tested against stand-ins | An app of your own at each platform, and its review for some, see [SOCIAL.md](docs/SOCIAL.md) |
 | Error monitoring | Errors are written to the server's log | `CANVIO_LOG_URL` |
 | Unsplash, Pexels, Pixabay, Openverse | Photos, films and sounds from Wikimedia Commons and NASA, drawings and icons from Iconify, Fluent 3D, DiceBear and Lucide, materials from ambientCG | A free key for each, see [LIBRARY.md](docs/LIBRARY.md) |
@@ -185,6 +189,7 @@ src/features/email/          Email Studio: blocks, templates, checks, downloads
 src/features/print/          Print: products, colours, check, previews, PDF
 src/features/interactive/    Interactive: actions, questions, templates, preview, publishing, results
 src/features/market/         Marketplace: finding, using, publishing, creator studio, reviewing
+src/features/photos/         Photo Studio page. The tools are in src/editor/photo and src/editor/images
 src/features/transfer/       sending elements and pages to another project
 src/features/discover/       Elements library: search, suggestions, sources, saved lists, credits
 src/features/library-admin/  looking after the shared collection

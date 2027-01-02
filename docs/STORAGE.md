@@ -44,6 +44,7 @@ files/incoming/    uploads that are still arriving
 | Published interactive projects and videos | Pages in the database, `plays`. Pictures, sound and video in `files/` | Until the page or its project is deleted |
 | Files sent with an answer | `files/`, listed in `play_uploads` | As long as the answer, which the owner of the project decides |
 | Shared in the marketplace | Projects in the database, `market_versions`. Files and pictures in `files/` | Until the resource is deleted. A version that was replaced goes after 30 days |
+| Unfinished photo work | In the browser only, one piece for each design | Until it is finished or left on purpose, and 30 days at most |
 | Unfinished uploads | `files/incoming/` | One day |
 | Exports | Not stored on the server. They are made in the browser, and can be kept in the media library | |
 

@@ -47,6 +47,8 @@ React 19, TypeScript, Vite, Tailwind CSS, Zustand, React Router and Fabric.js.
 
 **Print** is not a kind of its own. It is a design with print settings, see [PRINT.md](PRINT.md). **Interactive** is a design with actions, questions and settings for the player, see [INTERACTIVE.md](INTERACTIVE.md). A **recording** is a video project of the category `recording`, see [RECORDING.md](RECORDING.md).
 
+**Photo projects** are designs too. Sliders, filters and cut-outs are kept beside the photo, and retouching makes a new picture that remembers the one it came from. Models and other slow work run in a worker. See [PHOTO.md](PHOTO.md).
+
 **Themes.** Screens use named colours such as `bg-card` and `text-ink`, which `src/index.css` sets for light and dark. `src/services/theme.ts` keeps the choice in this browser. What people make keeps its own colours, so pages, documents, cells and emails never use those names.
 
 ## Server
