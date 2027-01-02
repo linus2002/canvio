@@ -10,11 +10,13 @@
 - Record while presenting: your slides with your camera and voice, and your notes beside them. Each slide is a clip of its own and can be recorded again.
 - Video Studio: cut a part out of all rows at once, intros and outros from the brand kit, and a watermark for the whole video.
 - Downloads of only the sound (M4A, WAV) and of subtitles (SRT, VTT).
+- Publish any video on a page of its own, with subtitles people can switch off, parts to jump to, a password or a download button if you want them, and numbers that show how far people watched.
 - Subtitles from speech, for servers with a speech service behind `/captions`.
 
 ### Changed
 - Covers of videos show footage that was recorded in CANVIO.
 - The browser tab says Canvio.
+- A published project can be replaced by one of the same size. Before, the old files took up the room of the new ones.
 - The server allows the camera, the microphone and screen sharing for CANVIO itself. Published pages still cannot use them.
 
 ## 0.14.0: Interactive

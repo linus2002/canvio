@@ -35,6 +35,26 @@ A recording opens in Video Studio. These tools were made for recordings:
 | **Subtitles** in the download window | SRT or VTT |
 | **Make from speech** | Sends the sound to the speech service of the server and adds its answer as subtitles. It is only there when a service is connected. See `/captions` in [API.md](API.md). |
 
+## A page of its own
+
+**Publish** in Video Studio, or right after recording, gives any video its own address. It works like [publishing an interactive project](INTERACTIVE.md#publishing), with the same four choices of who can open it.
+
+| On the page | |
+| --- | --- |
+| Video | Made on your computer as MP4, in 1080p, 720p or 480p. It gets a lower bitrate when it would not fit otherwise |
+| Subtitles | Sent beside the picture, so viewers can switch them off. They show in the player's style, not in yours |
+| Parts | One for each recorded slide, to jump to |
+| Picture before it plays | Any moment you choose |
+| Description, speed and a download button | The button is only there when you allow it |
+
+Without the button a video can still be recorded by whoever watches it.
+
+**Results** shows visits, and how many of them started the video, saw a quarter, half and three quarters of it, and reached the end. Jumping ahead does not count as watching.
+
+A changed description, title or subtitle is saved without making the video again. Other changes stay private until you publish them.
+
+One page holds 400 MB. That is about 50 minutes in 1080p, 90 in 720p and 150 in 480p, with less detail the longer it gets. CANVIO says so before it starts when a video is too long.
+
 ## What is stored
 
 | Part | Where |
@@ -67,13 +87,13 @@ Less background noise, no echo and even loudness are done by the browser while r
 ## Privacy
 
 - The camera, the microphone and the screen are let go as soon as a recording stops, is thrown away, or the page is left.
-- Recordings stay in this browser until the project is shared or moved to a team.
+- Recordings stay in this browser until the project is shared, published or moved to a team.
 - The server allows the camera, the microphone and screen sharing for CANVIO itself only. Published pages cannot use them.
 
 ## Code
 
 `src/features/recording/`: `session.ts` holds the streams, the recorders and the clock. `pieces.ts` stores what was recorded so far. `finish.ts` makes the files and the project. `layouts.ts` works out where everything goes, for the live picture and for the project. `support.ts` knows what a browser can do. `deck.ts` draws the slides that are recorded, and notes when each one came on screen. `finish.ts` moves those moments to the exact picture in the file, so that no slide opens with a glimpse of the one before.
 
-In `src/features/video/`: `ripple.ts` cuts parts out, puts parts in and swaps one for another. `ends.ts` makes the intro and outro. `soundOnly.ts` writes sound files, and `speech.ts` sends the sound to a speech service.
+In `src/features/video/`: `ripple.ts` cuts parts out, puts parts in and swaps one for another. `ends.ts` makes the intro and outro. `soundOnly.ts` writes sound files, and `speech.ts` sends the sound to a speech service. `publishVideo.ts` and `VideoPublish.tsx` put a video on its page. The player that visitors get is `server/play/film.js`.
 
-Tests: `recording.test.ts`, `ripple.test.ts` and `video-ends.test.ts` in `tests/unit/`, and `recording.mjs`, `recording-safe.mjs`, `recording-slides.mjs` and `video-tools.mjs` in `tests/e2e/specs/`. They share a real tab and compare when it flashes and beeps with a made-up camera and microphone. The whole screen is never recorded in a test.
+Tests: `recording.test.ts`, `ripple.test.ts`, `video-ends.test.ts`, `publish-video.test.ts` and `film-server.test.ts` in `tests/unit/`, and `recording.mjs`, `recording-safe.mjs`, `recording-slides.mjs`, `recording-publish.mjs` and `video-tools.mjs` in `tests/e2e/specs/`. They share a real tab and compare when it flashes and beeps with a made-up camera and microphone. The whole screen is never recorded in a test.

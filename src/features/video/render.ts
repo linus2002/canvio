@@ -17,6 +17,7 @@ export interface RenderJob {
   fps: number
   format: Format
   quality: Quality
+  bitrate?: number
   /** Library files by id. These are references, so large videos are read piece by piece. */
   files: Map<string, Blob>
   stills: Stills
@@ -98,7 +99,7 @@ export async function renderMovie(job: RenderJob, onProgress: Progress, signal: 
   }
   try {
     if (job.format === 'gif') return await encodeGif(width, height, times, fps, job.quality, draw, onProgress, signal)
-    return await encodeMp4({ width, height, fps, duration: seconds, container: job.format, quality: job.quality, sound: mix, draw, onProgress, signal })
+    return await encodeMp4({ width, height, fps, duration: seconds, container: job.format, quality: job.quality, bitrate: job.bitrate, sound: mix, draw, onProgress, signal })
   } finally {
     await Promise.all([...readers.values()].map((r) => r.close()))
     await mix?.close()

@@ -2,6 +2,7 @@ import { FolderOpen, Search, Trash2, Video } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Button, EmptyState, IconButton } from '@/components/ui'
+import { useListed } from '@/features/interactive/listed'
 import { DesignGrid } from '@/features/projects/DesignCard'
 import { useTitle } from '@/hooks'
 import { report } from '@/services/problems'
@@ -48,8 +49,8 @@ const DECKS: { layout: LayoutId; name: string; hint: string }[] = [
 
 export default function RecordingsPage() {
   useTitle('Recordings')
-  const { designs, folders } = useWork(), may = useRight('create'), [q, setQ] = useState(''), [folder, setFolder] = useState(''), [starred, setStarred] = useState(false), [deck, setDeck] = useState<LayoutId | null>(null)
-  const mine = useMemo(() => designs.filter((d) => d.trashedAt === null && d.categoryId === 'recording').sort((a, b) => b.updatedAt - a.updatedAt), [designs]), shown = mine.filter((d) => (!starred || d.starred) && (!folder || d.folderId === folder) && d.title.toLowerCase().includes(q.trim().toLowerCase()))
+  const { designs, folders } = useWork(), may = useRight('create'), [q, setQ] = useState(''), [folder, setFolder] = useState(''), [show, setShow] = useState<'' | 'starred' | 'live' | 'draft'>(''), listed = useListed(), [deck, setDeck] = useState<LayoutId | null>(null)
+  const mine = useMemo(() => designs.filter((d) => d.trashedAt === null && d.categoryId === 'recording').sort((a, b) => b.updatedAt - a.updatedAt), [designs]), shown = mine.filter((d) => (!show || (show === 'starred' ? d.starred : (show === 'live') === !!listed.get(d.id)?.live)) && (!folder || d.folderId === folder) && d.title.toLowerCase().includes(q.trim().toLowerCase()))
   return (
     <div>
       <header><h1 className="text-xl font-semibold">Recordings</h1><p className="mt-0.5 text-[13px] text-soft">Record your screen, your camera and your voice, then edit it like any other video</p></header>
@@ -63,7 +64,7 @@ export default function RecordingsPage() {
       <section className="mt-9">
         <div className="mb-4 flex flex-wrap items-center gap-2"><h2 className="mr-auto text-base font-semibold">Your recordings</h2>
           {folders.length > 0 && <label className="relative"><span className="sr-only">Folder</span><FolderOpen size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-soft" /><select className="field w-auto max-w-44 pl-9" value={folder} onChange={(e) => setFolder(e.target.value)}><option value="">All folders</option>{folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>}
-          <select aria-label="Show" className="field w-auto" value={starred ? 'starred' : ''} onChange={(e) => setStarred(!!e.target.value)}><option value="">All recordings</option><option value="starred">Favourites</option></select>
+          <select aria-label="Show" className="field w-auto" value={show} onChange={(e) => setShow(e.target.value as typeof show)}><option value="">All recordings</option><option value="starred">Favourites</option>{listed.size > 0 && <><option value="live">Published</option><option value="draft">Not published</option></>}</select>
           <label className="relative w-full sm:w-52"><span className="sr-only">Search recordings</span><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-soft" /><input className="field pl-9" placeholder="Search recordings" value={q} onChange={(e) => setQ(e.target.value)} /></label></div>
         {shown.length ? <DesignGrid designs={shown} /> : <EmptyState icon={Video} title={mine.length ? 'No recordings here' : 'Nothing recorded yet'} body={mine.length ? 'Try part of the name, or another folder.' : 'Pick a layout above. Your browser asks before anything is recorded.'} />}
       </section>

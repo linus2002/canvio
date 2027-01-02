@@ -57,6 +57,8 @@ Lessons also have flashcards, folding panels, numbers that count up, bars that g
 
 Publishing, settings and deleting answers need full access to the project. Reading results needs editing rights.
 
+Videos can have a page too, see [RECORDING.md](RECORDING.md#a-page-of-its-own).
+
 Other people can only reach the page when CANVIO runs at a public address, see [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Review

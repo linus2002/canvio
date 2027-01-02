@@ -1,11 +1,11 @@
 import { createHmac, randomBytes, randomInt } from 'node:crypto'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { filled, grade, canGrade, inWords, isAsked, oddity, rightWords, tally } from '../../shared/player.mjs'
-import { blocksOf, cleanAnswer, cleanShow, filesOf, nameSides, withoutAnswers } from '../../shared/show.mjs'
+import { blocksOf, cleanAnswer, cleanShow, filesOf, nameSides, WATCHED, withoutAnswers } from '../../shared/show.mjs'
 import { knownType, matches } from '../workspace/filetypes.mjs'
 import { Refused, missing, num, oneOf, text } from '../workspace/http.mjs'
 import { checkPassword, hashPassword, sha, uid, vault as makeVault } from '../workspace/secrets.mjs'
-import { page, script, font } from './page.mjs'
+import { page, scripts, font } from './page.mjs'
 
 /* Interactive projects on a page of their own: who may open it, what they answer, and how it is used. */
 
@@ -26,7 +26,7 @@ export function play(shared) {
   const ready = new Map()
   const showOf = (p) => {
     const key = `${p.id}:${p.version}`
-    if (!ready.has(key)) { const full = unpack(p.show); ready.set(key, { full, open: withoutAnswers(full), blocks: blocksOf(full), pages: new Map(full.pages.map((x) => [x.id, x])), pageOf: new Map(full.pages.flatMap((x) => x.layers.map((l) => [l.id, x]))), acts: new Set(full.pages.flatMap((x) => x.layers.filter((l) => l.act?.length).map((l) => l.id))) }) }
+    if (!ready.has(key)) { const full = unpack(p.show); ready.set(key, { full, open: withoutAnswers(full), blocks: blocksOf(full), pages: new Map((full.film ? WATCHED : full.pages).map((x) => [x.id, x])), pageOf: new Map(full.pages.flatMap((x) => x.layers.map((l) => [l.id, x]))), acts: new Set(full.pages.flatMap((x) => x.layers.filter((l) => l.act?.length).map((l) => l.id))) }) }
     const s = ready.get(key)
     ready.delete(key); ready.set(key, s)
     if (ready.size > 20) ready.delete(ready.keys().next().value)
@@ -36,7 +36,10 @@ export function play(shared) {
 
   /* For the people who make it */
 
+  /** What is on the page of a film, so that its words can change without making the film again. */
+  const filmOf = (p) => { const f = p.show && showOf(p).full.film, at = JSON.parse(p.files); return f ? { film: { ...f, hash: at[f.video] ?? null, poster: f.poster && at[f.poster] ? f.poster : undefined, posterHash: at[f.poster] ?? null } } : {} }
   const settings = (p) => ({
+    ...filmOf(p),
     slug: p.slug, mode: p.mode, hasPassword: !!p.password, live: !!p.live, collect: !!p.collect, embed: !!p.embed, counts: !!p.counts, agree: !!p.agree, notice: p.notice, keepDays: p.keep_days, closesAt: p.closes_at, stamp: p.stamp, version: p.version, publishedAt: p.published_at,
     by: p.by_user ? shared.people.publicUser(p.by_user) : null, size: db.get('SELECT COALESCE(SUM(size), 0) AS n FROM play_files WHERE play_id = ?', p.id).n, answers: db.get('SELECT COUNT(*) AS n FROM play_answers WHERE play_id = ?', p.id).n,
   })
@@ -63,7 +66,8 @@ export function play(shared) {
     const project = mine(c), mime = text(String(c.req.headers['content-type'] === 'application/octet-stream' || c.req.headers['x-upload'] ? c.req.headers['x-type'] ?? '' : c.req.headers['content-type'] ?? ''), 'File type', { min: 3, max: 100 }).split(';')[0].toLowerCase()
     limit.take(`play-file:${c.user.id}`, 4000, 3600)
     if (!knownType(mime) || !/^(image|video|audio)\//.test(mime) || mime === 'image/svg+xml') throw new Refused(415, 'This kind of file cannot be on a published page.', 'type')
-    const p = begin(project, c.user.id), used = db.get('SELECT COALESCE(SUM(size), 0) AS n FROM play_files WHERE play_id = ?', p.id).n, left = Math.min(options.largestFile, LARGEST_ALL - used, room(project.owner_id, project.team_id))
+    // What is on the page now stays until the new version replaces it, so it takes no room from what arrives.
+    const p = begin(project, c.user.id), here = new Set(Object.values(JSON.parse(p.files || '{}'))), used = db.all('SELECT hash, size FROM play_files WHERE play_id = ?', p.id).reduce((n, f) => (here.has(f.hash) ? n : n + f.size), 0), left = Math.min(options.largestFile, LARGEST_ALL - used, room(project.owner_id, project.team_id))
     const full = () => new Refused(413, 'There is not enough room for this project. Use shorter or smaller videos and sounds.', 'full')
     if (left <= 0) throw full()
     const { hash, size } = c.req.headers['x-upload'] ? await finishUpload(c.req.headers['x-upload'], c.user.id, left) : await files.put(c.req, left).catch((e) => { throw e.code === 'too-large' ? full() : e })
@@ -97,6 +101,9 @@ export function play(shared) {
     for (const key of filesOf(show)) { const hash = Object.hasOwn(b.files ?? {}, key) ? b.files[key] : undefined; if (hash === undefined) continue; if (!db.get('SELECT 1 FROM play_files WHERE play_id = ? AND hash = ?', p.id, String(hash))) throw new Refused(409, 'A picture or sound has not arrived. Publish again.', 'files'); map[key] = hash }
     // The same name every time, so somebody who is still answering can send it after a change.
     nameSides(show, (pair) => createHmac('sha256', secret).update(`side:${p.id}:${pair}`).digest('hex').slice(0, 16))
+    if (show.film && !/^video\//.test(db.get('SELECT mime FROM play_files WHERE play_id = ? AND hash = ?', p.id, String(map[show.film.video]))?.mime ?? '')) throw new Refused(400, 'The video has not arrived. Publish again.')
+    const sizes = new Map(db.all('SELECT hash, size FROM play_files WHERE play_id = ?', p.id).map((f) => [f.hash, f.size]))
+    if ([...new Set(Object.values(map))].reduce((n, h) => n + sizes.get(h), 0) > LARGEST_ALL) throw new Refused(413, 'There is not enough room for this project. Use shorter or smaller videos and sounds.', 'full')
     const first = !p.version, version = p.version + 1, at = now(), keep = new Set(Object.values(map))
     db.tx(() => {
       db.update('plays', p.id, { ...set, show: pack(show), files: JSON.stringify(map), title: show.title, version, live: 1, by_user: c.user.id, published_at: at, stamp: /^[0-9a-f]{16}$/.test(b.stamp) ? b.stamp : null })
@@ -265,7 +272,7 @@ export function play(shared) {
       play: settings(p), from: from * DAY, pass: s.full.play.pass, ...v, answers: a.n, score: a.score, passed: a.passed ?? 0, graded: a.graded ?? 0, timed: a.timed ?? 0,
       days: db.all('SELECT day, COUNT(*) AS visits, SUM(answered) AS answered FROM play_visits WHERE play_id = ? AND day >= ? GROUP BY day ORDER BY day', p.id, from).map((r) => ({ at: r.day * DAY, visits: r.visits, answered: r.answered })),
       screens: db.all('SELECT screen, COUNT(*) AS n FROM play_visits WHERE play_id = ? AND day >= ? GROUP BY screen', p.id, from),
-      pages: s.full.pages.map((x) => ({ id: x.id, name: x.name, popup: !!x.popup, n: pages.get(x.id) ?? 0 })),
+      pages: [...s.pages.values()].map((x) => ({ id: x.id, name: x.name, popup: !!x.popup, n: pages.get(x.id) ?? 0 })),
       clicks: [...clicks].filter(([id]) => layers.has(id)).map(([id, n]) => ({ id, name: layers.get(id).alt || layers.get(id).name, page: s.pageOf.get(id).name, n })).sort((x, y) => y.n - x.n).slice(0, 50),
       scores: db.all('SELECT MIN(9, CAST(points * 10 / most AS INTEGER)) AS part, COUNT(*) AS n FROM play_answers WHERE play_id = ? AND at >= ? AND most > 0 GROUP BY part', p.id, from * DAY),
     }
@@ -310,22 +317,24 @@ export function play(shared) {
     if (!['GET', 'HEAD'].includes(req.method)) return reply(405, '', { Allow: 'GET, HEAD' })
     const url = new URL(req.url, 'http://x'), [, , slug, what, hash] = url.pathname.split('/')
     if (slug === '-') {
-      if (what === script.name) return reply(200, script.body, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=31536000, immutable' })
+      const script = scripts.find((x) => x.name === what)
+      if (script) return reply(200, script.body, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=31536000, immutable' })
       const f = font(what)
       return f ? reply(200, f, { 'Content-Type': 'font/woff2', 'Cache-Control': 'public, max-age=31536000, immutable' }) : reply(404, '', {})
     }
     const who = shared.people.whoIs(req), d = door(slug, { user: who?.user, pass: url.searchParams.get('k') })
     if (what === 'f') {
       const f = !d.shut && db.get('SELECT * FROM play_files WHERE play_id = ? AND hash = ?', d.p.id, String(hash))
-      return f ? part(req, res, f, d.p.mode === 'public' || d.p.mode === 'link') : reply(404, '', {})
+      const film = f && url.searchParams.has('save') && showOf(d.p).full.film, save = film?.download && JSON.parse(d.p.files)[film.video] === f.hash
+      return f ? part(req, res, f, d.p.mode === 'public' || d.p.mode === 'link', save ? `${d.p.title || 'Video'}.${f.mime.split('/')[1]}` : null) : reply(404, '', {})
     }
     if (what) return reply(404, '', {})
-    const at = publicOrigin || `http://${req.headers.host}`, out = page({ door: d, boot: d.shut ? null : boot(d.p), address: `${at}/p/${slug}` })
+    const at = publicOrigin || `http://${req.headers.host}`, out = page({ door: d, boot: d.shut ? null : boot(d.p), film: !!d.p && !!showOf(d.p).full.film, address: `${at}/p/${slug}` })
     reply(d.shut === 'gone' ? 404 : d.shut === 'people' || d.shut === 'sign-in' ? 403 : 200, out.html, out.headers)
   }
   /** A file, or the part of it that a player asks for, which films need to be able to jump. */
-  function part(req, res, f, open) {
-    const size = files.size(f.hash), m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? '')), headers = { 'Content-Type': f.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': `${open ? 'public' : 'private'}, max-age=${open ? 86400 : 3600}`, 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'none'; sandbox" }
+  function part(req, res, f, open, saveAs) {
+    const size = files.size(f.hash), m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? '')), headers = { 'Content-Type': f.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': `${open ? 'public' : 'private'}, max-age=${open ? 86400 : 3600}`, 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'none'; sandbox", ...(saveAs ? { 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(saveAs).replace(/['()*]/g, (x) => `%${x.charCodeAt(0).toString(16)}`)}` } : {}) }
     let from = 0, to = size - 1, status = 200
     if (m && (m[1] || m[2])) {
       if (m[1]) { from = Number(m[1]); if (m[2]) to = Math.min(to, Number(m[2])) } else from = Math.max(0, size - Number(m[2]))

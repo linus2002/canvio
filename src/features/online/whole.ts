@@ -15,15 +15,15 @@ import { clearUnsent, find, putCover, putFiles, readUnsent, revs, writeUnsent } 
 /** Counts up when the editor has to read the project again. */
 export const useWhole = create<{ fresh: number; sent: number }>(() => ({ fresh: 0, sent: 0 }))
 
-type Window = 'share' | 'history'
+type Window = 'share' | 'history' | 'publish'
 let left: { id: string; window: Window; at: number } | null = null
 /** These editors start again when their project goes online. The window it was done from then opens again too. */
 export const keepWindow = (id: string, window: Window): void => { left = { id, window, at: Date.now() } }
-export function windowLeft(id: string): Window | null {
+export function windowLeft<W extends Window = 'share' | 'history'>(id: string): W | null {
   if (left?.id !== id || Date.now() - left.at > 30_000) return null
   // Only for the next start. React may ask twice while it starts, so it is forgotten a moment later.
   setTimeout(() => { left = null }, 500)
-  return left.window
+  return left.window as W
 }
 
 type Part = { document: DocumentDoc } | { video: VideoDoc } | { email: EmailDoc }

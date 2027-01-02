@@ -1,27 +1,14 @@
 import { ChartColumn, FolderOpen, MousePointerClick, Search } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { EmptyState } from '@/components/ui'
 import { DesignGrid } from '@/features/projects/DesignCard'
 import { useTitle } from '@/hooks'
 import { useRight, useWork } from '@/stores/work'
-import { api } from '@/services/workspace/api'
-import { onNews, useWorkspace } from '@/stores/workspace'
-import type { Listed } from './online'
+import { useListed } from './listed'
 import { STARTS, startInteractive } from './starts'
 import { TemplateShelf } from './TemplateShelf'
 
-/** Which projects have a page, as far as this account can see. */
-function useListed(): Map<string, Listed> {
-  const me = useWorkspace((s) => s.me?.id), [list, setList] = useState<Listed[]>([])
-  useEffect(() => {
-    if (!me) { setList([]); return }
-    const load = () => void api<Listed[]>('GET', '/plays').then(setList, () => undefined)
-    load()
-    return onNews((n) => { if (n.type === 'ready' || (n as { type: string }).type === 'answers') load() })
-  }, [me])
-  return useMemo(() => new Map(list.map((x) => [x.projectId, x])), [list])
-}
 type Show = '' | 'live' | 'draft'
 
 export default function InteractivePage() {

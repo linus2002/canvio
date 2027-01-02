@@ -24,7 +24,7 @@ interface Upload { id: string; received: number; part: number }
 interface Kept { id: string; upload: string; size: number }
 
 /** Small files go in one piece. Larger ones go in parts, and go on where they stopped, even after the tab was closed. */
-export async function sendBytes<T>(path: string, blob: Blob, about: Record<string, string>): Promise<T> {
+export async function sendBytes<T>(path: string, blob: Blob, about: Record<string, string>, { signal, onProgress }: { signal?: AbortSignal; onProgress?: (share: number) => void } = {}): Promise<T> {
   const print = await sha256(blob), headers = { ...about, ...(print ? { 'x-sha256': print } : {}) }
   if (blob.size <= WHOLE) return patiently(() => api<T>('PUT', path, undefined, { blob, headers }))
   const key = `upload-${path}`, kept = await local.get<Kept>('settings', key)
@@ -35,6 +35,8 @@ export async function sendBytes<T>(path: string, blob: Blob, about: Record<strin
   }
   try {
     for (let at = u.received; at < blob.size; ) {
+      signal?.throwIfAborted()
+      onProgress?.(at / blob.size)
       let failed = false
       const { id, part } = u
       at = (await patiently(async () => {
@@ -48,7 +50,8 @@ export async function sendBytes<T>(path: string, blob: Blob, about: Record<strin
     await local.remove('settings', key)
     return done
   } catch (e) {
-    if (!passing(e)) await local.remove('settings', key)
+    // What was stopped halfway goes on from there next time.
+    if (!passing(e) && !signal?.aborted) await local.remove('settings', key)
     throw e
   }
 }

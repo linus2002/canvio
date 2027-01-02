@@ -24,7 +24,7 @@ const urlFor = (token: string) => `${location.origin}/s/${token}`
 type Before = (() => void | Promise<void>) | undefined
 
 /** Puts a project that is only in this browser into the workspace, which sharing and versions need. */
-export function GoOnline({ d, before, label = 'Put online and share', from = 'share' }: { d: DesignMeta; before?: Before; label?: string; from?: 'share' | 'history' }) {
+export function GoOnline({ d, before, label = 'Put online and share', from = 'share' }: { d: DesignMeta; before?: Before; label?: string; from?: 'share' | 'history' | 'publish' }) {
   const phase = useWorkspace((s) => s.phase), { pathname } = useLocation()
   const [busy, act] = useAct(), [doing, setDoing] = useState('')
   if (phase === 'out') return <Link to={`/signin?next=${encodeURIComponent(pathname)}`} className="inline-block rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-deep">Sign in to continue</Link>

@@ -168,7 +168,7 @@ For its makers:
 | `GET /plays`, `/projects/:id/play` | Published projects of this account, and the page of one |
 | `POST /projects/:id/play/files` | `{ hashes }`. Says which files are missing |
 | `PUT /projects/:id/play/files/:key` | One picture, sound or video |
-| `PUT /projects/:id/play` | `{ show, files, settings, stamp }`. Publishes. The server builds `show` again and keeps only what it knows |
+| `PUT /projects/:id/play` | `{ show, files, settings, stamp }`. Publishes. The server builds `show` again and keeps only what it knows. `show.film` is a video instead of pages |
 | `PATCH /projects/:id/play` | Settings, and `live` to take it offline |
 | `POST /projects/:id/play/address` | A new address. The old one stops working |
 | `GET /projects/:id/play/numbers?days=`, `/summary`, `/answers?before=&n=&code=` | Results |

@@ -59,8 +59,25 @@ const page = (p) => (p && K(p.id) ? {
   ...full({ back: K(p.back), hidden: p.hidden === true, section: S(p.section, 120) }), ...(p.popup && typeof p.popup === 'object' ? { popup: popup(p.popup) } : {}), layers: L(p.layers, 600, layer),
 } : null)
 
+/** How far into a film people got. These are counted the way pages are. */
+export const WATCHED = [{ id: 'start', name: 'Started it' }, { id: 'quarter', name: 'Saw a quarter' }, { id: 'half', name: 'Saw half' }, { id: 'most', name: 'Saw three quarters' }, { id: 'end', name: 'Saw the end' }]
+/** A recording or another video on a page of its own, instead of pages to click through. */
+function cleanFilm(v) {
+  const f = v.film, seconds = N(f.seconds, 0, 86400)
+  if (!K(f.video) || !seconds) return null
+  const cue = (c) => { const start = N(c?.start, 0, seconds, -1), end = N(c?.end, 0, seconds), text = S(c?.text, 1000).trim(); return start >= 0 && end > start && text ? { start, end, text } : null }
+  return {
+    v: 1, title: S(v.title, 200), play: PLAY_DEFAULTS, pages: [],
+    film: {
+      video: f.video, w: N(f.w, 1, 10000, 1920), h: N(f.h, 1, 10000, 1080), seconds, still: N(f.still, 0, seconds), about: S(f.about, 5000), download: f.download === true, ...full({ poster: K(f.poster) }),
+      words: L(f.words, 5000, cue), parts: L(f.parts, 300, (p) => (p && S(p.name).trim() ? { at: N(p.at, 0, seconds), name: S(p.name).trim() } : null)),
+    },
+  }
+}
+
 /** A whole project that can be relied on, or null when it is not one. */
 export function cleanShow(v) {
+  if (v?.film && typeof v.film === 'object') return cleanFilm(v)
   if (!v || typeof v !== 'object' || !Array.isArray(v.pages)) return null
   const pages = L(v.pages, 400, page), seen = new Set()
   if (!pages.length || pages.every((p) => p.popup)) return null
@@ -72,7 +89,7 @@ export function cleanShow(v) {
 export const blocksOf = (show) => new Map(show.pages.flatMap((p) => p.layers.filter((l) => l.block).map((l) => [l.id, l.block])))
 /** The names of all pictures, sounds and films it needs. */
 export function filesOf(show) {
-  const all = []
+  const all = show.film ? [show.film.video, show.film.poster] : []
   for (const p of show.pages) {
     all.push(p.back)
     for (const l of p.layers) { all.push(l.pic, l.block?.assetId, l.block?.still); for (const a of l.act ?? []) all.push(a.assetId); for (const x of [...(l.block?.options ?? []), ...(l.block?.cards ?? [])]) all.push(x.assetId) }

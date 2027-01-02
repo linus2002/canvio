@@ -1,12 +1,13 @@
 import { ExportCancelled, type Progress, type Quality } from '@/editor/export/movie'
 import { getAsset } from '@/services/assets'
 import type { VideoDoc } from '@/types'
-import type { Stills } from './compositor'
+import type { Picture, Stills } from './compositor'
 import type { WorkerReply } from './exportWorker'
 import { renderMovie, type Format, type FrameReader, type RenderJob } from './render'
 import { isSound } from './soundOnly'
-import { bitmaps, fontFaces, loadStills } from './stills'
-import { duration } from './timeline'
+import { stack } from './rows'
+import { bitmaps, drawStill, fontFaces, loadStills } from './stills'
+import { duration, overlaySource, placeClips, sourceTime } from './timeline'
 
 /** Reads a file through the browser's own player, for formats the decoder does not know. Slower, but it works. */
 async function pageReader(file: Blob, name: string): Promise<FrameReader> {
@@ -27,7 +28,35 @@ async function pageReader(file: Blob, name: string): Promise<FrameReader> {
   }
 }
 
-export interface ExportVideo { doc: VideoDoc; width: number; height: number; fps: number; format: Format; quality: Quality; onProgress: Progress; signal: AbortSignal }
+/** One moment of a video as a picture, with its footage. */
+export async function pictureAt(doc: VideoDoc, width: number, height: number, time: number): Promise<HTMLCanvasElement> {
+  const placed = placeClips(doc.clips), t = Math.max(0, Math.min(time, duration(doc) - 0.02)), now = new Map<string, Picture | null>(), open: FrameReader[] = []
+  const films = [
+    ...placed.filter((p) => p.clip.kind === 'video' && t >= p.start && t < p.end).map((p) => ({ id: p.clip.id, name: p.clip.name, assetId: p.clip.assetId!, at: sourceTime(p, t) })),
+    ...stack(doc).filter((x) => x.kind === 'video' && t >= x.start && t < x.end).map((x) => ({ id: x.id, name: x.name ?? 'A video', assetId: x.assetId!, at: overlaySource(x, t) })),
+  ]
+  try {
+    for (const f of films) {
+      const a = await getAsset(f.assetId)
+      if (!a) continue
+      const r = await pageReader(a.blob, f.name)
+      open.push(r)
+      const p = await r.at(f.at)
+      if (!p) continue
+      // Kept as it is now, because the player may draw something else a moment later.
+      const c = document.createElement('canvas'), k = Math.min(1, 1920 / Math.max(p.width, p.height))
+      c.width = Math.max(1, Math.round(p.width * k)); c.height = Math.max(1, Math.round(p.height * k))
+      c.getContext('2d')!.drawImage(p.source, 0, 0, c.width, c.height)
+      now.set(f.id, { source: c, width: c.width, height: c.height })
+    }
+    const out = document.createElement('canvas')
+    out.width = Math.round(width); out.height = Math.round(height)
+    await drawStill(out, doc, t, (id) => now.get(id) ?? null)
+    return out
+  } finally { await Promise.all(open.map((r) => r.close())) }
+}
+
+export interface ExportVideo { doc: VideoDoc; width: number; height: number; fps: number; format: Format; quality: Quality; bitrate?: number; onProgress: Progress; signal: AbortSignal }
 
 export async function exportVideo(o: ExportVideo): Promise<Blob> {
   const { doc, width, height, fps, format, quality, signal } = o
@@ -43,7 +72,7 @@ export async function exportVideo(o: ExportVideo): Promise<Blob> {
     files.set(x.assetId, a.blob)
   }
   if (signal.aborted) throw new ExportCancelled()
-  const job: Omit<RenderJob, 'stills'> = { doc, width, height, fps, format, quality, files }
+  const job: Omit<RenderJob, 'stills'> = { doc, width, height, fps, format, quality, bitrate: o.bitrate, files }
 
   if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
     const pictures = await bitmaps(stills, Math.max(width, height) * 2)

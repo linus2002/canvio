@@ -1,3 +1,4 @@
+import type { Film } from './show.mjs'
 import type { BlockSpec, Interaction, PlaySpec, PopupSpec, QuestionBlock } from '../src/types/play'
 
 /** Evenly spaced moments of a movement: across, down, size, turn, and how solid it is. */
@@ -14,7 +15,7 @@ export interface ShowPage {
   transition: string; seconds: number; stay: number; hidden?: boolean; section?: string; popup?: PopupSpec; layers: ShowLayer[]
 }
 /** A project ready to be played. Pictures and sounds are named by a key and travel apart from it. */
-export interface Show { v: 1; title: string; play: PlaySpec; pages: ShowPage[] }
+export interface Show { v: 1; title: string; play: PlaySpec; pages: ShowPage[]; /** A video, instead of pages. */ film?: Film }
 export interface PlayOptions { files?: Record<string, string>; on?: (kind: string, data: Record<string, unknown>) => void; start?: string; wide?: boolean; bar?: boolean
   /** Where answers and progress are kept for the next visit. */
   keep?: { read(): unknown; write(v: unknown): void }

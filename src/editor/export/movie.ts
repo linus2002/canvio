@@ -26,6 +26,8 @@ export interface MovieOptions {
   sound?: SoundSource | null
   container?: Container
   quality?: Quality
+  /** Bits per second for the picture, when the file has to stay under a size. */
+  bitrate?: number
   onProgress: Progress
   signal: AbortSignal
 }
@@ -36,7 +38,7 @@ export async function encodeMp4(o: MovieOptions): Promise<Blob> {
   const webm = o.container === 'webm'
   const width = Math.max(2, Math.round(o.width / 2) * 2), height = Math.max(2, Math.round(o.height / 2) * 2)
   if (typeof VideoEncoder === 'undefined') throw new Error('This browser cannot create video files. Try the latest Chrome, Edge or Safari.')
-  const bitrate = { small: mb.QUALITY_LOW, good: mb.QUALITY_HIGH, best: mb.QUALITY_VERY_HIGH }[o.quality ?? 'good']
+  const bitrate = o.bitrate ?? { small: mb.QUALITY_LOW, good: mb.QUALITY_HIGH, best: mb.QUALITY_VERY_HIGH }[o.quality ?? 'good']
   const codec = await mb.getFirstEncodableVideoCodec(webm ? ['vp9', 'vp8', 'av1'] : ['avc', 'hevc', 'av1', 'vp9'], { width, height, bitrate })
   if (!codec) throw new Error('This browser has no video encoder for this size. Try a smaller resolution, or export a GIF.')
   const canvas = typeof document === 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height })

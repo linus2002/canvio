@@ -1,4 +1,4 @@
-import { CalendarClock, Download, History, MessageSquare, Redo2, Share2, SlidersHorizontal, Undo2 } from 'lucide-react'
+import { CalendarClock, Download, Globe, History, MessageSquare, Redo2, Share2, SlidersHorizontal, Undo2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Button, IconButton, Logo, PageLoader } from '@/components/ui'
@@ -22,6 +22,7 @@ import { Timeline } from './Tracks'
 import { usePlayback } from './player'
 import { addMedia, duplicateSelected, flushVideo, getPlayer, leaveVideo, muteSelected, openVideo, redo, removeSelected, rename, saveVideoNow, splitSelected, undo, useVideo } from './store'
 
+const VideoPublish = lazy(() => import('./VideoPublish'))
 const HistoryDialog = lazy(() => import('@/features/online/HistoryDialog'))
 const ShareDialog = lazy(() => import('@/features/collaboration/ShareDialog').then((m) => ({ default: m.ShareDialog })))
 
@@ -41,7 +42,7 @@ function Cutter({ id, setMissing }: { id: string; setMissing: (m: boolean) => vo
   const [comments, setComments] = useState(false)
   useEffect(() => { if (sent && useVideo.getState().status === 'offline') useVideo.setState({ status: 'saved' }) }, [sent])
   const { title, status, canUndo, canRedo, id: open } = useVideo()
-  const [dialog, setDialog] = useState<'export' | 'share' | 'history' | null>(() => windowLeft(id) ?? (wanted === 'download' ? 'export' : null))
+  const [dialog, setDialog] = useState<'export' | 'share' | 'history' | 'publish' | null>(() => windowLeft<'share' | 'history' | 'publish'>(id) ?? (wanted === 'download' ? 'export' : wanted === 'publish' ? 'publish' : null))
   const [props, setProps] = useState(false)
   const closeDialog = useCallback(() => setDialog(null), [])
   useTitle(title || 'Video')
@@ -95,7 +96,8 @@ function Cutter({ id, setMissing }: { id: string; setMissing: (m: boolean) => vo
           <Company />
           {design?.online && <IconButton icon={MessageSquare} label="Comments" active={comments} onClick={() => setComments(!comments)} />}
           {account && <IconButton icon={History} label="History" onClick={() => void saveVideoNow().then(() => setDialog('history'))} />}
-          <IconButton icon={CalendarClock} label="Post to social media" onClick={() => void saveVideoNow().then(() => go(`/social/new?design=${id}`))} />
+          <IconButton icon={CalendarClock} label="Post to social media" className="max-sm:hidden" onClick={() => void saveVideoNow().then(() => go(`/social/new?design=${id}`))} />
+          <IconButton icon={Globe} label="Publish" onClick={() => void saveVideoNow().then(() => setDialog('publish'))} />
           <ExportChip onOpen={() => setDialog('export')} />
           <IconButton icon={SlidersHorizontal} label="Settings" className="lg:hidden" active={props} onClick={() => setProps(!props)} />
           <Button size="sm" className="h-9" aria-label="Share" onClick={() => setDialog('share')}><Share2 size={15} /><span className="hidden sm:inline">Share</span></Button>
@@ -110,6 +112,7 @@ function Cutter({ id, setMissing }: { id: string; setMissing: (m: boolean) => vo
       </div>
       <Timeline />
       {dialog === 'export' && <ExportDialog onClose={closeDialog} />}
+      {dialog === 'publish' && <Suspense><VideoPublish id={id} onClose={closeDialog} /></Suspense>}
       {dialog === 'share' && <Suspense><ShareDialog designId={id} onClose={closeDialog} beforeExport={saveVideoNow} /></Suspense>}
       {dialog === 'history' && <Suspense><HistoryDialog designId={id} before={saveVideoNow} onClose={closeDialog} /></Suspense>}
     </div>

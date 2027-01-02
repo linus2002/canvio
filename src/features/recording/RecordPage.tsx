@@ -1,4 +1,4 @@
-import { CircleAlert, Clapperboard, Download, Info, Play, RotateCcw, Trash2, Undo2, X } from 'lucide-react'
+import { CircleAlert, Clapperboard, Download, Globe, Info, Play, RotateCcw, Trash2, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useNavigate, useSearchParams } from 'react-router'
 import { Button, IconButton, Logo, Spinner } from '@/components/ui'
@@ -54,6 +54,7 @@ function Done() {
           <label className="min-w-0 flex-1 basis-60"><span className="sr-only">Name</span><input className="field font-medium" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} /></label>
           <Button variant="primary" icon={Clapperboard} onClick={() => void go(`/video/${made.id}`)}>Edit in Video Studio</Button>
           <Button icon={Download} onClick={() => void go(`/video/${made.id}`, { state: { open: 'download' } })}>Download</Button>
+          <Button icon={Globe} onClick={() => void go(`/video/${made.id}`, { state: { open: 'publish' } })}>Publish</Button>
           <Button icon={RotateCcw} onClick={() => { reset(); if (params.has('into')) void go(`/record?design=${deck}`) }}>{params.has('into') ? 'Record everything again' : 'Record again'}</Button>
           <IconButton icon={Trash2} label="Delete recording" onClick={() => void remove()} />
         </div>

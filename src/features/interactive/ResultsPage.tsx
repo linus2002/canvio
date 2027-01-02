@@ -13,7 +13,7 @@ import { useLibrary } from '@/stores/library'
 import { askConfirm, toast } from '@/stores/ui'
 import { onNews } from '@/stores/workspace'
 import { cx, downloadBlob, errorMessage, formatBytes } from '@/utils'
-import { addressOf, type AnswerPage, type AnswerRow, type Asked, type Numbers, type QuestionSum, type Summary } from './online'
+import { addressOf, type AnswerPage, type AnswerRow, type Asked, type Numbers, type PlayCard, type QuestionSum, type Summary } from './online'
 
 const share = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '–')
 const points = (n: number | null) => (n === null ? '' : n.toLocaleString(undefined, { maximumFractionDigits: 2 }))
@@ -46,7 +46,7 @@ function Overview({ id }: { id: string }) {
         <Fact name="Visits" value={n.visits.toLocaleString()} note={n.seconds ? `${length(n.seconds)} on average` : undefined} />
         <Fact name="Visitors" value={n.visitors.toLocaleString()} note={n.unknown ? `Not known for ${n.unknown} ${n.unknown === 1 ? 'visit' : 'visits'}` : 'Counted once a day'} />
         <Fact name="Reached the end" value={share(n.ended, n.visits)} note={n.visits ? `${n.ended} of ${n.visits} visits` : undefined} />
-        <Fact name="Answers sent" value={n.answers.toLocaleString()} note={n.visits && n.play.counts ? `${share(n.answered, n.visits)} of visits` : undefined} />
+        {!n.play.film && <Fact name="Answers sent" value={n.answers.toLocaleString()} note={n.visits && n.play.counts ? `${share(n.answered, n.visits)} of visits` : undefined} />}
         {n.score !== null && <Fact name="Average score" value={`${Math.round(n.score * 100)}%`} note={n.timed ? `Time ran out ${n.timed} ${n.timed === 1 ? 'time' : 'times'}` : undefined} />}
         {n.graded > 0 && <Fact name="Passed" value={share(n.passed, n.graded)} note={`${n.passed} of ${n.graded}, with ${n.pass}% or more`} />}
       </dl>
@@ -55,7 +55,7 @@ function Overview({ id }: { id: string }) {
           : <Columns name="Visits" unit={unit} points={list} />}
       </Card>
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        {n.pages.some((p) => p.n) && <Card title="Pages" note="How often each page was opened"><Rows max={all(n.pages)} rows={n.pages.map((p) => ({ id: p.id, name: p.name, n: p.n, more: p.popup && 'Popup' }))} /></Card>}
+        {n.pages.some((p) => p.n) && <Card title={n.play.film ? 'How far people watched' : 'Pages'} note={n.play.film ? 'Visits that got to each point' : 'How often each page was opened'}><Rows max={all(n.pages)} rows={n.pages.map((p) => ({ id: p.id, name: p.name, n: p.n, more: p.popup && 'Popup' }))} /></Card>}
         {n.clicks.length > 0 && <Card title="What people pressed" note="How many times, with the page it is on"><Rows max={all(n.clicks)} rows={n.clicks.slice(0, 12).map((c) => ({ id: c.id, name: c.name, n: c.n, more: c.page }))} /></Card>}
         {n.scores.length > 0 && <Card title="Scores" note="How many people scored in each range"><Columns name="People per score" unit="people" points={Array.from({ length: 10 }, (_, i) => ({ label: i === 9 ? '90-100%' : `${i * 10}-${i * 10 + 9}%`, value: n.scores.find((s) => s.part === i)?.n ?? 0 }))} /></Card>}
         {n.screens.length > 0 && <Card title="Screens" note="What people used"><Rows of={n.visits} rows={n.screens.map((s) => ({ id: s.screen, name: SCREENS[s.screen] ?? s.screen, n: s.n }))} /></Card>}
@@ -139,19 +139,19 @@ type Tab = 'overview' | 'questions' | 'answers'
 export default function ResultsPage() {
   const { id = '' } = useParams(), [at, go] = useSearchParams(), d = useLibrary((s) => s.designs.find((x) => x.id === id)), tab = (['questions', 'answers'].includes(at.get('tab') ?? '') ? at.get('tab') : 'overview') as Tab, title = d?.title ?? 'Interactive project'
   useTitle(`Results of ${title}`)
-  const { data, error } = useOnline<{ play: { slug: string; live: boolean } | null }>(d?.online ? `/projects/${id}/play` : null), edit = atLeast(d?.online?.level, 'edit')
-  const back = <Link to="/interactive" className="inline-flex items-center gap-1.5 rounded text-[13px] text-soft hover:text-ink"><ArrowLeft size={14} />Interactive</Link>
+  const { data, error } = useOnline<{ play: PlayCard | null }>(d?.online ? `/projects/${id}/play` : null), edit = atLeast(d?.online?.level, 'edit')
+  const film = d?.kind === 'video', back = <Link to={!film ? '/interactive' : d.categoryId === 'recording' ? '/recordings' : `/video/${id}`} className="inline-flex items-center gap-1.5 rounded text-[13px] text-soft hover:text-ink"><ArrowLeft size={14} />{!film ? 'Interactive' : d.categoryId === 'recording' ? 'Recordings' : 'The video'}</Link>
   const open = d && <Link to={`/${d.kind}/${d.id}`} className="inline-flex h-9 items-center rounded-lg border border-line px-3 text-[13px] font-medium hover:bg-ground">Open the project</Link>
   return (
     <div>
       {back}
       <header className="mb-5 mt-2 flex flex-wrap items-center gap-3"><div className="mr-auto min-w-0"><h1 className="truncate text-xl font-semibold">{title}</h1>{data?.play && <p className="mt-0.5 text-[13px] text-soft">{data.play.live ? <a href={addressOf(data.play.slug)} target="_blank" rel="noreferrer" className="rounded underline-offset-2 hover:underline">{addressOf(data.play.slug)}</a> : 'The page is offline'}</p>}</div>{open}</header>
       {!d ? <EmptyState icon={MousePointerClick} title="This project is not here" body="It may have been deleted, or it belongs to another workspace." />
-        : !d.online || (data && !data.play) ? <EmptyState icon={MousePointerClick} title="Not published yet" body="Open the project and choose Publish. Visits and answers then appear here." />
+        : !d.online || (data && !data.play) ? <EmptyState icon={MousePointerClick} title="Not published yet" body="Open the project and choose Publish. Its numbers then appear here." />
         : !edit ? <Notice>Only people who can edit this project can read its results.</Notice>
         : error && !data ? <Notice tone="error">{error.message}</Notice> : !data ? <Spinner label="Loading" /> : <>
-          <div className="mb-5"><Segmented<Tab> label="Results" value={tab} onChange={(v) => go(v === 'overview' ? {} : { tab: v }, { replace: true })} options={[{ value: 'overview', label: 'Overview' }, { value: 'questions', label: 'Questions' }, { value: 'answers', label: 'Single answers' }]} /></div>
-          {tab === 'overview' ? <Overview id={id} /> : tab === 'questions' ? <Questions id={id} /> : <Single id={id} title={title} manage={atLeast(d.online.level, 'manage')} />}
+          {!film && <div className="mb-5"><Segmented<Tab> label="Results" value={tab} onChange={(v) => go(v === 'overview' ? {} : { tab: v }, { replace: true })} options={[{ value: 'overview', label: 'Overview' }, { value: 'questions', label: 'Questions' }, { value: 'answers', label: 'Single answers' }]} /></div>}
+          {film || tab === 'overview' ? <Overview id={id} /> : tab === 'questions' ? <Questions id={id} /> : <Single id={id} title={title} manage={atLeast(d.online.level, 'manage')} />}
         </>}
     </div>
   )
