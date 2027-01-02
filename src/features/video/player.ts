@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { assetUrl } from '@/services/assets'
+import { previewUrl, useLight, wantLight } from './light'
 import type { VideoDoc, VideoOverlay } from '@/types'
 import { clamp } from '@/utils'
 import { Compositor, stillKey, type FrameSource, type Picture, type Stills } from './compositor'
@@ -49,6 +50,7 @@ export class Player {
   private amps = new Map<HTMLMediaElement, GainNode>()
   private desk: { ctx: AudioContext; out: AudioNode } | null = null
   private unhear: () => void
+  private unlight: () => void
   private cues: Cue[] = []
   private placed: PlacedClip[] = []
   private compositor = new Compositor()
@@ -64,6 +66,8 @@ export class Player {
     this.setDoc(doc)
     // Music goes down for a voice as soon as it is known where the voice is.
     this.unhear = useLevels.subscribe(() => { if (needLevels(this.doc).length) this.setDoc(this.doc) })
+    // A film is opened again when its light copy is ready, or when light copies are turned on or off.
+    this.unlight = useLight.subscribe((now, old) => { if (this.editing && (now.on !== old.on || (now.ready && now.ready !== old.ready))) this.relight(now.on === old.on ? now.ready : null) })
   }
   private onHide = () => { if (document.hidden) this.pause() }
 
@@ -88,7 +92,19 @@ export class Player {
     if (time > this.length) usePlayback.setState({ time: this.length })
     this.sync()
     this.draw()
+    if (this.editing) wantLight(this.cues.filter((c) => c.tag === 'video').map((c) => c.assetId))
     void loadStills(doc, this.stills).then(() => { if (!this.dead) this.draw() })
+  }
+
+  /** Opens films again at another address: the ones that use this file, or all of them. */
+  private relight(file: string | null): void {
+    if (this.dead) return
+    // While it plays, a change would be seen as a flash. It can wait until the next pause.
+    if (file && usePlayback.getState().playing) { const off = usePlayback.subscribe((s) => { if (!s.playing) { off(); this.relight(file) } }); return }
+    for (const c of this.cues) if (c.tag === 'video' && (!file || c.assetId === file)) this.close(c.id)
+    if (!file) wantLight(this.cues.filter((c) => c.tag === 'video').map((c) => c.assetId))
+    this.sync()
+    this.draw()
   }
 
   private open(c: Cue): HTMLMediaElement {
@@ -111,7 +127,7 @@ export class Player {
     el.addEventListener('loadeddata', () => { this.sync(); redraw() })
     this.media.set(c.id, el)
     this.files.set(c.id, c.assetId)
-    void assetUrl(c.assetId).then((url) => { if (url && !this.dead && this.media.get(c.id) === el) el.src = url }).catch(() => undefined)
+    void (this.editing && c.tag === 'video' ? previewUrl(c.assetId) : assetUrl(c.assetId)).then((url) => { if (url && !this.dead && this.media.get(c.id) === el) el.src = url }).catch(() => undefined)
     return el
   }
   /** A browser can drop a film or get stuck on it, for example when the graphics card is busy. Opening it again helps, but not for ever. */
@@ -248,6 +264,7 @@ export class Player {
     cancelAnimationFrame(this.raf)
     document.removeEventListener('visibilitychange', this.onHide)
     this.unhear()
+    this.unlight()
     for (const id of [...this.media.keys()]) this.close(id)
     void this.desk?.ctx.close()
     usePlayback.setState({ playing: false, time: 0 })

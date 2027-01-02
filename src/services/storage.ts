@@ -32,6 +32,9 @@ export interface FileStore {
   sizes(): Promise<Map<string, number>>
 }
 
+/** In front of the name of a film: its light copy, which only the video editor uses. */
+export const LIGHT = 'light-'
+
 const COLLECTIONS: Collection[] = [
   'designs', 'contents', 'assets', 'folders', 'brandKits', 'comments', 'activity', 'settings',
   'assetFolders', 'collections', 'uploads', 'outbox',
@@ -129,7 +132,8 @@ class IndexedDbAdapter implements StorageAdapter {
 class IndexedDbFiles implements FileStore {
   async get(ref: string) { return unpacked((await (await open()).get('files', ref)) as { blob: Blob } | undefined)?.blob }
   async put(ref: string, blob: Blob) { await store({ id: ref, blob }, async (item) => (await open()).put('files', item)) }
-  async remove(ref: string) { await (await open()).delete('files', ref) }
+  /** A light copy goes together with its film. */
+  async remove(ref: string) { const d = await open(); await Promise.all([d.delete('files', ref), d.delete('files', LIGHT + ref)]) }
   async sizes() {
     const out = new Map<string, number>()
     let at = await (await open()).transaction('files').store.openCursor()

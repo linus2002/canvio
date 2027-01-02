@@ -1,6 +1,8 @@
 import { errorMessage } from '@/utils'
 import type { Job, JobReply } from './mediaJobs'
+import { findOut } from './able'
 import { convert } from './convert'
+import { lighten } from './lighten'
 import { measure } from './mixer'
 import { reverse } from './reverse'
 
@@ -13,6 +15,8 @@ scope.onmessage = async ({ data }) => {
   const work = async (): Promise<unknown> => {
     if (data.kind === 'reverse') return reverse(data, tell, signal)
     if (data.kind === 'convert') return convert(data, tell)
+    if (data.kind === 'able') return findOut(data)
+    if (data.kind === 'lighten') return lighten(data, tell)
     const mb = await import('mediabunny'), input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(data.file) })
     try { return await measure(input) } finally { input.dispose() }
   }

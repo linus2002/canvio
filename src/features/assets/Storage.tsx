@@ -13,7 +13,7 @@ import { formatBytes, timeAgo } from '@/utils'
 import { kitFiles } from '@/features/brand-kit/kit'
 import { formatOf } from './Details'
 import { showDetails } from './opened'
-import { clearStray, repeatedAssets, storageReport, unusedAssets, type Pile, type StorageReport } from './storageUse'
+import { clearLight, clearStray, repeatedAssets, storageReport, unusedAssets, type Pile, type StorageReport } from './storageUse'
 
 const PILES: { id: Pile | 'projects'; name: string; color: string }[] = [
   { id: 'images', name: 'Images', color: '#7100d6' }, { id: 'videos', name: 'Videos', color: '#d000d9' }, { id: 'audio', name: 'Audio', color: '#ff8fdc' },
@@ -54,6 +54,7 @@ export function Storage() {
     } },
     { name: 'Files not used anywhere', note: unused.length ? `${files(unused.length)} outside every project, brand kit, collection and favourite` : 'Every file is in use, saved or new', bytes: size(unused), label: 'Move to trash', off: !unused.length, run: () => confirmTrash(unused) },
     { name: 'Repeated files', note: extra.length ? `${files(extra.length)} with the same content as another file` : 'No file is stored twice', bytes: size(extra), label: 'Move to trash', off: !extra.length, run: () => confirmTrash(extra) },
+    ...(r.light.refs.length ? [{ name: 'Light copies of videos', note: `${files(r.light.refs.length)} that only make the video preview smoother. Your videos stay.`, bytes: r.light.bytes, label: 'Delete', off: false, run: async () => { await clearLight(r.light.refs); const { forgetLight } = await import('@/features/video/light'); forgetLight(); read(); toast('Light copies deleted', 'success') } }] : []),
     { name: 'Leftover data', note: r.stray.refs.length ? 'Pieces that belong to no file, for example after an interrupted upload' : 'Nothing left over', bytes: r.stray.bytes, label: 'Clear', off: !r.stray.refs.length || uploading, run: async () => { const n = await clearStray(r.stray.refs); toast(n ? `${formatBytes(r.stray.bytes)} cleared` : 'Nothing to clear', 'success'); read() } },
   ]
   return (

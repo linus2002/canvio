@@ -14,7 +14,7 @@ import { useLibrary } from '@/stores/library'
 import { useWorkspace } from '@/stores/workspace'
 import { droppedAssets, hasAssets, joinWorkspace } from '@/features/assets/workspace'
 import { cx, isTyping } from '@/utils'
-import { ExportChip, ExportDialog } from './ExportDialog'
+import { ExportChip, ExportDialog, offerAgain } from './ExportDialog'
 import { Library } from './Library'
 import { EditorPreview } from './Preview'
 import { Properties } from './Properties'
@@ -53,7 +53,7 @@ function Cutter({ id, setMissing }: { id: string; setMissing: (m: boolean) => vo
   useEffect(() => {
     let live = true
     void loadDesignFonts()
-    void openVideo(id).then((ok) => live && setMissing(!ok))
+    void openVideo(id).then((ok) => { if (live) { setMissing(!ok); if (ok) void offerAgain(id) } })
     addEventListener('pagehide', leaveVideo)
     return () => { live = false; removeEventListener('pagehide', leaveVideo); flushVideo(); useVideo.setState({ id: '' }) }
   }, [id, setMissing])

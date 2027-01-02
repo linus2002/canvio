@@ -276,6 +276,9 @@ export interface Collaborator {
   addedAt: number
 }
 
+/** A file that was made from a project. */
+export interface ExportRecord { id: string; at: number; name: string; format: string; width?: number; height?: number; fps?: number; bytes: number; /** Set when a copy was kept in the library. */ assetId?: string }
+
 export interface DesignMeta {
   id: string
   title: string
@@ -303,6 +306,8 @@ export interface DesignMeta {
   thumbnail?: Blob
   /** What was last picked in the download window, so it can be repeated. */
   exportSettings?: Record<string, string | number | boolean>
+  /** The latest downloads, newest first. */
+  exports?: ExportRecord[]
   /** Ids of the library files the project uses. */
   media?: string[]
   /** Set while the project lives in the online workspace. What is kept here is then a copy. */

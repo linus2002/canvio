@@ -6,6 +6,7 @@ import type { VideoClip, VideoDoc, VideoOverlay } from '@/types'
 import { clamp, cx, formatTime } from '@/utils'
 import { overlayBox, type Box } from './compositor'
 import { colorAt, momentOf, stopPicking, usePick } from './clipTools'
+import { setLight, useLight } from './light'
 import { EDGES, Player, RATES, setWatching, usePlayback, useWatching } from './player'
 import { isLocked, stack } from './rows'
 import { clockOf, commit, preview, setPlayer, useVideo, withPlace } from './store'
@@ -18,7 +19,7 @@ export function MuteButton({ player }: { player: Player | null }) {
 }
 
 function Watch() {
-  const { rate, loop, edge } = useWatching()
+  const { rate, loop, edge } = useWatching(), { on: light, doing } = useLight()
   return (
     <>
       <IconButton icon={Repeat} label={loop ? 'Plays over and over' : 'Play over and over'} tip="top" active={loop} aria-pressed={loop} className="hidden lg:inline-flex" onClick={() => setWatching({ loop: !loop })} />
@@ -27,6 +28,8 @@ function Watch() {
           <label className="flex items-center justify-between gap-4">Playing speed<select aria-label="Playing speed" className="field w-28" value={rate} onChange={(e) => setWatching({ rate: Number(e.target.value) })}>{RATES.map((r) => <option key={r} value={r}>{r === 1 ? 'Normal' : `${r}×`}</option>)}</select></label>
           <div><p className="mb-1.5">Picture</p><Segmented label="Picture of the preview" value={String(edge)} onChange={(v) => setWatching({ edge: Number(v) })} options={EDGES.map((q) => ({ value: String(q.value), label: q.label }))} /></div>
           <Toggle label="Play over and over" checked={loop} onChange={(on) => setWatching({ loop: on })} />
+          <Toggle label="Light copies of large videos" hint="Smoother with 4K. Takes some space in this browser." checked={light} onChange={setLight} />
+          {doing && <p role="status" className="text-xs text-soft">Copying {doing.name}, {Math.round(doing.share * 100)}%</p>}
           <p className="text-xs text-soft">Only for watching here. Your download stays the same.</p>
         </div>
       </Popover>

@@ -1,11 +1,13 @@
 import { ExportCancelled, type Progress } from '@/editor/export/movie'
+import type { AbleJob } from './able'
 import type { ConvertJob } from './convert'
+import type { LightenJob } from './lighten'
 import type { ReverseJob } from './reverse'
 
 /* Slow work on whole files. It happens in a worker, so the editor stays quick and stopping is immediate. */
 
 export interface LevelsJob { kind: 'levels'; file: Blob }
-export type Job = ReverseJob | ConvertJob | LevelsJob
+export type Job = ReverseJob | ConvertJob | LightenJob | AbleJob | LevelsJob
 export type JobReply = { type: 'progress'; fraction: number; label: string } | { type: 'done'; result: unknown } | { type: 'error'; message: string }
 
 export function runJob<T>(job: Job, onProgress: Progress, signal: AbortSignal): Promise<T> {

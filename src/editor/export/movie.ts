@@ -1,4 +1,6 @@
-import type { AudioBufferSource as EncodedAudio, AudioCodec, AudioSampleSource } from 'mediabunny'
+import type { AudioBufferSource as EncodedAudio, AudioCodec, AudioSampleSource, VideoCodec } from 'mediabunny'
+import { Parts } from '@/utils/parts'
+import { CODECS, CODEC_NAMES, LARGE, SOUND_CODECS, autoRate, sizeFor } from './fileOptions'
 
 /* Also used inside the video export worker, so nothing here may need the page. */
 
@@ -28,6 +30,11 @@ export interface MovieOptions {
   quality?: Quality
   /** Bits per second for the picture, when the file has to stay under a size. */
   bitrate?: number
+  /** One kind of picture or sound only. Without these the best one this computer can make is used. */
+  codec?: VideoCodec
+  soundCodec?: AudioCodec
+  /** Puts the file together in parts, so it never has to fit in memory. Decided by its size when left out. */
+  inParts?: boolean
   /** Only encodes with the processor, and leaves the graphics card out of it. */
   software?: boolean
   onProgress: Progress
@@ -58,28 +65,29 @@ export async function encodeMp4(o: MovieOptions): Promise<Blob> {
   if (typeof VideoEncoder === 'undefined') throw new Error('This browser cannot create video files. Try the latest Chrome, Edge or Safari.')
   const bitrate = o.bitrate ?? { small: mb.QUALITY_LOW, good: mb.QUALITY_HIGH, best: mb.QUALITY_VERY_HIGH }[o.quality ?? 'good']
   const how = o.software ? { hardwareAcceleration: 'prefer-software' as const } : {}
-  const codec = await mb.getFirstEncodableVideoCodec(webm ? ['vp9', 'vp8', 'av1'] : ['avc', 'hevc', 'av1', 'vp9'], { width, height, bitrate, ...how })
-  if (!codec) throw new Error('This browser has no video encoder for this size. Try a smaller resolution, or export a GIF.')
+  const box = webm ? 'webm' : 'mp4', codec = await mb.getFirstEncodableVideoCodec(o.codec ? [o.codec] : CODECS[box], { width, height, bitrate, ...how })
+  if (!codec) throw new Error(o.codec ? `This computer cannot make ${CODEC_NAMES[o.codec].name} video at this size. Leave it on Automatic, or choose a smaller resolution.` : 'This browser has no video encoder for this size. Try a smaller resolution, or export a GIF.')
   const canvas = typeof document === 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height })
   const ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D
-  const target = new mb.BufferTarget()
-  const output = new mb.Output({ format: webm ? new mb.WebMOutputFormat() : new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target })
+  const expected = sizeFor(o.bitrate ?? autoRate(codec, width, height, o.quality ?? 'good'), SOUND_RATES[o.quality ?? 'good'], o.duration), pieces = o.inParts ?? expected > LARGE ? new Parts() : null
+  const whole = new mb.BufferTarget(), target = pieces ? new mb.StreamTarget(new WritableStream({ write: (c) => pieces.write(c) }), { chunked: true }) : whole
+  const output = new mb.Output({ format: webm ? new mb.WebMOutputFormat() : new mb.Mp4OutputFormat({ fastStart: pieces ? false : 'in-memory' }), target })
   const video = new mb.CanvasSource(canvas, { codec, bitrate, keyFrameInterval: 2, ...how })
   output.addVideoTrack(video, { frameRate: o.fps })
 
-  let whole: EncodedAudio | null = null, parts: AudioSampleSource | null = null
+  let track: EncodedAudio | null = null, parts: AudioSampleSource | null = null
   const shape = o.audio ? { numberOfChannels: o.audio.numberOfChannels, sampleRate: o.audio.sampleRate } : o.sound ? { numberOfChannels: o.sound.channels, sampleRate: o.sound.rate } : null
   if (shape) {
-    const ac = await mb.getFirstEncodableAudioCodec(webm ? ['opus', 'vorbis'] : ['aac', 'opus'], shape)
-    if (!ac) throw new Error('This browser cannot encode sound. Mute the clips and export again.')
+    const ac = await mb.getFirstEncodableAudioCodec(o.soundCodec ? [o.soundCodec] : SOUND_CODECS[box], shape)
+    if (!ac) throw new Error(o.soundCodec ? `This browser cannot make ${CODEC_NAMES[o.soundCodec].name} sound. Leave it on Automatic.` : 'This browser cannot encode sound. Mute the clips and export again.')
     const config = { codec: ac, bitrate: await soundRate(ac, shape, o.quality) }
-    if (o.audio) output.addAudioTrack((whole = new mb.AudioBufferSource(config)))
+    if (o.audio) output.addAudioTrack((track = new mb.AudioBufferSource(config)))
     else output.addAudioTrack((parts = new mb.AudioSampleSource(config)))
   }
   await output.start()
   const began = performance.now()
   try {
-    if (whole && o.audio) { await whole.add(o.audio); whole.close() }
+    if (track && o.audio) { await track.add(o.audio); track.close() }
     const frames = Math.max(1, Math.round(o.duration * o.fps))
     const total = o.sound ? Math.ceil(o.duration * o.sound.rate) : 0
     let heard = 0
@@ -108,7 +116,8 @@ export async function encodeMp4(o: MovieOptions): Promise<Blob> {
     await output.cancel().catch(() => undefined)
     throw e
   }
-  return new Blob([target.buffer!], { type: webm ? 'video/webm' : 'video/mp4' })
+  const type = webm ? 'video/webm' : 'video/mp4'
+  return pieces ? pieces.done(type) : new Blob([whole.buffer!], { type })
 }
 
 /** Only shown once there is enough to go on. */

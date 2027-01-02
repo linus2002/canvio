@@ -56,7 +56,7 @@ export async function pictureAt(doc: VideoDoc, width: number, height: number, ti
   } finally { await Promise.all(open.map((r) => r.close())) }
 }
 
-export interface ExportVideo { doc: VideoDoc; width: number; height: number; fps: number; format: Format; quality: Quality; bitrate?: number; onProgress: Progress; signal: AbortSignal }
+export interface ExportVideo { doc: VideoDoc; width: number; height: number; fps: number; format: Format; quality: Quality; bitrate?: number; codec?: RenderJob['codec']; soundCodec?: RenderJob['soundCodec']; inParts?: boolean; onProgress: Progress; signal: AbortSignal }
 
 export async function exportVideo(o: ExportVideo): Promise<Blob> {
   const { doc, width, height, fps, format, quality, signal } = o
@@ -72,7 +72,7 @@ export async function exportVideo(o: ExportVideo): Promise<Blob> {
     files.set(x.assetId, a.blob)
   }
   if (signal.aborted) throw new ExportCancelled()
-  const job: Omit<RenderJob, 'stills'> = { doc, width, height, fps, format, quality, bitrate: o.bitrate, files }
+  const job: Omit<RenderJob, 'stills'> = { doc, width, height, fps, format, quality, bitrate: o.bitrate, codec: o.codec, soundCodec: o.soundCodec, inParts: o.inParts, files }
 
   if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
     const pictures = await bitmaps(stills, Math.max(width, height) * 2)

@@ -1,4 +1,4 @@
-import type { Input, WrappedCanvas } from 'mediabunny'
+import type { AudioCodec, Input, VideoCodec, WrappedCanvas } from 'mediabunny'
 import { ExportCancelled, breathe, encodeMp4, remaining, withFallback, type Progress, type Quality } from '@/editor/export/movie'
 import type { VideoDoc } from '@/types'
 import { Compositor, context, surface, type FrameSource, type Picture, type Stills } from './compositor'
@@ -18,6 +18,9 @@ export interface RenderJob {
   format: Format
   quality: Quality
   bitrate?: number
+  codec?: VideoCodec
+  soundCodec?: AudioCodec
+  inParts?: boolean
   /** Library files by id. These are references, so large videos are read piece by piece. */
   files: Map<string, Blob>
   stills: Stills
@@ -104,7 +107,7 @@ async function render(job: RenderJob, onProgress: Progress, signal: AbortSignal,
   }
   try {
     if (job.format === 'gif') return await encodeGif(width, height, times, fps, job.quality, draw, onProgress, signal)
-    return await encodeMp4({ software, width, height, fps, duration: seconds, container: job.format, quality: job.quality, bitrate: job.bitrate, sound: mix, draw, onProgress, signal })
+    return await encodeMp4({ software, width, height, fps, duration: seconds, container: job.format, quality: job.quality, bitrate: job.bitrate, codec: job.codec, soundCodec: job.soundCodec, inParts: job.inParts, sound: mix, draw, onProgress, signal })
   } finally {
     await Promise.all([...readers.values()].map((r) => r.close()))
     await mix?.close()

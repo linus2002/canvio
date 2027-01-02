@@ -1,3 +1,4 @@
+import { isHeavy } from '@/features/video/light'
 import { expect, test } from 'vitest'
 import { findAssets, START, tagsOf } from '@/features/assets/search'
 import { measure, repeatedAssets, unusedAssets } from '@/features/assets/storageUse'
@@ -46,6 +47,13 @@ test('storage counts real bytes once, and names what is loose or away', () => {
   expect(r.stray).toEqual({ refs: ['loose'], bytes: 7 })
   expect(r.away).toEqual(['v'])
   expect(r.total).toBe(162)
+})
+
+test('a light copy counts with its film, and is left over without it', () => {
+  const r = measure([asset('v', { type: 'video', fileRef: 'film' })], new Map([['film', 100], ['light-film', 10], ['light-gone', 3]]), 0)
+  expect([r.light, r.stray, r.piles.videos.bytes, r.piles.other.bytes, r.total]).toEqual([{ refs: ['light-film'], bytes: 10 }, { refs: ['light-gone'], bytes: 3 }, 100, 10, 113])
+  const film = { type: 'video' as const, size: 1e6, duration: 10 }
+  expect([isHeavy({ ...film, width: 1920, height: 1080 }), isHeavy({ ...film, width: 2560, height: 1440 }), isHeavy({ ...film, width: 1280, height: 720, size: 1e8 }), isHeavy({ ...film, type: 'image', width: 9000, height: 9000 })]).toEqual([false, true, true, false])
 })
 
 test('cleanup never offers files that are used, starred, kept or new', () => {

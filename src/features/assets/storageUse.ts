@@ -1,5 +1,5 @@
 import { drafts, pieceOf } from '@/features/recording/pieces'
-import { files, room, storage, type Room } from '@/services/storage'
+import { LIGHT, files, room, storage, type Room } from '@/services/storage'
 import type { Asset, AssetType, DesignMeta, DesignContent } from '@/types'
 
 export type Pile = 'images' | 'videos' | 'audio' | 'documents' | 'other'
@@ -14,6 +14,8 @@ export interface StorageReport {
   sizeOf: Map<string, number>
   /** Files whose bytes are not in this browser: in the cloud copy only, or lost. */
   away: string[]
+  /** Small copies of large films, for the video editor. */
+  light: { refs: string[]; bytes: number }
   /** What a recording stored so far that is still going on, or was interrupted. */
   unfinished: number
   /** Bytes no record points to any more. */
@@ -36,10 +38,13 @@ export function measure(assets: (Asset & { blob?: Blob; poster?: Blob })[], size
     if (a.fileRef) seen.add(a.fileRef)
     if (a.thumbRef) { if (!seen.has(a.thumbRef)) piles.other.bytes += sizes.get(a.thumbRef) ?? 0; seen.add(a.thumbRef) } else piles.other.bytes += a.poster?.size ?? 0
   }
+  const small = [...sizes].filter(([ref]) => ref.startsWith(LIGHT) && seen.has(ref.slice(LIGHT.length))), light = { refs: small.map(([r]) => r), bytes: small.reduce((n, [, b]) => n + b, 0) }
+  piles.other.bytes += light.bytes
+  for (const r of light.refs) seen.add(r)
   const spare = [...sizes].filter(([ref]) => !seen.has(ref)), waiting = (ref: string) => recordings.has(pieceOf(ref) ?? ''), loose = spare.filter(([ref]) => !waiting(ref))
   const unfinished = spare.reduce((n, [ref, b]) => n + (waiting(ref) ? b : 0), 0)
   const stray = { refs: loose.map(([r]) => r), bytes: loose.reduce((n, [, b]) => n + b, 0) }
-  return { piles, projects, total: Object.values(piles).reduce((n, p) => n + p.bytes, 0) + projects + unfinished + stray.bytes, sizeOf, away, unfinished, stray }
+  return { piles, projects, total: Object.values(piles).reduce((n, p) => n + p.bytes, 0) + projects + unfinished + stray.bytes, sizeOf, away, light, unfinished, stray }
 }
 
 export async function storageReport(): Promise<StorageReport> {
@@ -57,6 +62,9 @@ export async function clearStray(refs: string[]): Promise<number> {
   for (const r of refs) if (!used.has(r) && !going.has(pieceOf(r) ?? '')) { await files.remove(r); n++ }
   return n
 }
+
+/** Deletes light copies. The films they were made from stay. */
+export async function clearLight(refs: string[]): Promise<void> { for (const r of refs) if (r.startsWith(LIGHT)) await files.remove(r) }
 
 /** Files that nothing points to: no project, kit, collection or star, and not touched for an hour. */
 export function unusedAssets(assets: Asset[], designs: DesignMeta[], kept: Set<string>, now = Date.now()): Asset[] {
