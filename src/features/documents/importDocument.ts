@@ -6,7 +6,7 @@ import { cardSize } from './geometry'
 
 const LIMIT = 8 * 1024 * 1024
 const ending = (name: string) => /\.([^.]+)$/.exec(name)?.[1].toLowerCase() ?? ''
-const isText = (f: File) => ['txt', 'md', 'markdown', 'html', 'htm', 'docx'].includes(ending(f.name))
+const isText = (f: File) => ['txt', 'md', 'markdown', 'html', 'htm', 'docx', 'rtf', 'odt', 'text', 'log'].includes(ending(f.name))
 
 export interface Block { type: string; attrs?: Record<string, unknown>; content?: Block[]; text?: string; marks?: unknown[] }
 export const pictureBlock = (a: Pick<Asset, 'id' | 'name' | 'width' | 'height'>): Block => ({
@@ -59,28 +59,40 @@ async function takePictures(html: string, title: string): Promise<{ html: string
   return { html: (doc.querySelector('main.doc') ?? doc.body).innerHTML, left }
 }
 
+/** The text of one file as HTML that is safe to read. `kind` is what the file really is. */
+async function htmlOf(f: File, kind: string): Promise<{ html: string; pictures: boolean }> {
+  if (kind === 'docx') return { html: await (await import('@/services/office')).docxToHtml(f), pictures: true }
+  if (kind === 'odt') return { html: await (await import('@/services/odt')).odtToHtml(f), pictures: true }
+  // Its letters are written as codes, so every byte is one character.
+  if (kind === 'rtf') return { html: (await import('@/services/rtf')).rtfToHtml(new TextDecoder('latin1').decode(await f.arrayBuffer())), pictures: true }
+  const source = await readText(f)
+  if (source.includes('\u0000')) throw new Error('binary')
+  const { markdownToHtml, textToHtml } = await import('./markdown')
+  return ['txt', 'text', 'log'].includes(kind) ? { html: textToHtml(source), pictures: false } : { html: kind.startsWith('htm') ? source : markdownToHtml(source), pictures: true }
+}
+
+/** One file as the content of a document. Its pictures go to the library. */
+export async function blocksOf(f: File, kind = ending(f.name)): Promise<{ content: Block[]; left: number }> {
+  const { htmlToJson } = await import('./schema'), { html, pictures } = await htmlOf(f, kind), taken = pictures ? await takePictures(html, f.name.replace(/\.[^.]+$/, '')) : { html, left: 0 }
+  return { content: (htmlToJson(taken.html) as Block).content ?? [], left: taken.left }
+}
+
 /** Opens text, Markdown and web pages as one document, with any pictures after the text. */
 export async function documentFromFiles(files: File[]): Promise<DesignMeta | undefined> {
-  const { htmlToJson } = await import('./schema')
-  const { markdownToHtml, textToHtml } = await import('./markdown')
   const content: Block[] = []
   const pictures: File[] = []
   let title = '', web = 0
   for (const f of files) {
-    if (!isText(f)) { if (/^(png|jpe?g|svg|gif|webp)$/.test(ending(f.name))) pictures.push(f); else toast(`${f.name} cannot be opened as a document. Use Word, text, Markdown, web page or picture files.`, 'error'); continue }
-    if (f.size > LIMIT && ending(f.name) !== 'docx') { toast(`${f.name} is larger than 8 MB. Split it up, or save it without pictures first.`, 'error'); continue }
+    if (!isText(f)) { if (/^(png|jpe?g|svg|gif|webp)$/.test(ending(f.name))) pictures.push(f); else toast(`${f.name} cannot be opened as a document. Use Word, OpenDocument, rich text, text, Markdown, web page or picture files.`, 'error'); continue }
+    if (f.size > LIMIT && !/^(docx|odt|rtf)$/.test(ending(f.name))) { toast(`${f.name} is larger than 8 MB. Split it up, or save it without pictures first.`, 'error'); continue }
     const name = f.name.replace(/\.[^.]+$/, '').trim() || 'Document'
     try {
-      const kind = ending(f.name), word = kind === 'docx'
-      const source = word ? await (await import('@/services/office')).docxToHtml(f) : await readText(f)
-      if (!word && source.includes('\u0000')) throw new Error('binary')
-      const { html, left } = kind === 'txt' ? { html: textToHtml(source), left: 0 } : await takePictures(word || kind.startsWith('htm') ? source : markdownToHtml(source), name)
-      web += left
-      const json = htmlToJson(html) as Block
+      const got = await blocksOf(f)
+      web += got.left
       if (content.length) content.push({ type: 'pageBreak' })
-      content.push(...(json.content ?? []))
+      content.push(...got.content)
       title ||= name
-    } catch { toast(`${f.name} could not be read. Check that it is a Word, text, Markdown or web page file.`, 'error') }
+    } catch { toast(`${f.name} could not be read. Check that it is a Word, OpenDocument, rich text, text, Markdown or web page file.`, 'error') }
   }
   if (pictures.length) {
     const assets = (await uploadFiles(pictures)).filter(isPicture)

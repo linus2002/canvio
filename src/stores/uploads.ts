@@ -29,7 +29,7 @@ export const useUploads = create<UploadState>(() => ({ items: [], history: null 
 const { getState: get, setState: set } = useUploads
 
 export const isActive = (i: UploadItem): boolean => i.status === 'waiting' || i.status === 'working'
-const HISTORY_LIMIT = 200
+const HISTORY_LIMIT = 500
 /** Reading and shrinking pictures is heavy, so only a few files are handled at a time. */
 const AT_ONCE = 3
 const stops = new Map<string, AbortController>()
@@ -43,8 +43,9 @@ async function turn(): Promise<void> {
 }
 const release = () => { busy--; queue.shift()?.() }
 
-async function log(i: UploadItem, r: Pick<UploadRecord, 'status' | 'note' | 'assetId'>): Promise<void> {
-  const item: UploadRecord = { id: uid(), name: i.name, size: i.size, type: i.type, at: Date.now(), ...r }
+const log = (i: UploadItem, r: Pick<UploadRecord, 'status' | 'note' | 'assetId'>): Promise<void> => addHistory({ name: i.name, size: i.size, type: i.type, ...r })
+export async function addHistory(r: Omit<UploadRecord, 'id' | 'at'>): Promise<void> {
+  const item: UploadRecord = { id: uid(), at: Date.now(), ...r }
   const all = [item, ...(get().history ?? await readHistory())]
   set({ history: all.slice(0, HISTORY_LIMIT) })
   await storage.put('uploads', item).catch(() => undefined)
@@ -52,9 +53,14 @@ async function log(i: UploadItem, r: Pick<UploadRecord, 'status' | 'note' | 'ass
 }
 const readHistory = async () => (await storage.list<UploadRecord>('uploads').catch(() => [])).sort((a, b) => b.at - a.at)
 export async function loadUploadHistory(): Promise<void> { if (!get().history) set({ history: await readHistory() }) }
+export const removeHistory = async (ids: string[]): Promise<void> => {
+  set((s) => ({ history: s.history?.filter((r) => !ids.includes(r.id)) ?? null }))
+  for (const id of ids) await storage.remove('uploads', id).catch(() => undefined)
+}
+/** Imports are kept in the same list, and are cleared on their own page. */
 export async function clearUploadHistory(): Promise<void> {
-  const all = get().history ?? []
-  set({ history: [] })
+  const all = (get().history ?? []).filter((r) => !r.import)
+  set((s) => ({ history: s.history?.filter((r) => r.import) ?? [] }))
   for (const r of all) await storage.remove('uploads', r.id).catch(() => undefined)
 }
 

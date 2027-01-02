@@ -129,11 +129,19 @@ export async function pdfFacts(blob: Blob): Promise<{ pages?: number; poster?: B
   }
 }
 
+const UNPACKED = 1024 * 1024 * 1024
 /** Office files are zips. Only the parts that are asked for are unpacked. */
 export async function unzip(blob: Blob, want: (name: string) => boolean): Promise<{ names: string[]; files: Record<string, Uint8Array> }> {
   const { unzipSync } = await import('fflate')
   const names: string[] = []
-  const files = unzipSync(new Uint8Array(await blob.arrayBuffer()), { filter: (f) => { names.push(f.name); return want(f.name) } })
+  let room = UNPACKED
+  const files = unzipSync(new Uint8Array(await blob.arrayBuffer()), { filter: (f) => {
+    names.push(f.name)
+    if (!want(f.name)) return false
+    // A file can be made to unpack to far more than a computer holds.
+    if ((room -= f.originalSize) < 0) throw new Error('The file unpacks to more than CANVIO opens')
+    return true
+  } })
   return { names, files }
 }
 

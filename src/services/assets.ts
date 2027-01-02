@@ -2,6 +2,7 @@ import { cleanSvg } from './svgClean'
 import type { Asset, AssetFile, AssetType } from '@/types'
 import { canvasToBlob, formatBytes, uid } from '@/utils'
 import { fingerprint, fontFacts, guessRole, officeFacts, pdfFacts, seeThrough, smaller } from './fileInfo'
+import { TURNED_PICTURES } from './pictures'
 import { files, room, storage } from './storage'
 
 const MB = 1024 * 1024
@@ -32,19 +33,20 @@ const RULES: Record<string, { type: AssetType; max: number; ext: string[] }> = {
 }
 
 /** Kinds that are put into an MP4 or WebM on the way in, because browsers and exports do not take them as they are. */
-const TURNED: Record<string, { type: 'video' | 'audio'; max: number }> = {
+const TURNED: Record<string, { type: 'image' | 'video' | 'audio'; max: number }> = {
+  ...Object.fromEntries(TURNED_PICTURES.map((x) => [x, { type: 'image' as const, max: 150 * MB }])),
   mov: { type: 'video', max: 500 * MB }, m4v: { type: 'video', max: 500 * MB }, mkv: { type: 'video', max: 500 * MB }, ts: { type: 'video', max: 500 * MB },
   aac: { type: 'audio', max: 50 * MB }, flac: { type: 'audio', max: 200 * MB }, ogg: { type: 'audio', max: 50 * MB }, oga: { type: 'audio', max: 50 * MB }, opus: { type: 'audio', max: 50 * MB },
 }
 /** Kinds people do try, and that cannot be opened here. */
 const REFUSED: Record<string, string> = Object.fromEntries([...['avi', 'wmv', 'flv', 'mpg', 'mpeg', 'vob', '3gp', 'rmvb', 'divx', 'm2ts', 'mts'].map((x) => [x, 'Turn it into an MP4 first, for example with the free program HandBrake.']), ...['wma', 'amr', 'aif', 'aiff', 'ape'].map((x) => [x, 'Turn it into an MP3 first.'])])
 export const VIDEO_KINDS = '.mp4,.mov,.webm,.mkv,.m4v,.ts', AUDIO_KINDS = '.mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.opus'
-export const MEDIA_ACCEPT = `.png,.jpg,.jpeg,.svg,.gif,.webp,.pdf,${VIDEO_KINDS},${AUDIO_KINDS}`
+export const MEDIA_ACCEPT = `.png,.jpg,.jpeg,.svg,.gif,.webp,${TURNED_PICTURES.map((x) => `.${x}`).join(',')},.pdf,${VIDEO_KINDS},${AUDIO_KINDS}`
 /** Everything the media library can hold. */
 export const LIBRARY_ACCEPT = [...Object.values(RULES).flatMap((r) => r.ext), ...Object.keys(TURNED)].map((e) => `.${e}`).join(',')
 export const extensionOf = (a: Pick<Asset, 'mime'>): string => RULES[a.mime]?.ext[0] ?? ''
 export const isPicture = (a: Pick<Asset, 'type'>): boolean => a.type === 'image' || a.type === 'svg' || a.type === 'gif'
-export const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.svg,.gif,.webp'
+export const IMAGE_ACCEPT = `.png,.jpg,.jpeg,.svg,.gif,.webp,${TURNED_PICTURES.map((x) => `.${x}`).join(',')}`
 export const PROFILE_ACCEPT = '.icc,.icm'
 export const FONT_ACCEPT = '.ttf,.otf,.woff,.woff2'
 
@@ -71,6 +73,7 @@ async function signatureMatches(file: Blob, type: AssetType, mime: string): Prom
   return type !== 'svg' || /<svg[\s>]/i.test(await file.slice(0, 4096).text())
 }
 
+const extOf = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
 export function classify(file: { name: string; size: number }): { type: AssetType; mime: string; turn?: true } | { error: string } {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '', turn = TURNED[ext]
   if (REFUSED[ext]) return { error: `${file.name}: ${ext.toUpperCase()} files cannot be opened here. ${REFUSED[ext]}` }
@@ -89,6 +92,13 @@ async function opened(file: File, o: { signal?: AbortSignal; onProgress?: (share
   if (!c.turn) {
     if (!(await signatureMatches(file, c.type, c.mime))) throw new Error(`${file.name}: the contents do not match the file extension`)
     return { file, name: file.name, type: c.type, mime: c.mime }
+  }
+  if (c.type === 'image') {
+    const ext = extOf(file.name)
+    try {
+      const r = await (await import('./pictures')).turnPicture(file, ext, { signal: o.signal }), mime = r.ext === 'jpg' ? 'image/jpeg' : 'image/png'
+      return { file: r.blob, name: `${file.name.replace(/\.[^.]+$/, '')}.${r.ext}`, type: 'image', mime, note: r.note ?? (ext === 'jfif' ? undefined : `Turned into a ${r.ext.toUpperCase()}, so every editor and download can use it`) }
+    } catch (e) { o.signal?.throwIfAborted(); throw new Error(`${file.name}: ${(e as Error).message}`) }
   }
   const { runJob } = await import('@/features/video/mediaJobs')
   try {

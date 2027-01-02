@@ -1,7 +1,7 @@
 import { Strip } from '@/components/Strip'
 import { useTeam, useWorkspace } from '@/stores/workspace'
 import { History } from 'lucide-react'
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Button, EmptyState, Spinner } from '@/components/ui'
 import { useTitle } from '@/hooks'
@@ -16,7 +16,7 @@ import { showDetails } from './opened'
 const RESULT = { done: 'Added', duplicate: 'Already in your library', failed: 'Not added', cancelled: 'Cancelled' } as const
 
 function Past() {
-  const history = useUploads((s) => s.history), assets = useLibrary((s) => s.assets)
+  const all = useUploads((s) => s.history), history = useMemo(() => all?.filter((r) => !r.import), [all]), assets = useLibrary((s) => s.assets)
   useEffect(() => { void loadUploadHistory() }, [])
   if (!history) return null
   if (!history.length) return <EmptyState icon={History} title="No uploads yet" body="Each file you upload is listed here with what happened to it." />

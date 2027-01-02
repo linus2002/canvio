@@ -576,7 +576,10 @@ export interface UploadRecord {
   note?: string
   assetId?: string
   at: number
+  /** Set for files that came in through the Import Center, or were turned into another kind there. */
+  import?: ImportRecord
 }
+export interface ImportRecord { /** Id of the format it was. */ format: string; /** What was made of it, or the kind it became. */ as?: string; designId?: string; notes?: string[]; converted?: boolean }
 
 export interface Folder {
   id: string

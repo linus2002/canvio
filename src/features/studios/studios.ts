@@ -33,7 +33,7 @@ export interface Studio {
   starters?: () => Promise<{ STARTERS: Starter[] }>
 }
 
-const IMAGES = '.png,.jpg,.jpeg,.svg,.gif,.webp'
+const IMAGES = '.png,.jpg,.jpeg,.svg,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.ico'
 
 /** What people can make, and the editor each kind of project opens in. Kept free of editor code, so the dashboard stays light. */
 export const STUDIOS: Studio[] = [
@@ -58,7 +58,7 @@ export const STUDIOS: Studio[] = [
   },
   {
     id: 'document', name: 'Document', noun: 'document', plural: 'documents', line: 'Letters, reports and proposals', ink: '#0f52e0', kind: 'document',
-    categories: ['writer'], accept: `.canvio,.docx,.txt,.md,.html,.htm,${IMAGES}`, importHint: 'Opens Word, text, Markdown and web page files as editable documents.',
+    categories: ['writer'], accept: `.canvio,.docx,.odt,.rtf,.txt,.md,.html,.htm,${IMAGES}`, importHint: 'Opens Word, OpenDocument, rich text, text, Markdown and web page files as editable documents.',
     sizes: [{ name: 'A4', categoryId: 'writer', width: 1240, height: 1754, note: '210 × 297 mm' }, { name: 'Letter', categoryId: 'writer', width: 1275, height: 1650, note: '8.5 × 11 in' }, { name: 'A4 landscape', categoryId: 'writer', width: 1754, height: 1240, note: '297 × 210 mm' }, { name: 'A5', categoryId: 'writer', width: 874, height: 1240, note: '148 × 210 mm' }],
     starters: () => import('@/features/documents/starters'),
   },

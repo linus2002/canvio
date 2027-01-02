@@ -1,4 +1,4 @@
-import { CalendarClock, Camera, Clapperboard, Check, ChevronsUpDown, FolderOpen, House, LayoutTemplate, LibraryBig, Mail, Menu as MenuIcon, MousePointerClick, Palette, Plus, Printer, Star, Store, Table2, Trash2, Users, Video, X } from 'lucide-react'
+import { CalendarClock, Camera, Clapperboard, Check, ChevronsUpDown, FolderOpen, House, Import, LayoutTemplate, LibraryBig, Mail, Menu as MenuIcon, MousePointerClick, Palette, Plus, Printer, Star, Store, Table2, Trash2, Users, Video, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
 import { Button, IconButton, Logo, Menu, MenuDivider, MenuItem } from '@/components/ui'
@@ -16,6 +16,7 @@ const NAV = [
   { to: '/', label: 'Home', icon: House },
   { to: '/templates', label: 'Templates', icon: LayoutTemplate },
   { to: '/projects', label: 'Your projects', icon: FolderOpen },
+  { to: '/import', label: 'Import', icon: Import },
   { to: '/sheets', label: 'Sheets', icon: Table2 },
   { to: '/emails', label: 'Email', icon: Mail },
   { to: '/photos', label: 'Photo Studio', icon: Camera },
@@ -35,6 +36,7 @@ const NAV = [
 const teamNav = (id: string) => [
   { to: '/', label: 'Home', icon: House },
   { to: '/projects', label: 'Team projects', icon: FolderOpen },
+  { to: '/import', label: 'Import', icon: Import },
   { to: '/sheets', label: 'Sheets', icon: Table2 },
   { to: '/emails', label: 'Email', icon: Mail },
   { to: '/photos', label: 'Photo Studio', icon: Camera },

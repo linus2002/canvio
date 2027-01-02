@@ -3,15 +3,15 @@ import { unzip } from './fileInfo'
 /* Reads Word and PowerPoint files. Text, pictures and simple formatting come across; the rest of a file is left as it is. */
 
 const text = (b: Uint8Array) => new TextDecoder().decode(b)
-const xml = (b: Uint8Array | undefined) => (b ? new DOMParser().parseFromString(text(b), 'application/xml') : null)
+export const xml = (b: Uint8Array | undefined) => (b ? new DOMParser().parseFromString(text(b), 'application/xml') : null)
 /** Office names its elements with changing prefixes, so only the last part counts. */
-const all = (n: Element | Document | null | undefined, name: string): Element[] => (n ? [...n.getElementsByTagNameNS('*', name)] : [])
-const child = (n: Element | null | undefined, name: string): Element | undefined => n ? [...n.children].find((c) => c.localName === name) : undefined
-const at = (n: Element | null | undefined, name: string): string | undefined => n ? [...n.attributes].find((a) => a.localName === name)?.value : undefined
-const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+export const all = (n: Element | Document | null | undefined, name: string): Element[] => (n ? [...n.getElementsByTagNameNS('*', name)] : [])
+export const child = (n: Element | null | undefined, name: string): Element | undefined => n ? [...n.children].find((c) => c.localName === name) : undefined
+export const at = (n: Element | null | undefined, name: string): string | undefined => n ? [...n.attributes].find((a) => a.localName === name)?.value : undefined
+export const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' }
-const kindOf = (name: string) => TYPES[name.split('.').pop()?.toLowerCase() ?? '']
+export const kindOf = (name: string): string | undefined => TYPES[name.split('.').pop()?.toLowerCase() ?? '']
 
 /** Follows "../media/image1.png" from the file that mentions it. */
 export function resolvePath(from: string, target: string): string {
@@ -24,7 +24,7 @@ function links(files: Record<string, Uint8Array>, part: string): Map<string, { t
   const cut = part.lastIndexOf('/'), rels = xml(files[`${part.slice(0, cut)}/_rels/${part.slice(cut + 1)}.rels`])
   return new Map(all(rels, 'Relationship').map((r) => [r.getAttribute('Id') ?? '', { target: r.getAttribute('TargetMode') === 'External' ? r.getAttribute('Target') ?? '' : resolvePath(part, r.getAttribute('Target') ?? ''), type: (r.getAttribute('Type') ?? '').split('/').pop() ?? '', outside: r.getAttribute('TargetMode') === 'External' }]))
 }
-const dataUrl = async (b: Uint8Array, type: string): Promise<string> => {
+export const dataUrl = async (b: Uint8Array, type: string): Promise<string> => {
   let s = ''
   for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192))
   return `data:${type};base64,${btoa(s)}`
@@ -105,6 +105,9 @@ export async function docxToHtml(blob: Blob): Promise<string> {
         continue
       }
       close(0)
+      // A break inside a paragraph, or a paragraph that asks to start on a new page.
+      if (out && (on(props, 'pageBreakBefore') || all(c, 'br').some((b) => at(b, 'type') === 'page'))) out += '<div data-page-break></div>'
+      if (!html && all(c, 'br').some((b) => at(b, 'type') === 'page')) continue
       const heading = /^heading (\d)/.exec(style?.name ?? '')?.[1], tag = heading ? `h${Math.min(4, Number(heading))}` : style?.name === 'title' ? 'h1' : 'p'
       const align = { center: 'center', right: 'right', end: 'right', both: 'justify' }[at(child(props, 'jc'), 'val') ?? '']
       out += `<${tag}${align ? ` style="text-align:${align}"` : ''}>${html}</${tag}>`
